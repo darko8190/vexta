@@ -35,6 +35,9 @@ import { ApiError } from "@/lib/api";
 import { marginPercentFrom, sellingPriceFrom } from "@/lib/pricing";
 import type { ProductRecord } from "@/lib/types";
 import { ex } from "@/lib/placeholders";
+import { useWarehousesQuery } from "@/hooks/use-warehouses";
+
+const NO_WAREHOUSE = "__none__";
 
 const formSchema = z.object({
   code: z.string().trim().max(60, "60 caractères maximum."),
@@ -56,6 +59,8 @@ const formSchema = z.object({
   installationMinutes: z.string(),
   note: z.string().trim().max(4000, "4000 caractères maximum."),
   isPublic: z.boolean(),
+  warehouseId: z.string(),
+  binLocation: z.string().trim().max(100, "100 caractères maximum."),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -75,6 +80,8 @@ function emptyValues(): FormValues {
     tracksInventory: true,
     isManufactured: false,
     isParent: false,
+    warehouseId: "",
+    binLocation: "",
     quantityOnHand: "",
     purchasePrice: "",
     marginPercent: "",
@@ -141,6 +148,8 @@ export function ProductFormSheet({
             tracksInventory: product.tracksInventory,
             isManufactured: product.isManufactured,
             isParent: product.isParent,
+            warehouseId: product.warehouseId ?? "",
+            binLocation: product.binLocation ?? "",
             quantityOnHand: decimalField(product.quantityOnHand),
             purchasePrice: decimalField(product.purchasePrice),
             marginPercent: decimalField(product.marginPercent),
@@ -156,6 +165,14 @@ export function ProductFormSheet({
   // useWatch, not form.watch: the React Compiler lint rejects the latter inside render.
   const categoryId = useWatch({ control: form.control, name: "categoryId" });
   const tracksInventory = useWatch({ control: form.control, name: "tracksInventory" });
+  const { data: warehouseList } = useWarehousesQuery();
+  const warehouses = (warehouseList ?? []).filter((item) => item.isActive || item.id === product?.warehouseId);
+  // A new product starts in the default warehouse; « Aucun entrepôt » stays a choice.
+  const defaultWarehouseId = warehouseList?.find((item) => item.isDefault && item.isActive)?.id;
+  useEffect(() => {
+    if (!open || product || !defaultWarehouseId || form.getFieldState("warehouseId").isDirty) return;
+    form.setValue("warehouseId", defaultWarehouseId);
+  }, [open, product, defaultWarehouseId, form]);
   const isParent = useWatch({ control: form.control, name: "isParent" });
 
   // The second dropdown lists the chosen category's own sub-categories. Listing every
@@ -259,6 +276,8 @@ export function ProductFormSheet({
           sellingPrice,
           installationMinutes,
           note: values.note || null,
+          warehouseId: values.warehouseId || null,
+          binLocation: values.binLocation || null,
           parentProductId: product?.parentProductId ?? parentProductId ?? null,
           isPublic: values.isPublic,
         },
@@ -701,6 +720,54 @@ export function ProductFormSheet({
                 ? "Le minimum est le moment de recommander ; le maximum, ce qui est trop à garder."
                 : "Ce produit n'est pas compté, alors ces trois cases restent vides."}
             </FieldDescription>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                name="warehouseId"
+                control={form.control}
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel htmlFor="product-warehouse">Entrepôt</FieldLabel>
+                    <Select
+                      value={field.value || NO_WAREHOUSE}
+                      onValueChange={(value: string | null) =>
+                        field.onChange(!value || value === NO_WAREHOUSE ? "" : value)
+                      }
+                    >
+                      <SelectTrigger id="product-warehouse" className="w-full">
+                        <SelectValue>
+                          {(value: string) =>
+                            !value || value === NO_WAREHOUSE
+                              ? "Aucun entrepôt"
+                              : (warehouses.find((item) => item.id === value)?.name ?? product?.warehouseName ?? "Chargement…")
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NO_WAREHOUSE}>Aucun entrepôt</SelectItem>
+                        {warehouses.map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FieldDescription>Les entrepôts se créent dans Inventaire › Entrepôts.</FieldDescription>
+                  </Field>
+                )}
+              />
+              <Controller
+                name="binLocation"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="product-bin">Emplacement</FieldLabel>
+                    <Input {...field} id="product-bin" placeholder={ex("Allée 3, tablette B")} aria-invalid={fieldState.invalid} />
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+            </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
               <Controller

@@ -320,7 +320,9 @@ public class ProductsController(
             InstallationMinutes = request.InstallationMinutes,
             Note = Clean(request.Note),
             ParentProductId = request.ParentProductId,
-            IsPublic = request.IsPublic
+            IsPublic = request.IsPublic,
+            WarehouseId = request.WarehouseId,
+            BinLocation = Clean(request.BinLocation)
         };
 
         db.Products.Add(product);
@@ -378,6 +380,8 @@ public class ProductsController(
         product.InstallationMinutes = request.InstallationMinutes;
         product.Note = Clean(request.Note);
         product.ParentProductId = request.ParentProductId;
+        product.WarehouseId = request.WarehouseId;
+        product.BinLocation = Clean(request.BinLocation);
         product.IsPublic = request.IsPublic;
         product.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -709,6 +713,10 @@ public class ProductsController(
         if (request.IsParent && request.ParentProductId is not null)
             return "Une variante ne peut pas être elle-même un produit parent.";
 
+        if (request.BinLocation is { Length: > 100 }) return "L'emplacement est trop long.";
+        if (request.WarehouseId is { } warehouseId && !await db.Warehouses.AnyAsync(w => w.Id == warehouseId, ct))
+            return "Cet entrepôt n'existe plus.";
+
         // Its variants would be left hanging under a product that no longer has any.
         if (!request.IsParent && id is { } self && await db.Products.AnyAsync(p => p.ParentProductId == self, ct))
             return "Ce produit a des variantes : supprimez-les avant de décocher « Produit parent ».";
@@ -920,5 +928,8 @@ public class ProductsController(
         p.UpdatedAt,
         0m,
         p.IsManufactured,
-        p.IsParent);
+        p.IsParent,
+        p.WarehouseId,
+        p.Warehouse == null ? null : p.Warehouse.Name,
+        p.BinLocation);
 }

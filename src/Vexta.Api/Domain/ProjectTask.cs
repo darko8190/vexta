@@ -48,6 +48,13 @@ public class ProjectTask
 
     /// <summary>The kind of task, from Paramètres › Projets. What the automatic lines key on.</summary>
     public Guid? TaskTypeId { get; set; }
+
+    /// <summary>
+    /// The customer order this task prepares — picking, assembling, delivering. Null for a task
+    /// on a project or on nothing. SetNull: deleting the order leaves the work that was done.
+    /// </summary>
+    public Guid? CustomerOrderId { get; set; }
+    public CustomerOrder? CustomerOrder { get; set; }
     public TaskType? TaskType { get; set; }
 
     public ProjectTaskStatus Status { get; set; } = ProjectTaskStatus.AFaire;

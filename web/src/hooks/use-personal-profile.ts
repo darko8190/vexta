@@ -169,3 +169,31 @@ export function useSendEmailConfirmation() {
     mutationFn: () => api.post<{ message: string }>("auth/courriel/verification"),
   });
 }
+
+export interface MyAsset {
+  id: string;
+  companyName: string;
+  label: string;
+  designation: string;
+  typeName: string | null;
+  make: string | null;
+  model: string | null;
+  year: number | null;
+  serialNumber: string | null;
+  reference: string | null;
+  usage: number | null;
+  usageUnit: string | null;
+  address: string | null;
+  notes: string | null;
+  isActive: boolean;
+  maintenances: { label: string; intervalMonths: number; nextDue: string; lastDoneOn: string | null }[];
+  projects: { number: string; description: string | null; status: import("@/lib/types").ProjectStatus; createdAt: string }[];
+}
+
+/** What this person owns that companies work on, from every company that keeps it on file. */
+export function useMyAssetsQuery() {
+  return useQuery({
+    queryKey: ["mon-espace", "actifs"],
+    queryFn: () => api.get<MyAsset[]>("mon-espace/actifs"),
+  });
+}

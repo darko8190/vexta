@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PackageCheck, Trash2 } from "lucide-react";
+import { PackageCheck, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -13,16 +13,19 @@ import { LoadErrorState } from "@/components/layout/load-error-state";
 import { PaginationBar } from "@/components/layout/pagination-bar";
 import { SearchInput } from "@/components/layout/search-input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { useDeleteGoodsReceipt, useGoodsReceiptsQuery } from "@/hooks/use-suppliers";
+import { useDeleteGoodsReceipt, useGoodsReceiptsQuery, usePurchaseOrdersQuery } from "@/hooks/use-suppliers";
+import { GoodsReceiptSheet } from "@/components/purchasing/goods-receipt-sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { formatAmount } from "@/lib/money";
 import { useIsOwner } from "@/hooks/use-can-create";
 import { ApiError } from "@/lib/api";
 import { formatDateOnly } from "@/lib/dates";
-import type { GoodsReceipt } from "@/lib/types";
+import type { GoodsReceipt, PurchaseOrder } from "@/lib/types";
 
 /**
  * Pattern 1 — List / Index. What arrived, and against which order.
  *
- * Deliveries are noted from the order they belong to, which is where the quantities still owed
+ * A delivery is noted against its order — from the order itself, or from here after picking it —
  * are known. This is the list of everything that has come in — read by whoever reconciles the
  * supplier's invoice at the end of the month.
  */
@@ -39,6 +42,8 @@ export function GoodsReceiptsSection() {
   const isOwner = useIsOwner();
 
   const [deleteTarget, setDeleteTarget] = useState<GoodsReceipt | undefined>(undefined);
+  const [picking, setPicking] = useState(false);
+  const [receiving, setReceiving] = useState<PurchaseOrder | null>(null);
 
   async function confirmDelete() {
     if (!deleteTarget) return;
@@ -56,12 +61,38 @@ export function GoodsReceiptsSection() {
 
   return (
     <div>
-      <div className="mb-4">
-        <h2 className="text-base font-semibold text-foreground">Réceptions</h2>
-        <p className="text-sm text-muted-foreground">
-          Ce qui est entré par la porte arrière, livraison par livraison.
-        </p>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-foreground">Réceptions</h2>
+          <p className="text-sm text-muted-foreground">
+            Ce qui est entré par la porte arrière, livraison par livraison.
+          </p>
+        </div>
+        <Button onClick={() => setPicking(true)}>
+          <Plus />
+          Ajouter une réception
+        </Button>
       </div>
+
+      {picking && (
+        <PickOrderDialog
+          onClose={() => setPicking(false)}
+          onPick={(order) => {
+            setPicking(false);
+            setReceiving(order);
+          }}
+        />
+      )}
+
+      {receiving && (
+        <GoodsReceiptSheet
+          key={receiving.id}
+          open
+          onOpenChange={(open) => !open && setReceiving(null)}
+          orderId={receiving.id}
+          orderNumber={receiving.number}
+        />
+      )}
 
       <div className="mb-4">
         <Field className="w-full sm:w-96">
@@ -173,5 +204,63 @@ export function GoodsReceiptsSection() {
         pending={remove.isPending}
       />
     </div>
+  );
+}
+
+/** A delivery is noted against an order: this picks the order still waiting for something. */
+function PickOrderDialog({ onClose, onPick }: { onClose: () => void; onPick: (order: PurchaseOrder) => void }) {
+  const [search, setSearch] = useState("");
+  const debounced = useDebouncedValue(search);
+  const { data, isLoading } = usePurchaseOrdersQuery(1, debounced);
+  const open = (data?.items ?? []).filter(
+    (order) => order.status === "Envoyee" || order.status === "PartiellementRecue" || order.status === "Brouillon",
+  );
+
+  return (
+    <Dialog open onOpenChange={(value) => !value && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Ajouter une réception</DialogTitle>
+          <DialogDescription>Choisissez la commande à laquelle la livraison répond.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 px-4 pb-4">
+          <SearchInput
+            id="receipt-order-search"
+            className="sm:w-full"
+            value={search}
+            onChange={setSearch}
+            placeholder="Numéro de commande ou fournisseur…"
+          />
+          {isLoading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : open.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">
+              Aucune commande en attente de livraison. Créez d&apos;abord la commande dans Commandes.
+            </p>
+          ) : (
+            <ul className="max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border">
+              {open.map((order) => (
+                <li key={order.id}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(order)}
+                    className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                  >
+                    <span className="min-w-0">
+                      <span className="font-medium text-foreground">{order.number}</span>
+                      <span className="text-muted-foreground"> · {order.supplierName}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        Commandée le {formatDateOnly(order.orderedOn)} · {order.lineCount} ligne{order.lineCount > 1 ? "s" : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">{formatAmount(order.total)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

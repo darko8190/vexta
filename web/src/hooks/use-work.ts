@@ -58,6 +58,7 @@ export function useWorkTimesheetsQuery(filters: {
 /** Every task-shaped list on screen, refreshed after a write from the company-wide routes. */
 function invalidateTasks(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ["travail", "taches"] });
+  queryClient.invalidateQueries({ queryKey: ["taches", "commande"] });
   queryClient.invalidateQueries({ queryKey: ["projects"] });
   queryClient.invalidateQueries({ queryKey: ["moi"] });
 }

@@ -68,6 +68,9 @@ public class BillingSettings
     /// <summary>Set once Basse, Moyenne and Haute were given to the company, so deleting them sticks.</summary>
     public bool ProjectPrioritiesSeeded { get; set; }
 
+    /// <summary>How the crew reports its work on an assignment: freely, or through the work form.</summary>
+    public AssignmentEntryMode AssignmentMode { get; set; } = AssignmentEntryMode.Libre;
+
     /// <summary>
     /// How a purchase price becomes a selling price here. Both conventions are called "la
     /// marge" on site and they give different numbers, so the company says which one it means

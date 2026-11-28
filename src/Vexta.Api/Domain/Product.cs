@@ -59,6 +59,13 @@ public class Product : ISoftDeletable
     /// <summary>What is on the shelf. Changed through stock entries, never typed over blindly.</summary>
     public decimal QuantityOnHand { get; set; }
 
+    /// <summary>Which warehouse it is kept in. SetNull: closing a warehouse keeps its products.</summary>
+    public Guid? WarehouseId { get; set; }
+    public Warehouse? Warehouse { get; set; }
+
+    /// <summary>Where inside it: « Allée 3, tablette B ».</summary>
+    public string? BinLocation { get; set; }
+
     public decimal? PurchasePrice { get; set; }
 
     /// <summary>

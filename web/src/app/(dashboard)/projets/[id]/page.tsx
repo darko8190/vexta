@@ -21,8 +21,14 @@ import {
   Receipt,
   UserRound,
   Wrench,
+  UsersRound,
+  ClipboardList,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ProjectAssignmentsSection } from "@/components/projects/detail/project-assignments-section";
+import { useProjectAssigneesQuery } from "@/hooks/use-project-assignments";
+import { WorkReportSection } from "@/components/projects/detail/work-report-section";
+import { useProjectSettingsQuery } from "@/hooks/use-project-settings";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -116,6 +122,10 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   // The summary carries what a job cost and what it makes, so it is staff only — asking for it
   // as a customer would be a 403 on every page load.
   const { data: summary, isLoading: summaryLoading } = useProjectSummaryQuery(id, !isClient);
+  const { data: assignees } = useProjectAssigneesQuery(id, !isClient && !crew);
+  const { data: projectSettings } = useProjectSettingsQuery(!isClient);
+  // The work form replaces the free sections for the crew when the company chose it.
+  const formMode = crew && projectSettings?.assignmentMode === "Formulaire";
 
   const [section, setSection] = useState("details");
 
@@ -163,6 +173,13 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
         { key: "details", label: "Détails", icon: Info },
         { key: "factures", label: "Factures", count: project.invoiceCount, icon: FileText },
       ]
+    : crew && formMode
+    ? [
+        { key: "details", label: "Détails", icon: Info },
+        { key: "taches", label: "Tâches", count: counts?.openTasks ?? 0, icon: ListChecks },
+        { key: "rapport", label: "Rapport de travail", icon: ClipboardList },
+        { key: "documents", label: "Documents et notes", count: counts?.documentsAndNotes ?? 0, icon: FolderOpen },
+      ]
     : crew
     ? [
         { key: "details", label: "Détails", icon: Info },
@@ -179,6 +196,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
         // Second, right after the record: on a job in progress this is the list people open
         // first, and the badge counts what is left rather than what exists.
         { key: "taches", label: "Tâches", count: counts?.openTasks ?? 0, icon: ListChecks },
+        { key: "assignations", label: "Assignations", count: assignees?.length ?? 0, icon: UsersRound },
         {
           key: "materiaux",
           label: "Matériaux",
@@ -246,6 +264,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               )}
               {project.recurrenceEvery != null && <Badge variant="outline">Récurrent</Badge>}
               {project.priorityName && <Badge variant="outline">Priorité {project.priorityName.toLowerCase()}</Badge>}
+              {project.responsibleName && <Badge variant="secondary">Responsable : {project.responsibleName}</Badge>}
               {project.poNumber && <Badge variant="secondary">PO {project.poNumber}</Badge>}
               {project.isTaxExempt && <Badge variant="outline">Non taxable</Badge>}
             </div>
@@ -416,6 +435,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           {/* No `locked`: the invoice says what the client owes, not that the punch list is
               finished. A billed job can still have work to tick off. */}
           {section === "taches" && <ProjectTasksSection projectId={project.id} />}
+          {section === "rapport" && formMode && <WorkReportSection projectId={project.id} />}
+          {section === "assignations" && !crew && !isClient && <ProjectAssignmentsSection projectId={project.id} />}
 
           {section === "materiaux" && <ProjectMaterialsSection projectId={project.id} locked={locked} />}
 

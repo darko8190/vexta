@@ -74,7 +74,10 @@ public record QuoteDto(
     string? BillingContactName = null,
     /// <summary>The client asked for a change from the email link: when, and what.</summary>
     DateTimeOffset? ChangeRequestedAt = null,
-    string? ChangeRequestNote = null);
+    string? ChangeRequestNote = null,
+    /// <summary>The employee in charge of the quote.</summary>
+    Guid? ResponsibleEmployeeId = null,
+    string? ResponsibleName = null);
 
 public record QuoteOptionDto(Guid Id, string Description, decimal Total, bool IsSelected);
 
@@ -142,7 +145,8 @@ public record UpsertQuoteRequest(
     /// <summary>On creation only: the template whose lines the new quote starts with.</summary>
     Guid? TemplateId = null,
     Guid? ContactId = null,
-    Guid? BillingContactId = null);
+    Guid? BillingContactId = null,
+    Guid? ResponsibleEmployeeId = null);
 
 public record QuoteLineDto(
     Guid Id,

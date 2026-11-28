@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { LabourEntryMode, NamedItem, ProjectAutoLine, ProjectAutoLineValues, ProjectSettings } from "@/lib/types";
+import type { AssignmentEntryMode, AssignmentQuestion, AssignmentQuestionValues, LabourEntryMode, NamedItem, ProjectAutoLine, ProjectAutoLineValues, ProjectSettings } from "@/lib/types";
 
 const KEY = ["parametres-projets"];
 
@@ -59,6 +59,33 @@ export function useDeleteAutoLine() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.delete(`parametres-projets/lignes-automatiques/${id}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export function useSaveAssignmentMode() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (assignmentMode: AssignmentEntryMode) => api.put("parametres-projets/assignations", { assignmentMode }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export function useSaveAssignmentQuestion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, values }: { id?: string; values: AssignmentQuestionValues }) =>
+      id
+        ? api.put<AssignmentQuestion>(`parametres-projets/questions/${id}`, values)
+        : api.post<AssignmentQuestion>("parametres-projets/questions", values),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export function useDeleteAssignmentQuestion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`parametres-projets/questions/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
   });
 }

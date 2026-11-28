@@ -25,7 +25,7 @@ export const subTabScreens: SubTabScreen[] = [
   },
   {
     screen: "Sections des achats",
-    title: "Achats",
+    title: "Achats/Dépenses",
     tabs: [
       { key: "depenses", label: "Dépenses" },
       { key: "factures-fournisseurs", label: "Factures fournisseurs" },

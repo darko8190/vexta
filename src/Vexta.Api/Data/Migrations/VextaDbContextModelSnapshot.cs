@@ -487,10 +487,64 @@ namespace Vexta.Api.Data.Migrations
                     b.ToTable("AssetMaintenances");
                 });
 
+            modelBuilder.Entity("Vexta.Api.Domain.AssignmentQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("LineDescription")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Target")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "SortOrder");
+
+                    b.ToTable("AssignmentQuestions");
+                });
+
             modelBuilder.Entity("Vexta.Api.Domain.BillingSettings", b =>
                 {
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
+
+                    b.Property<int>("AssignmentMode")
+                        .HasColumnType("integer");
 
                     b.Property<DateTimeOffset?>("ConfiguredAt")
                         .HasColumnType("timestamp with time zone");
@@ -3248,6 +3302,10 @@ namespace Vexta.Api.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("BinLocation")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid");
 
@@ -3335,6 +3393,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
@@ -3342,6 +3403,8 @@ namespace Vexta.Api.Data.Migrations
                     b.HasIndex("ParentProductId");
 
                     b.HasIndex("SubCategoryId");
+
+                    b.HasIndex("WarehouseId");
 
                     b.HasIndex("TenantId", "Barcode");
 
@@ -3589,6 +3652,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<Guid?>("RecurringFromId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ResponsibleEmployeeId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("SameAddressAsClient")
                         .HasColumnType("boolean");
 
@@ -3632,6 +3698,8 @@ namespace Vexta.Api.Data.Migrations
                     b.HasIndex("PriorityId");
 
                     b.HasIndex("RecurrenceNextDate");
+
+                    b.HasIndex("ResponsibleEmployeeId");
 
                     b.HasIndex("SiteAddressId");
 
@@ -3698,6 +3766,41 @@ namespace Vexta.Api.Data.Migrations
                     b.HasIndex("ProjectTaskId");
 
                     b.ToTable("ProjectAssemblies");
+                });
+
+            modelBuilder.Entity("Vexta.Api.Domain.ProjectAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsFinished")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("ProjectId", "EmployeeId")
+                        .IsUnique();
+
+                    b.ToTable("ProjectAssignments");
                 });
 
             modelBuilder.Entity("Vexta.Api.Domain.ProjectAutoLine", b =>
@@ -4204,6 +4307,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CustomerOrderId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
@@ -4247,6 +4353,8 @@ namespace Vexta.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AssignedTeamId");
+
+                    b.HasIndex("CustomerOrderId");
 
                     b.HasIndex("TaskTypeId");
 
@@ -4672,6 +4780,9 @@ namespace Vexta.Api.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<Guid?>("ResponsibleEmployeeId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Revision")
                         .HasColumnType("integer");
 
@@ -4732,6 +4843,8 @@ namespace Vexta.Api.Data.Migrations
 
                     b.HasIndex("ResponseToken")
                         .IsUnique();
+
+                    b.HasIndex("ResponsibleEmployeeId");
 
                     b.HasIndex("SiteAddressId");
 
@@ -5800,6 +5913,52 @@ namespace Vexta.Api.Data.Migrations
                     b.ToTable("WageClassificationSteps");
                 });
 
+            modelBuilder.Entity("Vexta.Api.Domain.Warehouse", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid?>("CompanyLocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyLocationId");
+
+                    b.HasIndex("TenantId", "Name");
+
+                    b.ToTable("Warehouses");
+                });
+
             modelBuilder.Entity("Vexta.Api.Domain.WorkDay", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6651,11 +6810,18 @@ namespace Vexta.Api.Data.Migrations
                         .HasForeignKey("SubCategoryId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Vexta.Api.Domain.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Category");
 
                     b.Navigation("ParentProduct");
 
                     b.Navigation("SubCategory");
+
+                    b.Navigation("Warehouse");
                 });
 
             modelBuilder.Entity("Vexta.Api.Domain.ProductImage", b =>
@@ -6753,6 +6919,11 @@ namespace Vexta.Api.Data.Migrations
                         .HasForeignKey("PriorityId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Vexta.Api.Domain.Employee", "ResponsibleEmployee")
+                        .WithMany()
+                        .HasForeignKey("ResponsibleEmployeeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Vexta.Api.Domain.Address", "SiteAddress")
                         .WithMany()
                         .HasForeignKey("SiteAddressId")
@@ -6784,6 +6955,8 @@ namespace Vexta.Api.Data.Migrations
 
                     b.Navigation("Priority");
 
+                    b.Navigation("ResponsibleEmployee");
+
                     b.Navigation("SiteAddress");
 
                     b.Navigation("SubCategory");
@@ -6814,6 +6987,25 @@ namespace Vexta.Api.Data.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("ProjectTask");
+                });
+
+            modelBuilder.Entity("Vexta.Api.Domain.ProjectAssignment", b =>
+                {
+                    b.HasOne("Vexta.Api.Domain.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vexta.Api.Domain.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("Vexta.Api.Domain.ProjectAutoLine", b =>
@@ -6994,6 +7186,11 @@ namespace Vexta.Api.Data.Migrations
                         .HasForeignKey("AssignedTeamId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Vexta.Api.Domain.CustomerOrder", "CustomerOrder")
+                        .WithMany()
+                        .HasForeignKey("CustomerOrderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Vexta.Api.Domain.Project", "Project")
                         .WithMany("Tasks")
                         .HasForeignKey("ProjectId")
@@ -7005,6 +7202,8 @@ namespace Vexta.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("AssignedTeam");
+
+                    b.Navigation("CustomerOrder");
 
                     b.Navigation("Project");
 
@@ -7122,6 +7321,11 @@ namespace Vexta.Api.Data.Migrations
                         .HasForeignKey("ReplacesId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Vexta.Api.Domain.Employee", "ResponsibleEmployee")
+                        .WithMany()
+                        .HasForeignKey("ResponsibleEmployeeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Vexta.Api.Domain.Address", "SiteAddress")
                         .WithMany()
                         .HasForeignKey("SiteAddressId")
@@ -7156,6 +7360,8 @@ namespace Vexta.Api.Data.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("Replaces");
+
+                    b.Navigation("ResponsibleEmployee");
 
                     b.Navigation("SiteAddress");
 
@@ -7428,6 +7634,16 @@ namespace Vexta.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Classification");
+                });
+
+            modelBuilder.Entity("Vexta.Api.Domain.Warehouse", b =>
+                {
+                    b.HasOne("Vexta.Api.Domain.CompanyLocation", "CompanyLocation")
+                        .WithMany()
+                        .HasForeignKey("CompanyLocationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CompanyLocation");
                 });
 
             modelBuilder.Entity("Vexta.Api.Domain.WorkDay", b =>

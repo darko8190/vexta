@@ -269,7 +269,9 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
     /// Which customer files are this person's, in every company: by membership, by the account
     /// on the file, and by a confirmed address matching the file's.
     /// </summary>
-    private async Task<HashSet<Guid>> MyClientIdsAsync(Guid userId, CancellationToken ct)
+    private Task<HashSet<Guid>> MyClientIdsAsync(Guid userId, CancellationToken ct) => MyClientIdsAsync(db, userId, ct);
+
+    internal static async Task<HashSet<Guid>> MyClientIdsAsync(VextaDbContext db, Guid userId, CancellationToken ct)
     {
         // Which customer file this person is, in which company. A membership with no ClientId is
         // somebody who works there, and their employer's whole invoice book is not theirs to

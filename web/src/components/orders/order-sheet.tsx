@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CreditCard, FileText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { OrderTasks } from "@/components/orders/order-tasks";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -202,6 +203,8 @@ export function OrderSheet({
                   </div>
                 </dl>
               </div>
+
+              <OrderTasks orderId={orderId} canManage={canManage} />
 
               <Field>
                 <FieldLabel htmlFor="order-status">État</FieldLabel>

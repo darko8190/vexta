@@ -74,6 +74,10 @@ public class Quote : ISoftDeletable
     /// </summary>
     public int Revision { get; set; } = 1;
 
+    /// <summary>The employee in charge of the quote. Carried to the project it becomes.</summary>
+    public Guid? ResponsibleEmployeeId { get; set; }
+    public Employee? ResponsibleEmployee { get; set; }
+
     /// <summary>The version this one revises. SetNull if that one is deleted.</summary>
     public Guid? ReplacesId { get; set; }
     public Quote? Replaces { get; set; }

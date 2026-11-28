@@ -57,7 +57,10 @@ public record ProductDto(
     /// <summary>Made by the company itself rather than bought.</summary>
     bool IsManufactured = false,
     /// <summary>Not sold itself: its variants are.</summary>
-    bool IsParent = false);
+    bool IsParent = false,
+    Guid? WarehouseId = null,
+    string? WarehouseName = null,
+    string? BinLocation = null);
 
 /// <summary>
 /// A photograph of the product, with a link that works right now. The URL is signed on the way
@@ -155,7 +158,9 @@ public record SaveProductRequest(
     Guid? ParentProductId,
     bool IsPublic,
     bool IsManufactured = false,
-    bool IsParent = false);
+    bool IsParent = false,
+    Guid? WarehouseId = null,
+    string? BinLocation = null);
 
 /// <param name="MediaAssetIds">
 /// The photographs, in the order they should appear. It is the whole set every time: what is

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { EmployeeSelect } from "@/components/layout/employee-select";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import * as z from "zod";
 import { toast } from "sonner";
@@ -87,6 +88,7 @@ const formSchema = z
   subCategoryId: z.string(),
   wageClassificationId: z.string(),
   priorityId: z.string(),
+  responsibleEmployeeId: z.string(),
 })
   // Work somewhere else than the billing address has to say where: a crew sent to "not
   // there" is a phone call from the truck.
@@ -140,6 +142,7 @@ function toFormValues(
     subCategoryId: project?.subCategoryId ?? "",
     wageClassificationId: project?.wageClassificationId ?? "",
     priorityId: project?.priorityId ?? "",
+    responsibleEmployeeId: project?.responsibleEmployeeId ?? "",
   };
 }
 
@@ -169,6 +172,7 @@ export function storedValues(project: ProjectRecord): ProjectFormValues {
     subCategoryId: project.subCategoryId,
     wageClassificationId: project.wageClassificationId,
     priorityId: project.priorityId ?? null,
+    responsibleEmployeeId: project.responsibleEmployeeId ?? null,
     contactId: project.contactId,
     billingContactId: project.billingContactId,
     recurrenceEvery: project.recurrenceEvery,
@@ -234,6 +238,7 @@ export function ProjectFormSheet({
       subCategoryId: values.categoryId ? values.subCategoryId || null : null,
       wageClassificationId: values.wageClassificationId || null,
       priorityId: values.priorityId || null,
+      responsibleEmployeeId: values.responsibleEmployeeId || null,
       contactId: values.contactId || null,
       billingContactId: values.billingContactId || null,
       recurrenceEvery: values.recurring ? Number(values.recurrenceEvery) : null,
@@ -574,6 +579,20 @@ export function ProjectFormSheet({
               subCategoryId={subCategoryId}
               onCategoryChange={(id) => form.setValue("categoryId", id, { shouldDirty: true })}
               onSubCategoryChange={(id) => form.setValue("subCategoryId", id, { shouldDirty: true })}
+            />
+
+            <Controller
+              name="responsibleEmployeeId"
+              control={form.control}
+              render={({ field }) => (
+                <EmployeeSelect
+                  id="project-responsible"
+                  label="Responsable du projet"
+                  value={field.value}
+                  onChange={field.onChange}
+                  fallbackName={project?.responsibleName}
+                />
+              )}
             />
 
             <Controller

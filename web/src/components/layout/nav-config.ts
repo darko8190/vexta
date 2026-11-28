@@ -7,6 +7,7 @@
   CalendarClock,
   CalendarDays,
   CalendarRange,
+  Car,
   ChartBar,
   ClipboardPen,
   Clock,
@@ -68,7 +69,7 @@ const tenantNav: NavItem[] = [
   // somewhere else. Paiements is a section inside it, not a second entry here.
   { href: "/factures", label: "Facturation", icon: FileText },
   // Money already spent, under the heading it will grow into.
-  { href: "/achats", label: "Achats", icon: ShoppingCart },
+  { href: "/achats", label: "Achats/Dépenses", icon: ShoppingCart },
   // Its own tab rather than a section of Achats: a dépense is money already gone, and an order
   // is money promised. They are read by different people on different days.
   { href: "/approvisionnement", label: "Fournisseurs & Commandes", icon: Truck },
@@ -121,6 +122,7 @@ const personalNav: NavItem[] = [
   { href: "/mes-emplois", label: "Mes emplois", icon: Briefcase },
   { href: "/mes-commandes", label: "Mes commandes", icon: ShoppingBag },
   { href: "/mes-factures", label: "Mes factures", icon: FileText },
+  { href: "/mes-actifs", label: "Mes actifs", icon: Car },
   { href: "/mes-entreprises", label: "Mes entreprises", icon: Store },
   { href: "/entreprises", label: "Entreprises", icon: Building2 },
   { href: "/emplois", label: "Rechercher un emploi", icon: Search },

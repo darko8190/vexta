@@ -32,7 +32,9 @@ public record ProjectTaskDto(
     Guid? TaskTypeId = null,
     string? TaskTypeName = null,
     /// <summary>Null for a task on no project.</summary>
-    Guid? ProjectId = null);
+    Guid? ProjectId = null,
+    /// <summary>The customer order the task prepares, if any.</summary>
+    Guid? CustomerOrderId = null);
 
 public record SaveProjectTaskRequest(
     string Title,
@@ -48,7 +50,9 @@ public record SaveProjectTaskRequest(
     /// <summary>The kind of task, from Paramètres › Projets.</summary>
     Guid? TaskTypeId = null,
     /// <summary>Read by the company-wide task route only: the project, or null for none.</summary>
-    Guid? ProjectId = null);
+    Guid? ProjectId = null,
+    /// <summary>Read by the company-wide task route only: the customer order it prepares.</summary>
+    Guid? CustomerOrderId = null);
 
 /// <summary>Moving a task along, which is all an employee may do to one.</summary>
 public record ChangeTaskStatusRequest(ProjectTaskStatus Status);

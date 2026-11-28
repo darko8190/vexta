@@ -292,6 +292,7 @@ function StaffQuoteDetail({ id }: { id: string }) {
               </span>
               <Badge variant={quoteStatusBadgeVariant[quote.status]}>{quoteStatusLabels[quote.status]}</Badge>
               {quote.isTaxExempt && <Badge variant="outline">Non taxable</Badge>}
+              {quote.responsibleName && <Badge variant="secondary">Responsable : {quote.responsibleName}</Badge>}
               {quote.sentAt && (
                 <span className="text-xs text-muted-foreground">
                   Envoyée le {formatMoment(quote.sentAt)}

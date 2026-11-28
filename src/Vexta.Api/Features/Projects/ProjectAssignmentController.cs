@@ -35,6 +35,8 @@ public class ProjectAssignmentController(VextaDbContext db, ICurrentUserService 
             .Where(p => p.Status == ProjectStatus.AFaire || p.Status == ProjectStatus.Commence)
             .Where(p => !p.Tasks.Any(t => t.Status != ProjectTaskStatus.Terminee
                 && (t.AssignedTeamId != null || t.Assignees.Any())))
+            // Somebody put on the job itself has it, task or not.
+            .Where(p => !db.ProjectAssignments.Any(a => a.ProjectId == p.Id && !a.IsFinished))
             .OrderBy(p => p.StartDate == null)
             .ThenBy(p => p.StartDate)
             .ThenBy(p => p.Number)

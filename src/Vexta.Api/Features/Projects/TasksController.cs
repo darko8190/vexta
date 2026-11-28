@@ -34,6 +34,21 @@ public class TasksController(VextaDbContext db, ICurrentUserService currentUser)
         return Ok(new TaskAssignablesDto(employees, teams));
     }
 
+    /// <summary>The tasks preparing one customer order, in the order they were added.</summary>
+    [HttpGet]
+    public async Task<ActionResult<List<ProjectTaskDto>>> ForOrder([FromQuery] Guid commande, CancellationToken ct)
+    {
+        var tasks = await db.ProjectTasks
+            .Include(t => t.Assignees)
+            .Include(t => t.AssignedTeam)
+            .Include(t => t.TaskType)
+            .AsNoTracking()
+            .Where(t => t.CustomerOrderId == commande)
+            .OrderBy(t => t.SortOrder).ThenBy(t => t.CreatedAt)
+            .ToListAsync(ct);
+        return Ok(tasks.Select(ProjectTasksController.Map).ToList());
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ProjectTaskDto>> Get(Guid id, CancellationToken ct)
     {
@@ -50,6 +65,8 @@ public class TasksController(VextaDbContext db, ICurrentUserService currentUser)
         if (request.ProjectId is { } projectId && !await db.Projects.AnyAsync(p => p.Id == projectId, ct))
             return BadRequest(new { message = "Ce projet n'existe pas." });
         if (await ProblemAsync(request, ct) is { } problem) return BadRequest(new { message = problem });
+        if (request.CustomerOrderId is { } orderId && !await db.CustomerOrders.AnyAsync(o => o.Id == orderId, ct))
+            return BadRequest(new { message = "Cette commande n'existe pas." });
 
         var assignees = await ProjectTasksController.ResolveAssigneesAsync(db, request.AssigneeIds, ct);
         if (assignees is null) return BadRequest(new { message = ProjectTasksController.UnknownAssignee });
@@ -62,6 +79,7 @@ public class TasksController(VextaDbContext db, ICurrentUserService currentUser)
         {
             TenantId = tenantId,
             ProjectId = request.ProjectId,
+            CustomerOrderId = request.CustomerOrderId,
             Title = request.Title.Trim(),
             Description = ProjectTasksController.Clean(request.Description),
             Priority = request.Priority,

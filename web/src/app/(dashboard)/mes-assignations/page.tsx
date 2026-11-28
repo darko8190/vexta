@@ -18,7 +18,8 @@ import { MyDayCard } from "@/components/work/my-day-card";
 import { ChevronRight, Lock } from "lucide-react";
 import { formatDateOnly } from "@/lib/dates";
 import { taskPriorityLabels, taskStatusBadgeVariant, taskStatusLabels } from "@/lib/labels";
-import { formatProjectNumber } from "@/lib/types";
+import { formatProjectNumber, type MyProjectAssignment } from "@/lib/types";
+import { useFinishProjectAssignment } from "@/hooks/use-project-assignments";
 
 /**
  * The tasks handed to me, whether by name or through a crew I am on.
@@ -33,6 +34,7 @@ import { formatProjectNumber } from "@/lib/types";
 export default function MyAssignmentsPage() {
   const { data, isLoading, isError, error, refetch } = useMyAssignmentsQuery();
   const assignments = data?.assignments ?? [];
+  const projectAssignments = data?.projects ?? [];
   const { data: myDay } = useMyDayQuery();
   // The assignments open once the day is under way: the poinçons on each job go inside the day.
   const dayRunning = Boolean(myDay?.today && !myDay.today.endedAt);
@@ -85,7 +87,7 @@ export default function MyAssignmentsPage() {
           title="Aucun dossier d'employé"
           description="Votre compte n'est rattaché à aucun employé, donc aucune tâche ne peut vous être assignée. Un administrateur peut vous ajouter dans Ressources humaines."
         />
-      ) : assignments.length === 0 ? (
+      ) : assignments.length === 0 && projectAssignments.length === 0 ? (
         <EmptyState
           icon={ListChecks}
           title="Rien de vous assigné"
@@ -93,6 +95,9 @@ export default function MyAssignmentsPage() {
         />
       ) : (
         <div className="space-y-2">
+          {projectAssignments.map((assignment) => (
+            <ProjectAssignmentCard key={assignment.id} assignment={assignment} open={dayRunning} />
+          ))}
           {assignments.map((task) => (
             <div
               key={task.id}
@@ -181,6 +186,66 @@ export default function MyAssignmentsPage() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** A job I was put on without a task: the card opens the project itself. */
+function ProjectAssignmentCard({ assignment, open }: { assignment: MyProjectAssignment; open: boolean }) {
+  const finish = useFinishProjectAssignment(assignment.projectId);
+
+  async function finishAssignment() {
+    try {
+      await finish.mutateAsync(assignment.id);
+      toast.success("Assignation terminée.");
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Impossible de terminer cette assignation.");
+    }
+  }
+
+  return (
+    <div
+      className="relative rounded-lg border border-border bg-card p-3 transition-colors data-[open=true]:hover:bg-muted/40"
+      data-open={open}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            {open ? (
+              <Link
+                href={`/projets/${assignment.projectId}`}
+                className="font-medium text-foreground after:absolute after:inset-0 focus-visible:outline-none"
+              >
+                Projet {formatProjectNumber(assignment.projectNumber)}
+              </Link>
+            ) : (
+              <span className="font-medium text-foreground">Projet {formatProjectNumber(assignment.projectNumber)}</span>
+            )}
+            <Badge variant="secondary">Assigné au projet</Badge>
+            {assignment.role && <Badge variant="outline">{assignment.role}</Badge>}
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">{assignment.clientName}</p>
+          {assignment.description && (
+            <p className="mt-1.5 line-clamp-2 text-sm text-muted-foreground">{assignment.description}</p>
+          )}
+          {assignment.myEntries > 0 && (
+            <Button
+              size="sm"
+              className="relative z-10 mt-2"
+              disabled={finish.isPending}
+              onClick={() => void finishAssignment()}
+            >
+              {finish.isPending ? <Spinner /> : <CircleCheck />}
+              Terminer l&apos;assignation
+            </Button>
+          )}
+        </div>
+        {open ? (
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        ) : (
+          <Lock className="size-4 shrink-0 text-muted-foreground" aria-label="Commencez votre journée pour ouvrir" />
+        )}
+      </div>
     </div>
   );
 }

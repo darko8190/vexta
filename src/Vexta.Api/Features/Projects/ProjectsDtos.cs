@@ -56,7 +56,10 @@ public record ProjectDto(
     Guid? RecurringFromId = null,
     /// <summary>How pressing the job is, from the company's list.</summary>
     Guid? PriorityId = null,
-    string? PriorityName = null);
+    string? PriorityName = null,
+    /// <summary>The employee in charge of the job.</summary>
+    Guid? ResponsibleEmployeeId = null,
+    string? ResponsibleName = null);
 
 public record UpsertProjectRequest(
     Guid ClientId,
@@ -89,7 +92,8 @@ public record UpsertProjectRequest(
     DateOnly? RecurrenceEndDate = null,
     /// <summary>On creation only: the project template whose lines the new job starts with.</summary>
     Guid? TemplateId = null,
-    Guid? PriorityId = null);
+    Guid? PriorityId = null,
+    Guid? ResponsibleEmployeeId = null);
 
 // ---- What the project's own page needs beyond the record itself ----
 

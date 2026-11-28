@@ -32,64 +32,76 @@ public static class ProjectAutomation
         var today = Common.BusinessDay.Today;
 
         foreach (var rule in rules)
+            AddLine(db, tenantId, projectId, taskId, rule.Section, rule.Description, rule.Quantity,
+                rule.UnitCost, rule.UnitPrice, defaultRate, null, today);
+    }
+
+    /// <summary>
+    /// One line in one section of the project: hours, a material, an equipment use or an extra
+    /// charge. Shared by the automatic lines and the crew's work form. Does not save.
+    /// </summary>
+    public static void AddLine(
+        VextaDbContext db, Guid tenantId, Guid projectId, Guid? taskId, AutoLineSection section,
+        string description, decimal quantity, decimal? unitCost, decimal unitPrice, decimal? defaultRate,
+        Guid? employeeId, DateOnly date)
+    {
+        switch (section)
         {
-            switch (rule.Section)
-            {
-                case AutoLineSection.MainDoeuvre:
-                    // Hours with nobody on them yet: the office names the employee later, or
-                    // leaves the line as the hours the job is billed for.
-                    db.TimesheetEntries.Add(new TimesheetEntry
-                    {
-                        TenantId = tenantId,
-                        ProjectId = projectId,
-                        ProjectTaskId = taskId,
-                        StartDate = today,
-                        EndDate = today,
-                        StartTime = TimeOnly.MinValue,
-                        EndTime = TimeOnly.MinValue,
-                        Hours = rule.Quantity,
-                        HourlyRate = rule.UnitPrice > 0 ? rule.UnitPrice : defaultRate,
-                        Note = rule.Description
-                    });
-                    break;
-                case AutoLineSection.Materiaux:
-                    db.ProjectMaterials.Add(new ProjectMaterial
-                    {
-                        TenantId = tenantId,
-                        ProjectId = projectId,
-                        ProjectTaskId = taskId,
-                        Description = rule.Description,
-                        Quantity = rule.Quantity,
-                        PurchasePrice = rule.UnitCost,
-                        UnitPrice = rule.UnitPrice
-                    });
-                    break;
-                case AutoLineSection.Equipements:
-                    db.ProjectEquipment.Add(new ProjectEquipment
-                    {
-                        TenantId = tenantId,
-                        ProjectId = projectId,
-                        ProjectTaskId = taskId,
-                        Name = rule.Description,
-                        Quantity = rule.Quantity,
-                        CostRate = rule.UnitCost,
-                        SellingRate = rule.UnitPrice,
-                        UsedOn = today
-                    });
-                    break;
-                case AutoLineSection.FraisSupplementaires:
-                    db.ProjectExtraCharges.Add(new ProjectExtraCharge
-                    {
-                        TenantId = tenantId,
-                        ProjectId = projectId,
-                        ProjectTaskId = taskId,
-                        Name = rule.Description,
-                        Cost = rule.UnitCost is { } cost ? Math.Round(cost * rule.Quantity, 2) : null,
-                        SellingPrice = Math.Round(rule.UnitPrice * rule.Quantity, 2),
-                        ChargedOn = today
-                    });
-                    break;
-            }
+            case AutoLineSection.MainDoeuvre:
+                // Hours with no span of clock time: the office names the employee later, or
+                // leaves the line as the hours the job is billed for.
+                db.TimesheetEntries.Add(new TimesheetEntry
+                {
+                    TenantId = tenantId,
+                    ProjectId = projectId,
+                    ProjectTaskId = taskId,
+                    EmployeeId = employeeId,
+                    StartDate = date,
+                    EndDate = date,
+                    StartTime = TimeOnly.MinValue,
+                    EndTime = TimeOnly.MinValue,
+                    Hours = quantity,
+                    HourlyRate = unitPrice > 0 ? unitPrice : defaultRate,
+                    Note = description
+                });
+                break;
+            case AutoLineSection.Materiaux:
+                db.ProjectMaterials.Add(new ProjectMaterial
+                {
+                    TenantId = tenantId,
+                    ProjectId = projectId,
+                    ProjectTaskId = taskId,
+                    Description = description,
+                    Quantity = quantity,
+                    PurchasePrice = unitCost,
+                    UnitPrice = unitPrice
+                });
+                break;
+            case AutoLineSection.Equipements:
+                db.ProjectEquipment.Add(new ProjectEquipment
+                {
+                    TenantId = tenantId,
+                    ProjectId = projectId,
+                    ProjectTaskId = taskId,
+                    Name = description,
+                    Quantity = quantity,
+                    CostRate = unitCost,
+                    SellingRate = unitPrice,
+                    UsedOn = date
+                });
+                break;
+            case AutoLineSection.FraisSupplementaires:
+                db.ProjectExtraCharges.Add(new ProjectExtraCharge
+                {
+                    TenantId = tenantId,
+                    ProjectId = projectId,
+                    ProjectTaskId = taskId,
+                    Name = description,
+                    Cost = unitCost is { } cost ? Math.Round(cost * quantity, 2) : null,
+                    SellingPrice = Math.Round(unitPrice * quantity, 2),
+                    ChargedOn = date
+                });
+                break;
         }
     }
 

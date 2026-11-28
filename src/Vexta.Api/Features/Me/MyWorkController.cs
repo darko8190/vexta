@@ -137,7 +137,25 @@ public class MyWorkController(VextaDbContext db, ICurrentUserService currentUser
                 t.MyEntries))
             .ToList();
 
-        return Ok(new MyAssignmentsDto(true, assignments));
+        var projects = await db.ProjectAssignments.AsNoTracking()
+            // The jobs still running that I have not finished with.
+            .Where(a => a.EmployeeId == employeeId && !a.IsFinished)
+            .Where(a => a.Project!.Status == ProjectStatus.AFaire || a.Project.Status == ProjectStatus.Commence)
+            .OrderBy(a => a.Project!.Number)
+            .Select(a => new MyProjectAssignmentDto(
+                a.Id,
+                a.ProjectId,
+                a.Project!.Number,
+                a.Project.Client!.Name,
+                a.Project.Description,
+                a.Role,
+                a.IsFinished,
+                db.TimesheetEntries.Count(x => x.ProjectId == a.ProjectId && x.EmployeeId == employeeId
+                    && x.PunchState == PunchState.Aucun)))
+            .Take(100)
+            .ToListAsync(ct);
+
+        return Ok(new MyAssignmentsDto(true, assignments, projects));
     }
 
     /// <summary>

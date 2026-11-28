@@ -62,4 +62,18 @@ public record MyAssignmentDto(
     /// </summary>
     int MyEntries = 0);
 
-public record MyAssignmentsDto(bool HasEmployeeRecord, IReadOnlyList<MyAssignmentDto> Assignments);
+public record MyAssignmentsDto(
+    bool HasEmployeeRecord,
+    IReadOnlyList<MyAssignmentDto> Assignments,
+    IReadOnlyList<MyProjectAssignmentDto>? Projects = null);
+
+/// <summary>A job I was put on without a task of it: the work is the project itself.</summary>
+public record MyProjectAssignmentDto(
+    Guid Id,
+    Guid ProjectId,
+    int ProjectNumber,
+    string ClientName,
+    string? Description,
+    string? Role,
+    bool IsFinished,
+    int MyEntries);

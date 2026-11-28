@@ -27,7 +27,7 @@ export default function PurchasingPage() {
   return (
     <div>
       <PageHeader
-        title="Achats"
+        title="Achats/Dépenses"
         description="Ce qui est sorti : les dépenses de chantier, et ce qui viendra s'ajouter."
       />
 

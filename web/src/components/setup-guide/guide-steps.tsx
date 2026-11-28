@@ -30,6 +30,7 @@ import {
   GuidedPublish,
 } from "@/components/setup-guide/guided-forms";
 import { useCompanyProfileQuery } from "@/hooks/use-company";
+import { AssignmentSettingsCard } from "@/components/settings/assignment-settings-card";
 import { AutoLinesCard, LabourModeCard, NamedListCard } from "@/components/settings/project-settings-cards";
 import type { GuideAnswer } from "@/hooks/use-setup-guide";
 
@@ -335,6 +336,16 @@ export const guideSteps: GuideStep[] = [
     explain:
       "En saisie manuelle, l'employé écrit l'heure de début et l'heure de fin. En punch, il appuie sur Commencer, Mettre en pause, Continuer et Terminer, et Vexta calcule les heures.",
     render: () => <LabourModeCard />,
+  },
+  {
+    key: "projets-assignations",
+    group: "Projets",
+    title: "Rapport des employés",
+    question: "Vos employés remplissent-ils un formulaire à la fin du travail ?",
+    explain:
+      "Sans formulaire, l'employé ajoute lui-même ses heures, son matériel, ses équipements et ses dépenses. Avec le formulaire, il répond à quelques questions et Vexta place les réponses dans le projet. Vous pouvez ajouter vos propres questions.",
+    ask: { yes: "Oui", no: "Non" },
+    render: () => <AssignmentSettingsCard />,
   },
   {
     key: "projets-types",

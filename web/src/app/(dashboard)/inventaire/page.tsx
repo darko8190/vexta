@@ -10,6 +10,10 @@ import { useAssembliesQuery } from "@/hooks/use-assemblies";
 import { SectionPlaceholder } from "@/components/projects/detail/section-placeholder";
 import { useProductCountQuery, useProductsToReorderQuery } from "@/hooks/use-products";
 import { ReorderSection } from "@/components/products/reorder-section";
+import { EquipmentSection } from "@/components/equipment/equipment-section";
+import { useEquipmentListQuery } from "@/hooks/use-equipment";
+import { WarehousesSection } from "@/components/inventory/warehouses-section";
+import { useWarehousesQuery } from "@/hooks/use-warehouses";
 
 /**
  * Pattern 1 — List / Index, with the record type chosen from the rail.
@@ -29,12 +33,14 @@ export default function InventoryPage() {
   const { data: assemblies } = useAssembliesQuery();
   const { data: productCount } = useProductCountQuery();
   const { data: toReorder } = useProductsToReorderQuery();
+  const { data: equipment } = useEquipmentListQuery(1, "");
+  const { data: warehouses } = useWarehousesQuery();
 
   const sections: NavSection[] = [
     { key: "produits", label: "Produits", count: productCount ?? 0, icon: Package },
     { key: "a-commander", label: "Produits à commander", count: toReorder?.length ?? 0, icon: PackagePlus },
-    { key: "equipements", label: "Équipements", count: 0, icon: Wrench },
-    { key: "entrepot", label: "Entrepôt", count: 0, icon: Warehouse },
+    { key: "equipements", label: "Équipements", count: equipment?.totalCount ?? 0, icon: Wrench },
+    { key: "entrepot", label: "Entrepôts", count: warehouses?.length ?? 0, icon: Warehouse },
     { key: "assemblages", label: "Assemblages", count: assemblies?.length ?? 0, icon: Blocks },
     { key: "suivis", label: "Suivis d'inventaires", count: 0, icon: ClipboardList },
     // The two histories sit last and in this order on purpose: an order is placed before
@@ -61,20 +67,8 @@ export default function InventoryPage() {
         <div className="min-w-0 flex-1">
           {section === "produits" && <ProductsSection />}
           {section === "a-commander" && <ReorderSection />}
-          {section === "equipements" && (
-            <SectionPlaceholder
-              icon={Wrench}
-              title="Équipements"
-              description="Vos outils et machines, et sur quel chantier ils sont."
-            />
-          )}
-          {section === "entrepot" && (
-            <SectionPlaceholder
-              icon={Warehouse}
-              title="Entrepôt"
-              description="Où les choses sont rangées, et combien il en reste à chaque endroit."
-            />
-          )}
+          {section === "equipements" && <EquipmentSection embedded />}
+          {section === "entrepot" && <WarehousesSection />}
           {section === "assemblages" && <AssembliesSection openId={linkedAssembly} />}
           {section === "suivis" && (
             <SectionPlaceholder

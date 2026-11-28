@@ -389,6 +389,9 @@ export interface ProjectRecord {
   /** How pressing the job is, from Paramètres › Projets. */
   priorityId?: string | null;
   priorityName?: string | null;
+  /** The employee in charge of the job. */
+  responsibleEmployeeId?: string | null;
+  responsibleName?: string | null;
 }
 
 /** One of the company's own categories for its jobs, separate from the catalogue's. */
@@ -1038,6 +1041,8 @@ export interface ProjectTask {
   taskTypeName?: string | null;
   /** Null for a task on no project. */
   projectId?: string | null;
+  /** The customer order the task prepares, if any. */
+  customerOrderId?: string | null;
 }
 
 export interface SaveProjectTaskValues {
@@ -1053,6 +1058,7 @@ export interface SaveProjectTaskValues {
   taskTypeId?: string | null;
   /** Read by the company-wide task route only. */
   projectId?: string | null;
+  customerOrderId?: string | null;
 }
 
 export interface SaveProjectMaterialValues {
@@ -1130,7 +1136,30 @@ export interface ProjectSettings {
   taskTypes: NamedItem[];
   priorities: NamedItem[];
   autoLines: ProjectAutoLine[];
+  /** How the crew reports on an assignment: freely, or through the work form. */
+  assignmentMode?: AssignmentEntryMode;
+  questions?: AssignmentQuestion[];
 }
+
+export type AssignmentEntryMode = "Libre" | "Formulaire";
+export type AssignmentQuestionType = "Texte" | "Nombre" | "OuiNon";
+export type AssignmentQuestionTarget = "Notes" | "MainDoeuvre" | "Materiaux" | "Equipements" | "FraisSupplementaires";
+
+/** A question of the company's own, asked at the end of the work form. */
+export interface AssignmentQuestion {
+  id: string;
+  label: string;
+  type: AssignmentQuestionType;
+  target: AssignmentQuestionTarget;
+  lineDescription: string | null;
+  unitCost: number | null;
+  unitPrice: number;
+  isRequired: boolean;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export type AssignmentQuestionValues = Omit<AssignmentQuestion, "id" | "sortOrder">;
 
 export interface SaveTimesheetValues {
   employeeId: string;
@@ -1465,6 +1494,9 @@ export interface ProductRecord {
   isPublic: boolean;
   createdAt: string;
   updatedAt: string;
+  warehouseId?: string | null;
+  warehouseName?: string | null;
+  binLocation?: string | null;
 }
 
 export interface ProductImage {
@@ -2229,6 +2261,19 @@ export interface MyAssignment {
 export interface MyAssignments {
   hasEmployeeRecord: boolean;
   assignments: MyAssignment[];
+  /** The jobs I was put on without a task of them. */
+  projects?: MyProjectAssignment[];
+}
+
+export interface MyProjectAssignment {
+  id: string;
+  projectId: string;
+  projectNumber: number;
+  clientName: string;
+  description: string | null;
+  role: string | null;
+  isFinished: boolean;
+  myEntries: number;
 }
 
 // ---- Achats : every expense the company has filed, across its jobs ----
@@ -3408,6 +3453,9 @@ export interface QuoteRecord {
   /** The client asked for a change from the email link. */
   changeRequestedAt?: string | null;
   changeRequestNote?: string | null;
+  /** The employee in charge of the quote. */
+  responsibleEmployeeId?: string | null;
+  responsibleName?: string | null;
 }
 
 export interface QuoteOption {
@@ -3440,6 +3488,7 @@ export interface QuoteFormValues {
   templateId?: string | null;
   contactId?: string | null;
   billingContactId?: string | null;
+  responsibleEmployeeId?: string | null;
 }
 
 /** A quote kept to start others from. */

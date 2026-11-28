@@ -78,6 +78,10 @@ public class Project : ISoftDeletable
     public Guid? PriorityId { get; set; }
     public ProjectPriority? Priority { get; set; }
 
+    /// <summary>The employee in charge of the job. SetNull: an employee leaving keeps the job.</summary>
+    public Guid? ResponsibleEmployeeId { get; set; }
+    public Employee? ResponsibleEmployee { get; set; }
+
     public Guid? CategoryId { get; set; }
     public ProjectCategory? Category { get; set; }
 

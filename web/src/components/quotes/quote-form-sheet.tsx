@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { UserRound } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { EmployeeSelect } from "@/components/layout/employee-select";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import * as z from "zod";
 import { toast } from "sonner";
@@ -79,6 +80,7 @@ const formSchema = z
     templateId: z.string(),
     contactId: z.string(),
     billingContactId: z.string(),
+    responsibleEmployeeId: z.string(),
   })
   .refine((v) => !v.issuedOn || !v.validUntil || v.validUntil >= v.issuedOn, {
     path: ["validUntil"],
@@ -111,6 +113,7 @@ function toFormValues(quote?: QuoteRecord, defaultClientId?: string, defaultTemp
     templateId: quote ? "" : (defaultTemplateId ?? ""),
     contactId: quote?.contactId ?? "",
     billingContactId: quote?.billingContactId ?? "",
+    responsibleEmployeeId: quote?.responsibleEmployeeId ?? "",
   };
 }
 
@@ -214,6 +217,7 @@ export function QuoteFormSheet({
       templateId: isEditing ? null : values.templateId || null,
       contactId: values.contactId || null,
       billingContactId: values.billingContactId || null,
+      responsibleEmployeeId: values.responsibleEmployeeId || null,
     };
 
     try {
@@ -330,6 +334,21 @@ export function QuoteFormSheet({
                     onChange={field.onChange}
                   />
                 </Field>
+              )}
+            />
+
+            <Controller
+              name="responsibleEmployeeId"
+              control={form.control}
+              render={({ field }) => (
+                <EmployeeSelect
+                  id="quote-responsible"
+                  label="Responsable de la soumission"
+                  value={field.value}
+                  onChange={field.onChange}
+                  fallbackName={quote?.responsibleName}
+                  description="Suit le projet quand la soumission est acceptée."
+                />
               )}
             />
 

@@ -37,6 +37,7 @@ import { CompanySettings, PublicPageSettings } from "@/components/company/compan
 import { TrashCard } from "@/components/settings/trash-card";
 import { MenuVisibilityCard } from "@/components/settings/menu-visibility-card";
 import { AutoLinesCard, LabourModeCard, NamedListCard } from "@/components/settings/project-settings-cards";
+import { AssignmentSettingsCard } from "@/components/settings/assignment-settings-card";
 import { useProjectSettingsQuery } from "@/hooks/use-project-settings";
 import { useBillingSettingsQuery } from "@/hooks/use-billing-settings";
 import { useInvoiceAutoFeesQuery } from "@/hooks/use-auto-fees";
@@ -568,6 +569,7 @@ export default function SettingsPage() {
               <SettingsTabs
                 tabs={[
                   { value: "main-doeuvre", label: "Main-d'œuvre", content: <LabourModeCard /> },
+                  { value: "assignations", label: "Assignations", content: <AssignmentSettingsCard /> },
                   {
                     value: "lignes-automatiques",
                     label: "Lignes automatiques",

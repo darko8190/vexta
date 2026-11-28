@@ -114,6 +114,9 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<InvoiceRefund> InvoiceRefunds => Set<InvoiceRefund>();
     public DbSet<InvoiceCredit> InvoiceCredits => Set<InvoiceCredit>();
     public DbSet<ClientAssetType> ClientAssetTypes => Set<ClientAssetType>();
+    public DbSet<Warehouse> Warehouses => Set<Warehouse>();
+    public DbSet<AssignmentQuestion> AssignmentQuestions => Set<AssignmentQuestion>();
+    public DbSet<ProjectAssignment> ProjectAssignments => Set<ProjectAssignment>();
     public DbSet<Gallery> Galleries => Set<Gallery>();
     public DbSet<GalleryImage> GalleryImages => Set<GalleryImage>();
     public DbSet<PublicPageSection> PublicPageSections => Set<PublicPageSection>();
@@ -458,6 +461,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.HasOne(p => p.Client).WithMany(c => c.Projects).HasForeignKey(p => p.ClientId).OnDelete(DeleteBehavior.Cascade);
             e.Property(p => p.Budget).HasPrecision(14, 2);
             e.Property(p => p.PoNumber).HasMaxLength(60);
+            e.HasOne(p => p.ResponsibleEmployee).WithMany().HasForeignKey(p => p.ResponsibleEmployeeId).OnDelete(DeleteBehavior.SetNull);
 
             // Unique so a race between two simultaneous creations fails loudly instead of
             // quietly handing two projects the same number.
@@ -1146,6 +1150,9 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.HasOne(t => t.TaskType).WithMany()
                 .HasForeignKey(t => t.TaskTypeId).OnDelete(DeleteBehavior.SetNull);
 
+            e.HasOne(t => t.CustomerOrder).WithMany()
+                .HasForeignKey(t => t.CustomerOrderId).OnDelete(DeleteBehavior.SetNull);
+
             // The named people a task went to. Cascade from both sides is what a join table
             // wants: removing an employee or deleting the task should take the link, and only
             // the link, with it.
@@ -1326,6 +1333,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             // Unique per revision: every version of S-0012 shares the number.
             e.HasIndex(q => new { q.TenantId, q.Number, q.Revision }).IsUnique();
             e.Ignore(q => q.Label);
+            e.HasOne(q => q.ResponsibleEmployee).WithMany().HasForeignKey(q => q.ResponsibleEmployeeId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(q => q.Replaces).WithMany(q => q.Revisions).HasForeignKey(q => q.ReplacesId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(q => q.Invoice).WithMany().HasForeignKey(q => q.InvoiceId).OnDelete(DeleteBehavior.SetNull);
             e.Property(q => q.PoNumber).HasMaxLength(100);
@@ -1438,6 +1446,35 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.Property(t => t.Name).HasMaxLength(100);
             e.HasIndex(t => new { t.TenantId, t.SortOrder });
             e.HasQueryFilter(t => t.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<Warehouse>(e =>
+        {
+            e.Property(w => w.Name).HasMaxLength(100);
+            e.Property(w => w.Code).HasMaxLength(30);
+            e.Property(w => w.Notes).HasMaxLength(2000);
+            e.HasOne(w => w.CompanyLocation).WithMany().HasForeignKey(w => w.CompanyLocationId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(w => new { w.TenantId, w.Name });
+            e.HasQueryFilter(w => w.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<AssignmentQuestion>(e =>
+        {
+            e.Property(q => q.Label).HasMaxLength(300);
+            e.Property(q => q.LineDescription).HasMaxLength(300);
+            e.Property(q => q.UnitCost).HasPrecision(14, 2);
+            e.Property(q => q.UnitPrice).HasPrecision(14, 2);
+            e.HasIndex(q => new { q.TenantId, q.SortOrder });
+            e.HasQueryFilter(q => q.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<ProjectAssignment>(e =>
+        {
+            e.Property(a => a.Role).HasMaxLength(100);
+            e.HasOne(a => a.Project).WithMany().HasForeignKey(a => a.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(a => a.Employee).WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(a => new { a.ProjectId, a.EmployeeId }).IsUnique();
+            e.HasQueryFilter(a => a.TenantId == CurrentTenantId);
         });
 
         builder.Entity<ProjectAutoLine>(e =>
@@ -1634,6 +1671,9 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.Property(p => p.QuantityOnHand).HasPrecision(14, 3);
             e.Property(p => p.MinimumQuantity).HasPrecision(14, 3);
             e.Property(p => p.MaximumQuantity).HasPrecision(14, 3);
+            e.Property(p => p.BinLocation).HasMaxLength(100);
+            e.HasOne(p => p.Warehouse).WithMany()
+                .HasForeignKey(p => p.WarehouseId).OnDelete(DeleteBehavior.SetNull);
 
             // SetNull, not Restrict: tidying up a category must not refuse because something
             // still uses it, and a product without a category is a product, not an error.

@@ -515,6 +515,11 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
             return "Cette priorité n'existe plus.";
         }
 
+        if (request.ResponsibleEmployeeId is { } responsibleId && !await db.Employees.AnyAsync(e => e.Id == responsibleId))
+        {
+            return "Cet employé n'existe plus.";
+        }
+
         return null;
     }
 
@@ -546,6 +551,7 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
     private static void ApplyFiling(Project project, UpsertProjectRequest request)
     {
         project.PriorityId = request.PriorityId;
+        project.ResponsibleEmployeeId = request.ResponsibleEmployeeId;
         project.CategoryId = request.CategoryId;
         project.SubCategoryId = request.CategoryId is null ? null : request.SubCategoryId;
         project.WageClassificationId = request.WageClassificationId;
@@ -612,5 +618,7 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
         p.RecurrenceEndDate,
         p.RecurringFromId,
         p.PriorityId,
-        p.Priority == null ? null : p.Priority.Name);
+        p.Priority == null ? null : p.Priority.Name,
+        p.ResponsibleEmployeeId,
+        p.ResponsibleEmployee == null ? null : (p.ResponsibleEmployee.FirstName + " " + p.ResponsibleEmployee.LastName).Trim());
 }

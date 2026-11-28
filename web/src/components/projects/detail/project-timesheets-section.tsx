@@ -498,7 +498,18 @@ function workedSeconds(entry: TimesheetEntry, now: number): number {
  * The clock, in punch mode: Commencer, Pause, Continuer, Terminer. The punch is mine, on this
  * job — and on this task when the section is opened from one. One punch at a time per person.
  */
-function PunchPanel({ projectId, taskId, entries }: { projectId: string; taskId?: string; entries: TimesheetEntry[] }) {
+export function PunchPanel({
+  projectId,
+  taskId,
+  entries,
+  onFinished,
+}: {
+  projectId: string;
+  taskId?: string;
+  entries: TimesheetEntry[];
+  /** Called once the punch is ended: the work form opens on it. */
+  onFinished?: () => void;
+}) {
   const { data: mine, isLoading } = useMyPunchQuery(projectId);
   const punch = usePunch(projectId);
   const [now, setNow] = useState(() => Date.now());
@@ -516,7 +527,10 @@ function PunchPanel({ projectId, taskId, entries }: { projectId: string; taskId?
     try {
       await punch.mutateAsync({ step: next, id: mine?.id, projectTaskId: taskId ?? null });
       setNow(Date.now());
-      if (next === "terminer") toast.success("Punch terminé.");
+      if (next === "terminer") {
+        toast.success("Punch terminé.");
+        onFinished?.();
+      }
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Le punch n'a pas pu être enregistré.");
     }

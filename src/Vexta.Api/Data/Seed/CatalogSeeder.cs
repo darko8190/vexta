@@ -41,7 +41,7 @@ public static class CatalogSeeder
             "Les prix donnés aux clients, et ce qu'ils sont devenus.", "ClipboardPen"),
         new("/factures", "Facturation",
             "Les factures, les paiements reçus et ce qui reste dû.", "FileText"),
-        new("/achats", "Achats",
+        new("/achats", "Achats/Dépenses",
             "Les dépenses faites sur les projets, avec leurs reçus.", "ShoppingCart"),
         new("/approvisionnement", "Fournisseurs & Commandes",
             "Les fournisseurs, les bons de commande et les réceptions de marchandise.", "Truck"),

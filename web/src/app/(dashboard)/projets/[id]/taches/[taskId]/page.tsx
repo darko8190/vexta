@@ -4,7 +4,7 @@ import { ClientContactLinks } from "@/components/clients/client-contact-links";
 import { use, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, Blocks, CircleCheck, Clock, Package, FolderOpen, HardHat, Info, ListChecks, Plus, Receipt, Wrench } from "lucide-react";
+import { ArrowLeft, ClipboardList, Blocks, CircleCheck, Clock, Package, FolderOpen, HardHat, Info, ListChecks, Plus, Receipt, Wrench } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -21,6 +21,8 @@ import { ProjectExtraChargesSection } from "@/components/projects/detail/project
 import { ProjectMaterialsSection } from "@/components/projects/detail/project-materials-section";
 import { ProjectTimesheetsSection } from "@/components/projects/detail/project-timesheets-section";
 import { TaskFormSheet } from "@/components/projects/detail/task-form-sheet";
+import { WorkReportSection } from "@/components/projects/detail/work-report-section";
+import { useProjectSettingsQuery } from "@/hooks/use-project-settings";
 import { useCanManage, useIsCrewView } from "@/hooks/use-can-create";
 import { useExpensesQuery } from "@/hooks/use-expenses";
 import { useProjectEquipmentQuery } from "@/hooks/use-equipment";
@@ -51,6 +53,7 @@ export default function ProjectTaskPage({
   const crew = useIsCrewView();
   const [section, setSection] = useState("details");
   const changeStatus = useChangeTaskStatus(projectId);
+  const { data: projectSettings } = useProjectSettingsQuery();
 
   // The project's own lists, shared with its tabs through the cache; counted here for the rail.
   const { data: materials } = useProjectMaterialsQuery(projectId);
@@ -91,7 +94,15 @@ export default function ProjectTaskPage({
   const count = (rows: { projectTaskId: string | null }[] | undefined) =>
     (rows ?? []).filter((row) => row.projectTaskId === taskId).length;
 
-  const sections: NavSection[] = [
+  // The work form replaces the free sections for the crew when the company chose it.
+  const formMode = crew && projectSettings?.assignmentMode === "Formulaire";
+  const sections: NavSection[] = formMode
+    ? [
+        { key: "details", label: "Détails", icon: Info },
+        { key: "rapport", label: "Rapport de travail", icon: ClipboardList },
+        { key: "documents", label: "Documents et notes", icon: FolderOpen },
+      ]
+    : [
     { key: "details", label: "Détails", icon: Info },
     // The hours first: on a task, what somebody opens it for is to point their time.
     { key: "feuilles-de-temps", label: "Main-d'œuvre", count: count(timesheets), icon: Clock },
@@ -212,6 +223,7 @@ export default function ProjectTaskPage({
             />
           )}
           {section === "documents" && <ProjectDocumentsSection projectId={projectId} />}
+          {section === "rapport" && formMode && <WorkReportSection projectId={projectId} taskId={taskId} />}
         </div>
       </div>
     </div>

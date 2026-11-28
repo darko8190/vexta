@@ -40,6 +40,7 @@ export interface ProjectFormValues {
   /** On creation only: start from this project template's lines. */
   templateId?: string | null;
   priorityId?: string | null;
+  responsibleEmployeeId?: string | null;
 }
 
 export function useProjectsQuery(

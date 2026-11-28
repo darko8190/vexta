@@ -497,6 +497,7 @@ public class QuotesController(
             Number = await NextNumberAsync(tenantId),
             ClientId = source.ClientId,
             PoNumber = source.PoNumber,
+            ResponsibleEmployeeId = source.ResponsibleEmployeeId,
             Description = source.Description,
             Status = QuoteStatus.Brouillon,
             IssuedOn = today,
@@ -884,6 +885,7 @@ public class QuotesController(
             ReplacesId = source.Id,
             ClientId = source.ClientId,
             PoNumber = source.PoNumber,
+            ResponsibleEmployeeId = source.ResponsibleEmployeeId,
             Description = source.Description,
             Status = QuoteStatus.Brouillon,
             IssuedOn = today,
@@ -1249,6 +1251,7 @@ public class QuotesController(
             Number = highest + 1,
             ClientId = quote.ClientId,
             PoNumber = quote.PoNumber,
+            ResponsibleEmployeeId = quote.ResponsibleEmployeeId,
             Description = quote.Description,
             StartDate = quote.StartDate,
             EndDate = quote.EndDate,
@@ -1404,6 +1407,7 @@ public class QuotesController(
     private static void Apply(Quote quote, UpsertQuoteRequest request)
     {
         quote.PoNumber = Clean(request.PoNumber);
+        quote.ResponsibleEmployeeId = request.ResponsibleEmployeeId;
         quote.Description = request.Description;
         quote.Status = request.Status;
         quote.IssuedOn = request.IssuedOn;
@@ -1514,6 +1518,8 @@ public class QuotesController(
             return "La date d'échéance précède la date de la soumission.";
         if (request.DepositPercent is < 0 or > 100)
             return "L'acompte est un pourcentage entre 0 et 100.";
+        if (request.ResponsibleEmployeeId is { } responsibleId && !await db.Employees.AnyAsync(e => e.Id == responsibleId))
+            return "Cet employé n'existe plus.";
 
         foreach (var addressId in new[] { request.ClientAddressId, request.SameAddressAsClient ? null : request.SiteAddressId })
         {
@@ -1640,5 +1646,7 @@ public class QuotesController(
         q.BillingContactId,
         q.BillingContact == null ? null : (q.BillingContact.FirstName + " " + q.BillingContact.LastName).Trim(),
         q.ChangeRequestedAt,
-        q.ChangeRequestNote);
+        q.ChangeRequestNote,
+        q.ResponsibleEmployeeId,
+        q.ResponsibleEmployee == null ? null : (q.ResponsibleEmployee.FirstName + " " + q.ResponsibleEmployee.LastName).Trim());
 }

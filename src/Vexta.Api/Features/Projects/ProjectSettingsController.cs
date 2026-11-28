@@ -24,9 +24,21 @@ public record ProjectSettingsDto(
     decimal? DefaultHourlyRate,
     IReadOnlyList<NamedItemDto> TaskTypes,
     IReadOnlyList<NamedItemDto> Priorities,
-    IReadOnlyList<ProjectAutoLineDto> AutoLines);
+    IReadOnlyList<ProjectAutoLineDto> AutoLines,
+    AssignmentEntryMode AssignmentMode = AssignmentEntryMode.Libre,
+    IReadOnlyList<AssignmentQuestionDto>? Questions = null);
 
 public record SaveLabourModeRequest(LabourEntryMode LabourMode);
+
+public record SaveAssignmentModeRequest(AssignmentEntryMode AssignmentMode);
+
+public record AssignmentQuestionDto(
+    Guid Id, string Label, AssignmentQuestionType Type, AssignmentQuestionTarget Target,
+    string? LineDescription, decimal? UnitCost, decimal UnitPrice, bool IsRequired, bool IsActive, int SortOrder);
+
+public record SaveAssignmentQuestionRequest(
+    string Label, AssignmentQuestionType Type, AssignmentQuestionTarget Target,
+    string? LineDescription, decimal? UnitCost, decimal UnitPrice, bool IsRequired, bool IsActive);
 
 /// <summary>
 /// Paramètres › Projets: how hours are entered, the kinds of task, the project priorities and
@@ -66,7 +78,89 @@ public class ProjectSettingsController(VextaDbContext db, ICurrentUserService cu
             await db.ProjectAutoLines.AsNoTracking().OrderBy(l => l.SortOrder).ThenBy(l => l.CreatedAt)
                 .Select(l => new ProjectAutoLineDto(l.Id, l.Event, l.TaskTypeId, l.TaskType == null ? null : l.TaskType.Name,
                     l.Section, l.Description, l.Quantity, l.UnitCost, l.UnitPrice, l.IsActive, l.SortOrder))
-                .ToListAsync(ct)));
+                .ToListAsync(ct),
+            settings.AssignmentMode,
+            await db.AssignmentQuestions.AsNoTracking().OrderBy(q => q.SortOrder).ThenBy(q => q.CreatedAt)
+                .Select(QuestionDto()).ToListAsync(ct)));
+    }
+
+    // ---- Assignations: how the crew reports, and the company's own questions ----
+
+    [HttpPut("assignations")]
+    [Authorize(Roles = Roles.Managers)]
+    public async Task<IActionResult> SaveAssignmentMode(SaveAssignmentModeRequest request, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+        if (!Enum.IsDefined(request.AssignmentMode)) return BadRequest(new { message = "Mode inconnu." });
+        var settings = await SettingsAsync(tenantId, ct);
+        settings.AssignmentMode = request.AssignmentMode;
+        settings.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    [HttpPost("questions")]
+    [Authorize(Roles = Roles.Managers)]
+    public async Task<ActionResult<AssignmentQuestionDto>> CreateQuestion(SaveAssignmentQuestionRequest request, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+        if (QuestionProblem(request) is { } problem) return BadRequest(new { message = problem });
+        var next = await db.AssignmentQuestions.MaxAsync(q => (int?)q.SortOrder, ct) ?? -1;
+        var question = new AssignmentQuestion { TenantId = tenantId, Label = "", SortOrder = next + 1 };
+        ApplyQuestion(question, request);
+        db.AssignmentQuestions.Add(question);
+        await db.SaveChangesAsync(ct);
+        return Ok(QuestionDto().Compile()(question));
+    }
+
+    [HttpPut("questions/{id:guid}")]
+    [Authorize(Roles = Roles.Managers)]
+    public async Task<ActionResult<AssignmentQuestionDto>> UpdateQuestion(Guid id, SaveAssignmentQuestionRequest request, CancellationToken ct)
+    {
+        var question = await db.AssignmentQuestions.FirstOrDefaultAsync(q => q.Id == id, ct);
+        if (question is null) return NotFound();
+        if (QuestionProblem(request) is { } problem) return BadRequest(new { message = problem });
+        ApplyQuestion(question, request);
+        await db.SaveChangesAsync(ct);
+        return Ok(QuestionDto().Compile()(question));
+    }
+
+    [HttpDelete("questions/{id:guid}")]
+    [Authorize(Roles = Roles.Managers)]
+    public async Task<IActionResult> DeleteQuestion(Guid id, CancellationToken ct)
+    {
+        var question = await db.AssignmentQuestions.FirstOrDefaultAsync(q => q.Id == id, ct);
+        if (question is null) return NotFound();
+        db.AssignmentQuestions.Remove(question);
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    private static System.Linq.Expressions.Expression<Func<AssignmentQuestion, AssignmentQuestionDto>> QuestionDto() =>
+        q => new AssignmentQuestionDto(q.Id, q.Label, q.Type, q.Target, q.LineDescription, q.UnitCost, q.UnitPrice,
+            q.IsRequired, q.IsActive, q.SortOrder);
+
+    private static void ApplyQuestion(AssignmentQuestion question, SaveAssignmentQuestionRequest request)
+    {
+        question.Label = request.Label.Trim();
+        question.Type = request.Type;
+        // A sentence has no quantity: it can only be read, so it goes in the notes.
+        question.Target = request.Type == AssignmentQuestionType.Texte ? AssignmentQuestionTarget.Notes : request.Target;
+        question.LineDescription = string.IsNullOrWhiteSpace(request.LineDescription) ? null : request.LineDescription.Trim();
+        question.UnitCost = request.UnitCost;
+        question.UnitPrice = request.UnitPrice;
+        question.IsRequired = request.IsRequired;
+        question.IsActive = request.IsActive;
+    }
+
+    private static string? QuestionProblem(SaveAssignmentQuestionRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Label)) return "Écrivez la question.";
+        if (request.Label.Trim().Length > 300) return "Cette question est trop longue.";
+        if (request.LineDescription is { Length: > 300 }) return "La description de la ligne est trop longue.";
+        if (!Enum.IsDefined(request.Type) || !Enum.IsDefined(request.Target)) return "Type de question inconnu.";
+        if (request.UnitCost is < 0 || request.UnitPrice < 0) return "Un prix ne peut pas être négatif.";
+        return null;
     }
 
     [HttpPut("main-doeuvre")]

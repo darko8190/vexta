@@ -38,6 +38,9 @@ export interface ProductFormValues {
   /** Set to save this product as a variant of another one. */
   parentProductId: string | null;
   isPublic: boolean;
+  /** Which warehouse it is kept in, and where inside it. */
+  warehouseId?: string | null;
+  binLocation?: string | null;
 }
 
 export interface ProductListFilters {

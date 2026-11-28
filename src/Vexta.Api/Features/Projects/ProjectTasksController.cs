@@ -293,7 +293,8 @@ public class ProjectTasksController(VextaDbContext db, ICurrentUserService curre
             t.SortOrder,
             t.TaskTypeId,
             t.TaskType?.Name,
-            t.ProjectId);
+            t.ProjectId,
+            t.CustomerOrderId);
 
     internal static string? Clean(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

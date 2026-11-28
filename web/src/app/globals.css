@@ -300,3 +300,11 @@
     opacity: 0;
   }
 }
+
+/* A record's sheet on a phone, while its list of sections is shown: the open section beside the
+   list stays out of the way until one is chosen. See SectionNav. */
+@media (max-width: 767px) {
+  :has(> [data-section-nav][data-summary="open"]) > :not([data-section-nav]) {
+    display: none;
+  }
+}

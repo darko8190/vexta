@@ -128,6 +128,7 @@ export const subTabScreens: SubTabScreen[] = [
       { key: "equipements", label: "Équipements" },
       { key: "assemblages", label: "Assemblages" },
       { key: "feuilles-de-temps", label: "Main-d'œuvre" },
+      { key: "assignations", label: "Assignations" },
       { key: "depenses", label: "Dépenses" },
       { key: "frais", label: "Frais supplémentaires" },
       { key: "soumission", label: "Soumission" },

@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, LayoutGrid, X } from "lucide-react";
+import { ArrowUpDown, ChevronLeft, ChevronRight, LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { TileGrid } from "@/components/layout/tile-grid";
 import { Badge } from "@/components/ui/badge";
 import { ReorderViewsDialog } from "@/components/layout/reorder-views-dialog";
@@ -12,53 +11,51 @@ import { applyOrder, useViewOrder } from "@/hooks/use-view-order";
 import { subTabKey, useHiddenNavigation } from "@/hooks/use-hidden-navigation";
 import { cn } from "@/lib/utils";
 
-const COLLAPSED_KEY = "vx-section-icons-collapsed";
-const collapsedListeners = new Set<() => void>();
+// How a screen's list of sections looks on a phone: rows, or tiles like the phone's own apps.
+// One choice for every screen, remembered on this device.
+const STYLE_KEY = "vx-section-summary-style";
+type SummaryStyle = "liste" | "application";
+const styleListeners = new Set<() => void>();
 
-function subscribeCollapsed(listener: () => void) {
-  collapsedListeners.add(listener);
+function subscribeStyle(listener: () => void) {
+  styleListeners.add(listener);
   return () => {
-    collapsedListeners.delete(listener);
+    styleListeners.delete(listener);
   };
 }
 
-function readCollapsed() {
+function readStyle(): SummaryStyle {
   try {
-    return window.localStorage.getItem(COLLAPSED_KEY) === "1";
+    return window.localStorage.getItem(STYLE_KEY) === "application" ? "application" : "liste";
   } catch {
-    return false;
+    return "liste";
   }
 }
 
-function writeCollapsed(value: boolean) {
+function writeStyle(value: SummaryStyle) {
   try {
-    window.localStorage.setItem(COLLAPSED_KEY, value ? "1" : "0");
+    window.localStorage.setItem(STYLE_KEY, value);
   } catch {
     // Storage blocked: nothing to remember it in.
   }
-  collapsedListeners.forEach((listener) => listener());
+  styleListeners.forEach((listener) => listener());
 }
 
-// The screen the phone menu just opened, so its sections greet the person as tiles instead of
-// dropping them on whichever one comes first. Consumed by the SectionNav of that path only.
-let pendingTiles: string | null = null;
-const tilesListeners = new Set<(path: string) => void>();
+// The phone menu picking the screen already open: it goes back to its list of sections.
+const summaryListeners = new Set<(path: string) => void>();
 
-/** Called by the phone menu when a destination is picked: open its sections as tiles. */
-export function requestSectionTiles(path: string) {
-  pendingTiles = path;
-  // The screen already open does not remount, so it is told directly.
-  tilesListeners.forEach((listener) => listener(path));
-}
-
-function takeSectionTiles(path: string) {
-  if (pendingTiles !== path) return false;
-  pendingTiles = null;
-  return true;
+/** Called by the phone menu when a destination is picked. */
+export function requestSectionSummary(path: string) {
+  summaryListeners.forEach((listener) => listener(path));
 }
 
 function isPhone() {
   return typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
+}
+
+/** Opened on a given section by a link (?section=…): that section, not the list. */
+function linkedToSection() {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).has("section");
 }
 
 /** How much of something is set up: 1 of 2 parts, 3 of 3. */
@@ -111,10 +108,9 @@ export function SetupFraction({ progress, className }: { progress: SetupProgress
 }
 
 /**
- * The navigation inside a screen: a narrow rail of icons on the left from md up. On a phone, a
- * row of the sections' icons, wrapping onto more lines rather than scrolling, led by a grid
- * button that opens every section as tiles over the whole screen — the same grid as the main
- * menu, held to reorder. The row can be folded away to save room.
+ * The navigation inside a screen: a narrow rail of icons on the left from md up. On a phone, the
+ * screen opens on its sections — as rows, or as tiles like the main menu — and a section opens
+ * full width under a « ‹ Sections » that, like the back button, returns to them.
  *
  * The rail behaves like the main menu: icons only, opening over the content when the pointer
  * rests on it, and falling shut again once a section is chosen. The content beside it keeps
@@ -136,23 +132,7 @@ export function SectionNav({
   // even though the pointer is still on it. Cleared when the pointer leaves.
   const [dismissed, setDismissed] = useState(false);
   const [reordering, setReordering] = useState(false);
-  const pathname = usePathname();
-  // Opened at once when the phone menu brought the person here.
-  const [tilesOpen, setTilesOpen] = useState(() => isPhone() && takeSectionTiles(pathname));
-  useEffect(() => {
-    const listener = (path: string) => {
-      if (path === pathname && isPhone() && takeSectionTiles(path)) setTilesOpen(true);
-    };
-    tilesListeners.add(listener);
-    return () => {
-      tilesListeners.delete(listener);
-    };
-  }, [pathname]);
-  // Folded away to save room on a phone; remembered for every screen, on this device.
-  const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false);
-  function toggleCollapsed() {
-    writeCollapsed(!collapsed);
-  }
+  const style = useSyncExternalStore(subscribeStyle, readStyle, () => "liste" as SummaryStyle);
   // The sub-tabs the company hid in Paramètres › Menu. Never all of them: a screen with no tab
   // left would show nothing at all, so then they all stay.
   const hidden = useHiddenNavigation();
@@ -172,29 +152,36 @@ export function SectionNav({
   const current = ordered.find((section) => section.key === active) ?? ordered[0];
   const CurrentIcon = current?.icon;
 
-  // A record's sheet (it has a « Détails ») opens on a phone as a list of its sections, each
-  // opening full width with a way back — the shape of a phone's own settings. The list is shown
-  // while `summaryFor` is the open section; the page switching section itself (a button inside
-  // Détails) therefore shows that section rather than the list.
-  const record = sections.some((section) => section.key === "details");
-  const [summaryFor, setSummaryFor] = useState<string | null>(active);
-  const showSummary = record && summaryFor === active;
+  // On a phone a screen opens on the list of its sections, each opening full width with a way
+  // back — the shape of a phone's own settings. The list is shown while `summaryFor` is the open
+  // section, so the page switching section itself (a button inside Détails, a count that leads
+  // to another section) shows that section rather than the list.
+  const [summaryFor, setSummaryFor] = useState<string | null>(() => (linkedToSection() ? null : active));
+  const showSummary = summaryFor === active;
   const rootRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(active);
   useEffect(() => {
     activeRef.current = active;
   }, [active]);
 
-  // The phone's back button leaves a section for the list, as the « Sections » button does.
+  const pathname = usePathname();
   useEffect(() => {
-    if (!record) return;
+    // The phone's back button leaves a section for the list, as the « Sections » button does.
     const onPop = (event: PopStateEvent) => {
       const state = event.state as { vxSection?: boolean } | null;
       if (!state?.vxSection) setSummaryFor(activeRef.current);
     };
+    // The menu picking this very screen again.
+    const onMenu = (path: string) => {
+      if (path === pathname) setSummaryFor(activeRef.current);
+    };
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, [record]);
+    summaryListeners.add(onMenu);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      summaryListeners.delete(onMenu);
+    };
+  }, [pathname]);
 
   function openFromSummary(key: string) {
     onSelect(key);
@@ -218,39 +205,86 @@ export function SectionNav({
       data-section-nav=""
       data-summary={showSummary ? "open" : undefined}
     >
-      {/* Phone, on a record: the list of sections, or the way back to it above the open one. */}
-      {record && current && CurrentIcon && (
+      {/* Phone: the list of sections, or the way back to it above the open one. */}
+      {current && CurrentIcon && (
         <div className="md:hidden">
           {showSummary ? (
-            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-              {ordered.map((section) => {
-                const Icon = section.icon;
-                return (
-                  <li key={section.key}>
-                    <button
-                      type="button"
-                      onClick={() => openFromSummary(section.key)}
-                      className="flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-left text-sm font-medium text-foreground active:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
-                    >
-                      <Icon className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate">{section.label}</span>
-                      {(section.alert ?? 0) > 0 && (
-                        <span className="inline-flex size-2 shrink-0 rounded-full bg-destructive" title={section.alertLabel ?? "À vérifier"}>
-                          <span className="sr-only">{section.alertLabel ?? "À vérifier"}</span>
-                        </span>
-                      )}
-                      {section.status && <SetupFraction progress={section.status} />}
-                      {section.count !== undefined && (
-                        <Badge variant="secondary" className="tabular-nums">
-                          {section.count}
-                        </Badge>
-                      )}
-                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-muted-foreground">Sections</span>
+                <div className="flex items-center rounded-lg border border-border bg-card p-0.5" role="group" aria-label="Affichage des sections">
+                  {(
+                    [
+                      { value: "liste", label: "En liste", icon: List },
+                      { value: "application", label: "En application", icon: LayoutGrid },
+                    ] as const
+                  ).map((option) => {
+                    const Icon = option.icon;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        aria-label={option.label}
+                        aria-pressed={style === option.value}
+                        title={option.label}
+                        onClick={() => writeStyle(option.value)}
+                        className={cn(
+                          "flex size-8 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                          style === option.value ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-muted-foreground",
+                        )}
+                      >
+                        <Icon className="size-4" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {style === "application" ? (
+                <TileGrid
+                  label={label}
+                  orderId={label}
+                  tiles={ordered.map((section) => ({
+                    key: section.key,
+                    label: section.label,
+                    icon: section.icon,
+                    active: false,
+                    badge: section.count,
+                    alert: (section.alert ?? 0) > 0,
+                  }))}
+                  onPick={(key) => openFromSummary(key)}
+                />
+              ) : (
+                <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+                  {ordered.map((section) => {
+                    const Icon = section.icon;
+                    return (
+                      <li key={section.key}>
+                        <button
+                          type="button"
+                          onClick={() => openFromSummary(section.key)}
+                          className="flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-left text-sm font-medium text-foreground active:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+                        >
+                          <Icon className="size-4 shrink-0 text-muted-foreground" />
+                          <span className="min-w-0 flex-1 truncate">{section.label}</span>
+                          {(section.alert ?? 0) > 0 && (
+                            <span className="inline-flex size-2 shrink-0 rounded-full bg-destructive" title={section.alertLabel ?? "À vérifier"}>
+                              <span className="sr-only">{section.alertLabel ?? "À vérifier"}</span>
+                            </span>
+                          )}
+                          {section.status && <SetupFraction progress={section.status} />}
+                          {section.count !== undefined && (
+                            <Badge variant="secondary" className="tabular-nums">
+                              {section.count}
+                            </Badge>
+                          )}
+                          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           ) : (
             <div className="flex items-center gap-2 border-b border-border pb-2">
               <Button variant="ghost" size="sm" className="-ml-2" onClick={backToSummary}>
@@ -268,119 +302,6 @@ export function SectionNav({
               </span>
             </div>
           )}
-        </div>
-      )}
-      {/* Phone, elsewhere: a row of icons, the first opening every section as tiles. Wraps rather
-          than scrolls, and folds away to the grid button and the open section's name. */}
-      {!record && current && CurrentIcon && (
-        <div className="md:hidden">
-          <div className="flex items-start gap-1.5">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setTilesOpen(true)}
-                aria-haspopup="dialog"
-                aria-label="Voir toutes les sections"
-                title="Toutes les sections"
-                className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <LayoutGrid className="size-4" />
-              </button>
-              {collapsed ? (
-                <span className="flex h-10 min-w-0 items-center gap-2 px-1 text-sm font-medium text-foreground">
-                  <CurrentIcon className="size-4 shrink-0" />
-                  <span className="truncate">{current.label}</span>
-                </span>
-              ) : (
-                ordered.map((section) => {
-                  const Icon = section.icon;
-                  const selected = section.key === current.key;
-                  return (
-                    <button
-                      key={section.key}
-                      type="button"
-                      onClick={() => onSelect(section.key)}
-                      aria-label={section.label}
-                      aria-current={selected ? "page" : undefined}
-                      title={section.label}
-                      className={cn(
-                        "relative flex size-10 shrink-0 items-center justify-center rounded-lg border focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                        selected
-                          ? "border-primary bg-sidebar-accent text-sidebar-accent-foreground"
-                          : "border-border bg-card text-muted-foreground",
-                      )}
-                    >
-                      <Icon className="size-4" />
-                      {(section.alert ?? 0) > 0 ? (
-                        <span aria-hidden className="absolute -top-1 -right-1 size-2.5 rounded-full bg-destructive ring-2 ring-background" />
-                      ) : section.count !== undefined && section.count > 0 ? (
-                        <span
-                          aria-hidden
-                          className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-primary px-1 text-[10px] leading-4 font-semibold text-primary-foreground tabular-nums ring-2 ring-background"
-                        >
-                          {section.count > 99 ? "99+" : section.count}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-10 shrink-0"
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? "Afficher les icônes des sections" : "Cacher les icônes des sections"}
-              title={collapsed ? "Afficher les icônes" : "Cacher les icônes"}
-              onClick={() => toggleCollapsed()}
-            >
-              {collapsed ? <ChevronDown /> : <ChevronUp />}
-            </Button>
-          </div>
-          {!collapsed && (
-            <p className="mt-1.5 flex items-center gap-2 text-sm font-medium text-foreground">
-              {current.label}
-              {current.count !== undefined && (
-                <Badge variant="secondary" className="tabular-nums">
-                  {current.count}
-                </Badge>
-              )}
-            </p>
-          )}
-          <Sheet open={tilesOpen} onOpenChange={setTilesOpen}>
-            <SheetContent
-              side="left"
-              showCloseButton={false}
-              className="gap-0 bg-sidebar p-0 data-[side=left]:w-full data-[side=left]:sm:max-w-none"
-            >
-              <SheetTitle className="sr-only">{label}</SheetTitle>
-              <div className="flex h-16 shrink-0 items-center justify-between px-5">
-                <span className="text-base font-semibold text-sidebar-foreground">Sections</span>
-                <Button variant="ghost" size="icon" aria-label="Fermer" onClick={() => setTilesOpen(false)}>
-                  <X />
-                </Button>
-              </div>
-              <div className="flex-1 overflow-y-auto px-3 py-2">
-                <TileGrid
-                  label={label}
-                  orderId={label}
-                  tiles={ordered.map((section) => ({
-                    key: section.key,
-                    label: section.label,
-                    icon: section.icon,
-                    active: section.key === active,
-                    badge: section.count,
-                    alert: (section.alert ?? 0) > 0,
-                  }))}
-                  onPick={(key) => {
-                    onSelect(key);
-                    setTilesOpen(false);
-                  }}
-                />
-              </div>
-            </SheetContent>
-          </Sheet>
         </div>
       )}
       <nav

@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { AlertCircle, ArrowDown, ArrowUp, Check, Columns3, ListFilter, Pencil, X } from "lucide-react";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { AlertCircle, ArrowDown, ArrowUp, Check, Columns3, LayoutGrid, List, ListFilter, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -77,6 +77,41 @@ function describe(column: { label: string; filter?: DataColumn<unknown>["filter"
 
 type RowState = "idle" | "saving" | "saved" | "error";
 
+// Rows or cards, per list, remembered in this browser so the list opens the way it was left.
+type ViewStyle = "liste" | "cartes";
+const VIEW_EVENT = "vexta-table-view";
+
+function subscribeView(callback: () => void) {
+  window.addEventListener(VIEW_EVENT, callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener(VIEW_EVENT, callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+function readView(id: string): ViewStyle {
+  try {
+    return window.localStorage.getItem(`vexta.table-view.${id}`) === "cartes" ? "cartes" : "liste";
+  } catch {
+    return "liste";
+  }
+}
+
+function writeView(id: string, value: ViewStyle) {
+  try {
+    window.localStorage.setItem(`vexta.table-view.${id}`, value);
+  } catch {
+    // Storage blocked: the choice lasts as long as the page.
+  }
+  window.dispatchEvent(new Event(VIEW_EVENT));
+}
+
+/** Clicks on a link, a button or a field inside a card are theirs, not the card's. */
+function fromControl(event: React.SyntheticEvent) {
+  return Boolean((event.target as HTMLElement).closest("a,button,input,select,textarea,label,[role=menuitem]"));
+}
+
 /**
  * A list as a table, with what a spreadsheet user expects of one.
  *
@@ -129,6 +164,9 @@ export function DataTable<T>({
     columns.filter((column) => column.hiddenByDefault).map((column) => column.key),
   );
   const [editing, setEditing] = useState(false);
+  const storedView = useSyncExternalStore(subscribeView, () => readView(id), () => "liste" as ViewStyle);
+  // Edit mode is a spreadsheet: it always shows rows.
+  const view: ViewStyle = editing ? "liste" : storedView;
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const selection = useRowSelection(rows, getRowId);
@@ -169,6 +207,39 @@ export function DataTable<T>({
               </span>
             )}
           </Button>
+        )}
+        {!editing && (
+          <div className="flex items-center rounded-lg border border-border bg-card p-0.5" role="group" aria-label="Affichage">
+            {(
+              [
+                { value: "liste", label: "Liste", icon: List },
+                { value: "cartes", label: "Cartes", icon: LayoutGrid },
+              ] as const
+            ).map((option) => {
+              const Icon = option.icon;
+              return (
+                <Tooltip key={option.value}>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-label={option.label}
+                        aria-pressed={view === option.value}
+                        onClick={() => writeView(id, option.value)}
+                        className={cn(
+                          "flex size-7 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                          view === option.value ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-muted-foreground hover:text-foreground",
+                        )}
+                      />
+                    }
+                  >
+                    <Icon className="size-4" />
+                  </TooltipTrigger>
+                  <TooltipContent>{option.label}</TooltipContent>
+                </Tooltip>
+              );
+            })}
+          </div>
         )}
         <Tooltip>
           <TooltipTrigger
@@ -218,6 +289,63 @@ export function DataTable<T>({
 
       {selectable && <BulkActionBar selection={selection} actions={bulkActions!} />}
 
+      {view === "cartes" ? (
+        rows.length === 0 ? (
+          <div className="rounded-lg border border-border bg-card py-8 text-center text-sm text-muted-foreground">
+            Aucune ligne ne correspond à ces filtres.
+          </div>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {rows.map((row) => {
+              const [title, ...rest] = visible;
+              const selected = selectable && selection.isSelected(row);
+              return (
+                <li
+                  key={getRowId(row)}
+                  tabIndex={onOpen ? 0 : undefined}
+                  role={onOpen ? "link" : undefined}
+                  aria-label={onOpen ? rowLabel(row) : undefined}
+                  data-state={selected ? "selected" : undefined}
+                  onClick={(event) => {
+                    if (onOpen && !fromControl(event)) onOpen(row);
+                  }}
+                  onKeyDown={(event) => {
+                    if (onOpen && event.key === "Enter" && event.target === event.currentTarget) onOpen(row);
+                  }}
+                  className={cn(
+                    "flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm data-[state=selected]:border-primary data-[state=selected]:bg-primary/5",
+                    onOpen &&
+                      "cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                  )}
+                >
+                  <div className="flex items-start gap-2">
+                    {selectable && (
+                      <Checkbox
+                        aria-label={`Sélectionner ${rowLabel(row)}`}
+                        checked={selection.isSelected(row)}
+                        onCheckedChange={(checked) => selection.toggle(row, checked === true)}
+                        className="mt-0.5"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1 font-medium text-foreground">{title?.cell(row)}</div>
+                    {actions && <div className="-my-1 -mr-1 shrink-0">{actions(row)}</div>}
+                  </div>
+                  {rest.length > 0 && (
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                      {rest.map((column) => (
+                        <div key={column.key} className="contents">
+                          <dt className="text-muted-foreground">{column.label}</dt>
+                          <dd className="min-w-0 truncate text-right text-foreground">{column.cell(row)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )
+      ) : (
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <Table>
           <TableHeader>
@@ -288,6 +416,7 @@ export function DataTable<T>({
           </TableBody>
         </Table>
       </div>
+      )}
 
       {onFiltersChange && (
         <TableFiltersSheet

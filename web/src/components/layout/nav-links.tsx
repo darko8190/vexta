@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "cn";
 import type { NavItem } from "@/components/layout/nav-config";
 import { TileGrid, type Tile } from "@/components/layout/tile-grid";
-import { requestSectionTiles } from "@/components/layout/section-nav";
+import { requestSectionSummary } from "@/components/layout/section-nav";
 
 export function NavLinks({
   items,
@@ -111,8 +111,8 @@ export function NavGrid({
       orderId="menu-mobile"
       label="Menu"
       onPick={(key, event) => {
-        // A screen with sections opens on them as tiles; one without simply ignores this.
-        requestSectionTiles(key);
+        // The screen already open goes back to its list of sections; any other opens on it anyway.
+        requestSectionSummary(key);
         onNavigate?.(event as React.MouseEvent<HTMLAnchorElement>);
       }}
     />

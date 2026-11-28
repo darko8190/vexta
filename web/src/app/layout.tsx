@@ -36,6 +36,11 @@ export const metadata: Metadata = {
 // Both drawn from --background in globals.css, one per theme, so the browser chrome and the OS
 // task switcher match the app instead of framing a dark screen in white.
 export const viewport: Viewport = {
+  // An app, not a document: no pinch zoom, and no jump in when a field takes focus.
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f9fafb" },
     { media: "(prefers-color-scheme: dark)", color: "#0a0d12" },

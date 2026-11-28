@@ -196,7 +196,6 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
         // Second, right after the record: on a job in progress this is the list people open
         // first, and the badge counts what is left rather than what exists.
         { key: "taches", label: "Tâches", count: counts?.openTasks ?? 0, icon: ListChecks },
-        { key: "assignations", label: "Assignations", count: assignees?.length ?? 0, icon: UsersRound },
         {
           key: "materiaux",
           label: "Matériaux",
@@ -222,6 +221,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           alert: review(counts?.timesheetsToReview),
           alertLabel: "Des heures reviennent à 0 $ : aucun taux horaire",
         },
+        // Right under the hours: who is on the job, next to what they put in.
+        { key: "assignations", label: "Assignations", count: assignees?.length ?? 0, icon: UsersRound },
         { key: "depenses", label: "Dépenses", count: counts?.expenses ?? 0, icon: Receipt },
         { key: "frais", label: "Frais supplémentaires", count: counts?.extraCharges ?? 0, icon: Plus },
         // The quote the job came from, when it came from one.

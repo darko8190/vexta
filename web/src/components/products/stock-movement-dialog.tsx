@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import * as z from "zod";
@@ -19,6 +19,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { parseDecimal, quantity } from "@/components/products/product-format";
+import { cn } from "@/lib/utils";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { useAddProductStock } from "@/hooks/use-products";
 import { ApiError } from "@/lib/api";
@@ -38,6 +39,27 @@ type FormValues = z.infer<typeof formSchema>;
  * of them — six boxes arrived, two were broken — and it is what the history has to record for
  * the figure on the shelf to be explainable afterwards.
  */
+type MovementKind = "ajout" | "diminution" | "ajustement";
+
+const kindLabels: Record<MovementKind, string> = {
+  ajout: "Ajout",
+  diminution: "Diminution",
+  ajustement: "Ajustement",
+};
+
+const kindHelp: Record<MovementKind, string> = {
+  ajout: "Ce qui entre en stock : 6, 2,5.",
+  diminution: "Ce qui sort du stock : 2, 0,5.",
+  ajustement: "Ce que vous avez compté sur la tablette ; l'écart est enregistré.",
+};
+
+/** What the history shows when no reason is typed. */
+const kindReason: Record<MovementKind, string> = {
+  ajout: "Ajout",
+  diminution: "Diminution",
+  ajustement: "Ajustement après décompte",
+};
+
 export function StockMovementDialog({
   open,
   onOpenChange,
@@ -52,6 +74,8 @@ export function StockMovementDialog({
   quantityOnHand: number;
 }) {
   const addStock = useAddProductStock(productId);
+  // Ajout and Diminution move the stock by the quantity; Ajustement sets it to what was counted.
+  const [kind, setKind] = useState<MovementKind>("ajout");
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -63,21 +87,32 @@ export function StockMovementDialog({
     form.reset({ quantityChange: "", reason: "" });
   }, [open, form]);
 
-  async function onSubmit(values: FormValues) {
-    const change = parseDecimal(values.quantityChange, { allowNegative: true, places: 3 });
+  function pickKind(next: MovementKind) {
+    setKind(next);
+    form.clearErrors("quantityChange");
+  }
 
-    if (change === "invalid") {
-      toast.error("Une quantité s'écrit comme 6, -2 ou 2,5.");
+  async function onSubmit(values: FormValues) {
+    const typed = parseDecimal(values.quantityChange, { places: 3 });
+
+    if (typed === "invalid" || typed === null || typed < 0) {
+      toast.error("Une quantité s'écrit comme 6 ou 2,5.");
       return;
     }
 
-    if (change === null || change === 0) {
-      toast.error("Indiquez une quantité autre que zéro.");
+    const change =
+      kind === "ajout" ? typed : kind === "diminution" ? -typed : Math.round((typed - quantityOnHand) * 1000) / 1000;
+
+    if (change === 0) {
+      toast.error(kind === "ajustement" ? "C'est déjà la quantité en main." : "Indiquez une quantité autre que zéro.");
       return;
     }
 
     try {
-      await addStock.mutateAsync({ quantityChange: change, reason: values.reason || null });
+      await addStock.mutateAsync({
+        quantityChange: change,
+        reason: values.reason || kindReason[kind],
+      });
       toast.success("Inventaire ajusté.");
       onOpenChange(false);
     } catch (error) {
@@ -104,18 +139,39 @@ export function StockMovementDialog({
           noValidate
         >
           <FieldGroup>
+            <Field>
+              <FieldLabel id="stock-kind-label">Type</FieldLabel>
+              <div role="radiogroup" aria-labelledby="stock-kind-label" className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-muted/40 p-1">
+                {(Object.keys(kindLabels) as MovementKind[]).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={kind === option}
+                    onClick={() => pickKind(option)}
+                    className={cn(
+                      "h-8 rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      kind === option ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {kindLabels[option]}
+                  </button>
+                ))}
+              </div>
+            </Field>
+
             <Controller
               name="quantityChange"
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="stock-change">
-                    Quantité <RequiredMark />
+                    {kind === "ajustement" ? "Quantité comptée" : "Quantité"} <RequiredMark />
                   </FieldLabel>
                   <Input
                     {...field}
                     id="stock-change"
-                    inputMode="text"
+                    inputMode="decimal"
                     placeholder={ex("6")}
                     aria-invalid={fieldState.invalid}
                     aria-required="true"
@@ -123,9 +179,7 @@ export function StockMovementDialog({
                   {fieldState.invalid ? (
                     <FieldError errors={[fieldState.error]} />
                   ) : (
-                    <FieldDescription>
-                      Ce qui entre, ou ce qui sort avec un moins devant : 6, -2, 2,5.
-                    </FieldDescription>
+                    <FieldDescription>{kindHelp[kind]}</FieldDescription>
                   )}
                 </Field>
               )}

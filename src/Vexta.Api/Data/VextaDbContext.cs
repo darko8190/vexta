@@ -117,6 +117,8 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
     public DbSet<AssignmentQuestion> AssignmentQuestions => Set<AssignmentQuestion>();
     public DbSet<ProjectAssignment> ProjectAssignments => Set<ProjectAssignment>();
+    public DbSet<ClientCatalog> ClientCatalogs => Set<ClientCatalog>();
+    public DbSet<ClientCatalogItem> ClientCatalogItems => Set<ClientCatalogItem>();
     public DbSet<Gallery> Galleries => Set<Gallery>();
     public DbSet<GalleryImage> GalleryImages => Set<GalleryImage>();
     public DbSet<PublicPageSection> PublicPageSections => Set<PublicPageSection>();
@@ -1475,6 +1477,23 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.HasOne(a => a.Employee).WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(a => new { a.ProjectId, a.EmployeeId }).IsUnique();
             e.HasQueryFilter(a => a.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<ClientCatalog>(e =>
+        {
+            e.Property(c => c.DefaultDiscountPercent).HasPrecision(7, 3);
+            e.HasOne(c => c.Client).WithMany().HasForeignKey(c => c.ClientId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(c => c.ClientId).IsUnique();
+            e.HasQueryFilter(c => c.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<ClientCatalogItem>(e =>
+        {
+            e.Property(i => i.DiscountPercent).HasPrecision(7, 3);
+            e.HasOne(i => i.Client).WithMany().HasForeignKey(i => i.ClientId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(i => i.Product).WithMany().HasForeignKey(i => i.ProductId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(i => new { i.ClientId, i.ProductId }).IsUnique();
+            e.HasQueryFilter(i => i.TenantId == CurrentTenantId);
         });
 
         builder.Entity<ProjectAutoLine>(e =>

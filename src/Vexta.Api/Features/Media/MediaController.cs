@@ -110,6 +110,64 @@ public partial class MediaController(
         }
     }
 
+    /// <summary>
+    /// The same transfer as the signed URL, through the API: used when the browser cannot reach
+    /// the bucket itself — a CORS policy that does not list this origin answers a browser with
+    /// nothing but « Failed to fetch ». The key must be one handed out by upload-url to this tenant.
+    /// </summary>
+    [HttpPost("relay")]
+    [RequireBusinessTenant]
+    [RequestSizeLimit(MaxBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxBytes + 1024 * 1024)]
+    public async Task<IActionResult> Relay(
+        [FromForm] IFormFile file,
+        [FromForm] string objectKey,
+        [FromForm] string? contentType,
+        [FromForm] string? contentEncoding,
+        CancellationToken ct)
+    {
+        var tenantId = currentUser.TenantId;
+        if (tenantId is null)
+        {
+            return Forbid();
+        }
+
+        if (string.IsNullOrWhiteSpace(objectKey) || !objectKey.StartsWith($"{tenantId}/", StringComparison.Ordinal))
+        {
+            return BadRequest(new { message = "Clé d'objet invalide." });
+        }
+
+        if (file.Length <= 0 || file.Length > MaxBytes)
+        {
+            return BadRequest(new { message = "Un fichier doit peser entre 1 octet et 50 Mo." });
+        }
+
+        var encoding = NormalizeEncoding(contentEncoding);
+        if (encoding is null && !string.IsNullOrWhiteSpace(contentEncoding))
+        {
+            return BadRequest(new { message = "Encodage de contenu non pris en charge." });
+        }
+
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, ct);
+
+        try
+        {
+            await storage.WriteEncodedAsync(
+                objectKey,
+                buffer.ToArray(),
+                string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType.Trim(),
+                encoding,
+                ct);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = ex.Message });
+        }
+
+        return NoContent();
+    }
+
     [HttpPost("confirm")]
     [RequireBusinessTenant]
     public async Task<ActionResult<MediaAssetDto>> Confirm(ConfirmUploadRequest request)

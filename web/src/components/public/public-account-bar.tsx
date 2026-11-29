@@ -86,11 +86,21 @@ export function SignInToOrder({ slug }: { slug: string }) {
 }
 
 /** A form that files on the visitor's own customer record, and so needs to know who they are. */
-export function SignInToFill({ back }: { back: string }) {
+export function SignInToFill({ back, createsAccount = false }: { back: string; createsAccount?: boolean }) {
   return (
     <SignInPrompt back={back}>
-      Ce formulaire s&apos;ajoute à votre dossier client : connectez-vous avec votre compte Vexta
-      — gratuit — pour que l&apos;entreprise sache qu&apos;il vient de vous.
+      {createsAccount ? (
+        <>
+          Votre compte client s&apos;ouvre avec un compte Vexta personnel, gratuit : créez-le en une
+          minute, puis remplissez ce formulaire. Vous retrouverez l&apos;entreprise, vos soumissions et
+          vos factures dans votre espace.
+        </>
+      ) : (
+        <>
+          Ce formulaire s&apos;ajoute à votre dossier client : connectez-vous avec votre compte Vexta
+          — gratuit — pour que l&apos;entreprise sache qu&apos;il vient de vous.
+        </>
+      )}
     </SignInPrompt>
   );
 }

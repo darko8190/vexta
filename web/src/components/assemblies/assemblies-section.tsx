@@ -26,6 +26,7 @@ import { ClickableRow } from "@/components/layout/clickable-row";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { SearchInput } from "@/components/layout/search-input";
+import { CardFieldsButton, RecordCards, useViewStyle, ViewStyleToggle, type CardField } from "@/components/layout/record-cards";
 import { SortableHead } from "@/components/layout/sortable-head";
 import { useCanManage } from "@/hooks/use-can-create";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -84,6 +85,38 @@ export function AssembliesSection({ openId }: { openId?: string | null }) {
     </Button>
   ) : undefined;
 
+  const [view, setView] = useViewStyle("assemblages");
+
+  function rowMenu(assembly: Assembly) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Actions" />}>
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => openForm(assembly)}>
+            <Pencil />
+            Modifier
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(assembly)}>
+            <Trash2 />
+            Supprimer
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  const cardFields: CardField<Assembly>[] = [
+    { key: "nom", label: "Assemblage", locked: true, cell: (assembly) => assembly.name },
+    { key: "numero", label: "Numéro", cell: (assembly) => <span className="font-mono text-xs">{formatAssemblyNumber(assembly.number)}</span> },
+    { key: "description", label: "Description", hiddenByDefault: true, cell: (assembly) => assembly.description || "—" },
+    { key: "elements", label: "Éléments", cell: (assembly) => assembly.itemCount },
+    { key: "cout", label: "Coûtant", cell: (assembly) => formatAmount(assembly.unitCost) },
+    { key: "prix", label: "Vendant", cell: (assembly) => formatAmount(assembly.unitPrice) },
+    { key: "projets", label: "Projets", cell: (assembly) => assembly.projectCount },
+  ];
+
   const rows = sortRows(
     data ?? [],
     sort,
@@ -107,8 +140,10 @@ export function AssembliesSection({ openId }: { openId?: string | null }) {
         {createButton}
       </div>
 
-      <div className="mb-4">
-        <SearchInput value={search} onChange={setSearch} placeholder="Rechercher un assemblage…" />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <SearchInput value={search} onChange={setSearch} placeholder="Rechercher un assemblage…" className="min-w-0 flex-1" />
+        <ViewStyleToggle value={view} onChange={setView} />
+        {view === "cartes" && <CardFieldsButton id="assemblages" fields={cardFields} />}
       </div>
 
       {isLoading ? (
@@ -119,6 +154,16 @@ export function AssembliesSection({ openId }: { openId?: string | null }) {
           title={debounced ? "Aucun assemblage ne correspond" : "Aucun assemblage"}
           description="Un panneau électrique, un ensemble de robinetterie, une salle de bain type : les produits qui s'installent ensemble, avec leur prix."
           action={debounced ? undefined : createButton}
+        />
+      ) : view === "cartes" ? (
+        <RecordCards
+          id="assemblages"
+          fields={cardFields}
+          rows={rows}
+          getRowId={(assembly) => assembly.id}
+          rowLabel={(assembly) => assembly.name}
+          onOpen={(assembly) => openForm(assembly)}
+          actions={canManage ? rowMenu : undefined}
         />
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-card">
@@ -149,23 +194,7 @@ export function AssembliesSection({ openId }: { openId?: string | null }) {
                   <TableCell className="text-right tabular-nums">{formatAmount(assembly.unitPrice)}</TableCell>
                   <TableCell className="text-right tabular-nums">{assembly.projectCount}</TableCell>
                   {canManage && (
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Actions" />}>
-                          <MoreHorizontal />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openForm(assembly)}>
-                            <Pencil />
-                            Modifier
-                          </DropdownMenuItem>
-                          <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(assembly)}>
-                            <Trash2 />
-                            Supprimer
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+                    <TableCell>{rowMenu(assembly)}</TableCell>
                   )}
                 </ClickableRow>
               ))}

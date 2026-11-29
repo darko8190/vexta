@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EquipmentFormSheet } from "@/components/equipment/equipment-form-sheet";
 import { ClickableRow } from "@/components/layout/clickable-row";
+import { CardFieldsButton, RecordCards, useViewStyle, ViewStyleToggle, type CardField } from "@/components/layout/record-cards";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
@@ -98,6 +99,47 @@ export function EquipmentSection({ embedded = false }: { embedded?: boolean }) {
     }
   }
 
+  const [view, setView] = useViewStyle("equipements");
+
+  function rowMenu(equipment: Equipment) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Actions" />}>
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => openForm(equipment)}>
+            <Pencil />
+            Modifier
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(equipment)}>
+            <Trash2 />
+            Supprimer
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  const cardFields: CardField<Equipment>[] = [
+    { key: "nom", label: "Équipement", locked: true, cell: (equipment) => equipment.name },
+    { key: "numero", label: "Numéro", cell: (equipment) => <span className="font-mono text-xs">{formatEquipmentNumber(equipment.number)}</span> },
+    {
+      key: "etat",
+      label: "État",
+      cell: (equipment) => (
+        <Badge variant={equipment.status === "Disponible" ? "secondary" : "destructive"}>
+          {equipmentStatusLabels[equipment.status]}
+        </Badge>
+      ),
+    },
+    { key: "serie", label: "Numéro de série", hiddenByDefault: true, cell: (equipment) => equipment.serialNumber || "—" },
+    { key: "loue", label: "Loué", hiddenByDefault: true, cell: (equipment) => (equipment.isRented ? "Oui" : "Non") },
+    { key: "cout", label: "Coûtant", cell: (equipment) => rate(equipment.costRate, equipment.unit) },
+    { key: "vendant", label: "Vendant", cell: (equipment) => rate(equipment.sellingRate, equipment.unit) },
+    { key: "projets", label: "Projets", cell: (equipment) => equipment.projectCount },
+  ];
+
   const createButton = canCreate ? (
     <Button onClick={() => openForm()}>
       <Plus />
@@ -125,15 +167,19 @@ export function EquipmentSection({ embedded = false }: { embedded?: boolean }) {
         />
       )}
 
-      <SearchInput
-        value={search}
-        onChange={(value) => {
-          setSearch(value);
-          setPage(1);
-        }}
-        placeholder="Rechercher un équipement…"
-        className="mb-4"
-      />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <SearchInput
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          placeholder="Rechercher un équipement…"
+          className="min-w-0 flex-1"
+        />
+        <ViewStyleToggle value={view} onChange={setView} />
+        {view === "cartes" && <CardFieldsButton id="equipements" fields={cardFields} />}
+      </div>
 
       {isLoading ? (
         <div className="space-y-2">
@@ -149,6 +195,20 @@ export function EquipmentSection({ embedded = false }: { embedded?: boolean }) {
           description={debounced ? "Essayez une autre recherche." : "Ajoutez la nacelle, l'excavatrice ou le camion que vous facturez au temps."}
           action={debounced ? undefined : createButton}
         />
+      ) : view === "cartes" ? (
+        <div>
+          {selectable && <BulkActionBar selection={selection} actions={bulkActions} />}
+          <RecordCards
+            id="equipements"
+            fields={cardFields}
+            rows={sortRows(data.items, sort, byKeys((equipment) => ({ numero: equipment.number, nom: equipment.name, etat: equipment.status, cout: equipment.costRate, vendant: equipment.sellingRate, projets: equipment.projectCount })))}
+            getRowId={(equipment) => equipment.id}
+            rowLabel={(equipment) => equipment.name}
+            onOpen={canCreate ? (equipment) => openForm(equipment) : undefined}
+            actions={canCreate ? rowMenu : undefined}
+            selection={selectable ? selection : undefined}
+          />
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border bg-card">
           {selectable && (
@@ -195,23 +255,7 @@ export function EquipmentSection({ embedded = false }: { embedded?: boolean }) {
                     <TableCell className="text-right tabular-nums text-muted-foreground">{rate(equipment.sellingRate, equipment.unit)}</TableCell>
                     <TableCell className="text-center tabular-nums">{equipment.projectCount}</TableCell>
                     {canCreate && (
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Actions" />}>
-                            <MoreHorizontal />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => openForm(equipment)}>
-                              <Pencil />
-                              Modifier
-                            </DropdownMenuItem>
-                            <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(equipment)}>
-                              <Trash2 />
-                              Supprimer
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
+                      <TableCell>{rowMenu(equipment)}</TableCell>
                     )}
                   </>
                 );

@@ -87,7 +87,7 @@ export function PublicFormDialog({ slug, form }: { slug: string; form: PublicPag
             <p className="py-4 text-sm text-muted-foreground">Un instant…</p>
           ) : mustSignIn ? (
             <div className="py-2">
-              <SignInToFill back={`/e/${encodeURIComponent(slug)}`} />
+              <SignInToFill back={`/e/${encodeURIComponent(slug)}`} createsAccount={fill.createsAccount} />
             </div>
           ) : (
             <FieldGroup>

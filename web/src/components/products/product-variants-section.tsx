@@ -181,6 +181,7 @@ export function ProductVariantsSection({ product }: { product: ProductRecord }) 
         product={editing}
         parentProductId={product.id}
         parentTitle={product.title}
+        template={product}
       />
 
       <ConfirmDeleteDialog

@@ -30,6 +30,7 @@
   Users,
   UsersRound,
   Wrench,
+  BookOpen,
 } from "lucide-react";
 import type { UserRole } from "@/lib/types";
 
@@ -121,6 +122,7 @@ const personalNav: NavItem[] = [
   { href: "/mon-cv", label: "Mon CV", icon: FileUser },
   { href: "/mes-emplois", label: "Mes emplois", icon: Briefcase },
   { href: "/mes-commandes", label: "Mes commandes", icon: ShoppingBag },
+  { href: "/mes-catalogues", label: "Mes catalogues", icon: BookOpen },
   { href: "/mes-factures", label: "Mes factures", icon: FileText },
   { href: "/mes-actifs", label: "Mes actifs", icon: Car },
   { href: "/mes-entreprises", label: "Mes entreprises", icon: Store },

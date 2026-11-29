@@ -207,6 +207,20 @@ public class FormActionRunner(
     {
         string? Value(FormFieldTarget target) => targets.GetValueOrDefault(target);
 
+        // Filled from an account that already has a file here: that file, completed where it
+        // was blank, rather than a second copy of the same person.
+        if (submission.SubmittedByUserId is { } accountId
+            && await Features.Clients.ClientFiles.FindForUserAsync(db, form.TenantId, accountId, ct) is { } existing)
+        {
+            existing.Phone ??= Value(FormFieldTarget.Telephone);
+            existing.Email ??= Value(FormFieldTarget.Courriel);
+            var trackedSubmission = await db.FormSubmissions.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(s => s.Id == submission.Id && s.TenantId == form.TenantId, ct);
+            if (trackedSubmission is not null) trackedSubmission.CreatedClientId = existing.Id;
+            await db.SaveChangesAsync(ct);
+            return ($"Dossier C-{existing.Number:0000} déjà ouvert pour ce compte : complété.", existing.Id);
+        }
+
         var companyName = Value(FormFieldTarget.NomEntreprise);
         var firstName = Value(FormFieldTarget.Prenom);
         var lastName = Value(FormFieldTarget.Nom);
@@ -245,7 +259,9 @@ public class FormActionRunner(
             Email = Value(FormFieldTarget.Courriel),
             Phone = Value(FormFieldTarget.Telephone),
             Notes = string.Join("\n\n", notes),
-            Status = fromEmailedLink ? ClientStatus.Client : action.NewClientStatus
+            Status = fromEmailedLink ? ClientStatus.Client : action.NewClientStatus,
+            // The account that filled it, so the company shows in that person's space.
+            UserId = submission.SubmittedByUserId
         };
 
         db.Clients.Add(client);

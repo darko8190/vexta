@@ -117,7 +117,7 @@ function SharedFormContent() {
                     <AlertDescription>{done}</AlertDescription>
                   </Alert>
                 ) : mustSignIn ? (
-                  <SignInToFill back={`/f/${encodeURIComponent(id)}`} />
+                  <SignInToFill back={`/f/${encodeURIComponent(id)}`} createsAccount={fill.createsAccount} />
                 ) : (
                   <form
                     className="space-y-6"

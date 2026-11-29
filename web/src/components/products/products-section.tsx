@@ -17,6 +17,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ClickableRow } from "@/components/layout/clickable-row";
+import { CardFieldsButton, RecordCards, useViewStyle, ViewStyleToggle, type CardField } from "@/components/layout/record-cards";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
@@ -233,6 +234,54 @@ export function ProductsSection() {
     }
   }
 
+  const [view, setView] = useViewStyle("produits");
+
+  function rowMenu(product: ProductRecord) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Actions" />}>
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem render={<Link href={`/inventaire/produits/${product.id}`} />}>
+            <ExternalLink />
+            Ouvrir la fiche
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => openEdit(product)}>
+            <Pencil />
+            Modifier
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => duplicate.mutate(product.id)}>
+            <Copy />
+            Dupliquer
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(product)}>
+            <Trash2 />
+            Supprimer
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  const cardFields: CardField<ProductRecord>[] = [
+    { key: "titre", label: "Titre", locked: true, cell: (product) => product.title },
+    { key: "numero", label: "Numéro", cell: (product) => <span className="font-mono text-xs">{formatProductNumber(product.number)}</span> },
+    { key: "code", label: "Code", cell: (product) => product.code || "—" },
+    { key: "description", label: "Description", hiddenByDefault: true, cell: (product) => product.description || "—" },
+    {
+      key: "categorie",
+      label: "Catégorie",
+      cell: (product) =>
+        product.categoryName ? `${product.categoryName}${product.subCategoryName ? ` › ${product.subCategoryName}` : ""}` : "—",
+    },
+    { key: "parent", label: "Variante de", hiddenByDefault: true, cell: (product) => product.parentTitle ?? "—" },
+    { key: "dispo", label: "Qté dispo", cell: (product) => <AvailableQuantity product={product} /> },
+    { key: "prix", label: "Prix de vente", cell: (product) => money(product.sellingPrice) },
+    { key: "achat", label: "Prix d'achat", hiddenByDefault: true, cell: (product) => money(product.purchasePrice) },
+    { key: "barres", label: "Code à barres", hiddenByDefault: true, cell: (product) => product.barcode || "—" },
+  ];
+
   const createButton = (
     <Button onClick={openCreate}>
       <Plus />
@@ -292,6 +341,8 @@ export function ProductsSection() {
                 </Button>
               ))}
             </div>
+            <ViewStyleToggle value={view} onChange={setView} />
+            {view === "cartes" && <CardFieldsButton id="produits" fields={cardFields} />}
           </div>
 
           {isLoading ? (
@@ -325,6 +376,20 @@ export function ProductsSection() {
               }
               action={filtered ? undefined : createButton}
             />
+          ) : view === "cartes" ? (
+            <div>
+              {selectable && <BulkActionBar selection={selection} actions={bulkActions} />}
+              <RecordCards
+                id="produits"
+                fields={cardFields}
+                rows={sortRows(data.items, sort, byKeys((product) => ({ numero: product.number, code: product.code, titre: product.title, categorie: product.categoryName, dispo: product.quantityAvailable, prix: product.sellingPrice })))}
+                getRowId={(product) => product.id}
+                rowLabel={(product) => `le produit ${product.title}`}
+                onOpen={(product) => router.push(`/inventaire/produits/${product.id}`)}
+                actions={rowMenu}
+                selection={selection}
+              />
+            </div>
           ) : (
             <div className="overflow-hidden rounded-lg border border-border">
               {selectable && (
@@ -397,31 +462,7 @@ export function ProductsSection() {
                       <TableCell className="text-right tabular-nums text-muted-foreground">
                         {money(product.sellingPrice)}
                       </TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Actions" />}>
-                            <MoreHorizontal />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem render={<Link href={`/inventaire/produits/${product.id}`} />}>
-                              <ExternalLink />
-                              Ouvrir la fiche
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => openEdit(product)}>
-                              <Pencil />
-                              Modifier
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => duplicate.mutate(product.id)}>
-                              <Copy />
-                              Dupliquer
-                            </DropdownMenuItem>
-                            <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(product)}>
-                              <Trash2 />
-                              Supprimer
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
+                      <TableCell>{rowMenu(product)}</TableCell>
                     </ClickableRow>
                   ))}
                 </TableBody>

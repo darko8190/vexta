@@ -67,7 +67,7 @@ export function PublicFormInline({
         ) : loading ? (
           <p className="text-sm text-muted-foreground">Un instant…</p>
         ) : mustSignIn ? (
-          <SignInToFill back={`/e/${encodeURIComponent(slug)}`} />
+          <SignInToFill back={`/e/${encodeURIComponent(slug)}`} createsAccount={fill.createsAccount} />
         ) : (
           <FieldGroup>
             {error && (

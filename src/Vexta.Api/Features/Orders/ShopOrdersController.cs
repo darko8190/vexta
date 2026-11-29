@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Vexta.Api.Common;
 using Vexta.Api.Data;
 using Vexta.Api.Domain;
+using Vexta.Api.Features.Clients;
+using Vexta.Api.Features.Personal;
 using Vexta.Api.Features.Invoices;
 using Vexta.Api.Services;
 using Stripe;
@@ -77,8 +79,20 @@ public class ShopOrdersController(
     {
         if (currentUser.UserId is not { } userId) return Forbid();
 
-        var shop = await ShopGate.ResolveAsync(db, request.Slug, ct);
+        // The shop as the public sees it, or — for a client the company opened a catalogue to —
+        // the same counter without the public shop window, at that client's own prices.
+        var publicShop = await ShopGate.ResolveAsync(db, request.Slug, ct);
+        var shop = publicShop ?? await ShopGate.ResolveAsync(db, request.Slug, ct, forCatalog: true);
         if (shop is null) return NotFound();
+
+        var catalog = await ClientCatalogs.EnabledForAsync(
+            db, shop.TenantId, await PersonalDeskController.MyClientIdsAsync(db, userId, ct), ct);
+        if (publicShop is null && catalog is null) return NotFound();
+
+        var negotiated = catalog is null
+            ? new Dictionary<Guid, decimal?>()
+            : (await ClientCatalogs.PricesAsync(db, catalog, ct)).ToDictionary(p => p.ProductId, p => p.Price);
+        var catalogIds = negotiated.Keys.ToList();
 
         var wanted = (request.Lines ?? [])
             // Two lines for one product is somebody who pressed the button twice in two places.
@@ -106,7 +120,8 @@ public class ShopOrdersController(
             // Moyen or Grand on the parent's card, and the variant's own price is the one paid.
             // A parent itself is never sold.
             .Where(p => ids.Contains(p.Id) && p.TenantId == shop.TenantId && !p.IsParent
-                && (p.IsPublic || (p.ParentProduct != null && p.ParentProduct.IsPublic)))
+                && ((publicShop != null && (p.IsPublic || (p.ParentProduct != null && p.ParentProduct.IsPublic)))
+                    || catalogIds.Contains(p.Id)))
             .Select(p => new
             {
                 p.Id,
@@ -128,7 +143,8 @@ public class ShopOrdersController(
                     ? p.Title
                     : $"{p.ParentTitle} — {p.Title}",
                 p.Unit,
-                p.SellingPrice
+                // This client's own price when the product is on their catalogue.
+                SellingPrice = negotiated.TryGetValue(p.Id, out var mine) ? mine : p.SellingPrice
             });
 
         if (products.Count != wanted.Count)
@@ -149,7 +165,11 @@ public class ShopOrdersController(
         var account = await AccountAsync(userId, ct);
         if (account is null) return Forbid();
 
-        var client = await MyClientAsync(shop.TenantId, userId, ct);
+        // The file the catalogue belongs to, when the prices came from one: the order lands where
+        // the agreement is.
+        var client = catalog is not null
+            ? await db.Clients.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == catalog.ClientId, ct)
+            : await MyClientAsync(shop.TenantId, userId, ct);
 
         if (client?.WorkRefusal() is { } refusal) return BadRequest(new { message = refusal });
 

@@ -2087,6 +2087,8 @@ export interface PublicForm {
   fields: PublicFormField[];
   /** The visitor has to be signed in to send it: it files on their own customer record. */
   requiresIdentification: boolean;
+  /** It opens a client file, filled from a Vexta account made on the spot if need be. */
+  createsAccount?: boolean;
 }
 
 /** A form opened from its own link (/f/{id}), with the company it belongs to. */

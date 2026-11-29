@@ -23,7 +23,9 @@ export function usePublicFormFill<T>(
   const [gone, setGone] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
-  const requiresIdentification = payload ? Boolean(toForm(payload).requiresIdentification) : false;
+  const createsAccount = payload ? Boolean(toForm(payload).createsAccount) : false;
+  // A form that opens a client file asks for an account just the same: the file is theirs.
+  const requiresIdentification = payload ? Boolean(toForm(payload).requiresIdentification) || createsAccount : false;
 
   /** Starts over with empty answers; the questions are fetched only the first time. */
   async function load() {
@@ -123,6 +125,7 @@ export function usePublicFormFill<T>(
     gone,
     done,
     requiresIdentification,
+    createsAccount,
     load,
     send,
   };

@@ -25,8 +25,12 @@ public record ShopContext(Guid TenantId, string Name, decimal GstRate, decimal Q
 /// </summary>
 public static class ShopGate
 {
+    /// <param name="forCatalog">
+    /// For a client ordering from the catalogue the company opened to them: the products need
+    /// not be shown to the public, since that client sees their own list.
+    /// </param>
     public static async Task<ShopContext?> ResolveAsync(
-        VextaDbContext db, string? slug, CancellationToken ct)
+        VextaDbContext db, string? slug, CancellationToken ct, bool forCatalog = false)
     {
         if (string.IsNullOrWhiteSpace(slug)) return null;
 
@@ -49,7 +53,7 @@ public static class ShopGate
             .Select(p => new { p.IsPublished, p.ShowProducts, p.AcceptsOrders, p.RequiresOnlinePayment })
             .FirstOrDefaultAsync(ct);
 
-        if (page is null || !page.IsPublished || !page.ShowProducts || !page.AcceptsOrders) return null;
+        if (page is null || !page.IsPublished || (!page.ShowProducts && !forCatalog) || !page.AcceptsOrders) return null;
 
         // A company that asks to be paid at its own counter, and whose Stripe account cannot
         // take a charge today, has no counter today. The shop closes rather than quietly

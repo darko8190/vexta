@@ -4,6 +4,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowUp,
   GitBranch,
   History,
   Images,
@@ -84,12 +85,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   return (
     <div>
+      {/* A variant leads back to its parent; anything else to the inventory. */}
       <Link
-        href="/inventaire"
+        href={product.parentProductId ? `/inventaire/produits/${product.parentProductId}` : "/inventaire"}
         className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        Inventaire
+        {product.parentProductId ? (product.parentTitle ?? "Produit parent") : "Inventaire"}
       </Link>
 
       <div className="mb-6 rounded-lg border border-border bg-card p-4 sm:p-6">
@@ -127,7 +129,18 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
             {product.barcode && <ProductBarcode value={product.barcode} className="mt-2" />}
           </div>
-          <DuplicateProductButton productId={product.id} />
+          <div className="flex flex-wrap gap-2">
+            {product.parentProductId && (
+              <Link
+                href={`/inventaire/produits/${product.parentProductId}`}
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                <ArrowUp />
+                Produit parent
+              </Link>
+            )}
+            <DuplicateProductButton productId={product.id} />
+          </div>
         </div>
       </div>
 

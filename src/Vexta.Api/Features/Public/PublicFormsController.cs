@@ -72,7 +72,7 @@ public class PublicFormsController(
         // E-mailed to an address one of the company's clients owns: no sign-in asked, and the
         // page says whose record it goes to, so the person can tell it is the right one.
         var invited = await InvitedClientAsync(shared.Form, token, ct);
-        if (invited is not null) form = form with { RequiresIdentification = false };
+        if (invited is not null) form = form with { RequiresIdentification = false, CreatesAccount = false };
 
         return Ok(new SharedFormDto(
             form, shared.Form.TenantId, shared.CompanyName, shared.BrandColor, shared.LogoETag, invited?.Name));
@@ -126,8 +126,15 @@ public class PublicFormsController(
 
         return new PublicFormDto(
             context.FormId, context.Title, context.Description, context.Kind, fields,
-            context.RequiresIdentification);
+            context.RequiresIdentification, await CreatesClientAsync(context, ct));
     }
+
+    /// <summary>Whether filing this form opens a client file (an active « Créer un client »).</summary>
+    private Task<bool> CreatesClientAsync(PublicFormContext context, CancellationToken ct) =>
+        db.FormActions.IgnoreQueryFilters().AnyAsync(
+            a => a.FormTemplateId == context.FormId && a.TenantId == context.TenantId
+                 && a.Kind == FormActionKind.CreerClient && a.IsActive,
+            ct);
 
     /// <summary>Files a reply once a gate has said which form it is for. Shared by both ways in.</summary>
     private async Task<ActionResult<PublicFormResultDto>> FileAsync(
@@ -155,6 +162,18 @@ public class PublicFormsController(
         // rather than filed with a hole in it: the office built that question to collect
         // something, and a reply that silently lacks it is worse than no reply.
         if (fields.Any(f => f.Type == FormFieldType.Fichier)) return NotFound();
+
+        // A form that opens a client file is filled from an account, so the file it opens is the
+        // person's own and the company appears in their space. An e-mailed link already names
+        // the client, and needs none.
+        var createsAccount = invited is null && !fromEmailedLink && await CreatesClientAsync(context, ct);
+        if (createsAccount && currentUser.UserId is null)
+        {
+            return StatusCode(StatusCodes.Status401Unauthorized, new
+            {
+                message = "Créez votre compte Vexta personnel, gratuit, ou connectez-vous : votre dossier client y sera rattaché."
+            });
+        }
 
         var given = (request.Answers ?? [])
             .GroupBy(a => a.FieldId)
@@ -206,7 +225,7 @@ public class PublicFormsController(
             FormTemplateId = context.FormId,
             // The account when the form asked for one; otherwise nobody, and the name is taken
             // from the answers themselves below, which is the only name there is.
-            SubmittedByUserId = client is not null && invited is null ? userId : null,
+            SubmittedByUserId = (client is not null && invited is null) || createsAccount ? userId : null,
             SubmittedByName = client?.Name ?? NameFrom(fields, given),
             // The file it belongs to, which is what the asset action attaches to.
             CreatedClientId = client?.Id,
@@ -312,7 +331,12 @@ public record PublicFormDto(
     FormKind Kind,
     List<PublicFormFieldDto> Fields,
     /// <summary>The visitor has to be signed in to send it.</summary>
-    bool RequiresIdentification = false);
+    bool RequiresIdentification = false,
+    /// <summary>
+    /// The form opens a client file: it is filled from a Vexta account, made on the spot if
+    /// need be, so the file is attached to the person and the company shows in their space.
+    /// </summary>
+    bool CreatesAccount = false);
 
 /// <summary>
 /// A form on the public page, before anybody opens it. The questions are not here: see

@@ -3,7 +3,27 @@
 import * as React from "react"
 import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { cn } from "cn"
-import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
+import { ChevronDownIcon, CheckIcon, ChevronUpIcon, SearchIcon } from "lucide-react"
+
+// Every dropdown can be searched: the words typed in its popup, shared with its items so each
+// one hides itself when it does not match.
+const SelectSearchContext = React.createContext("")
+
+/** Lower case, without accents: « Équipe » is found by typing « equipe ». */
+function normalize(value: string) {
+  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+}
+
+/** The words an item shows, read out of whatever it renders. */
+function textOf(node: React.ReactNode): string {
+  if (node == null || typeof node === "boolean") return ""
+  if (typeof node === "string" || typeof node === "number") return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join(" ")
+  if (React.isValidElement(node)) {
+    return textOf((node.props as { children?: React.ReactNode }).children)
+  }
+  return ""
+}
 
 const Select = SelectPrimitive.Root
 
@@ -62,13 +82,16 @@ function SelectContent({
   sideOffset = 4,
   align = "center",
   alignOffset = 0,
-  alignItemWithTrigger = true,
+  // Off: lined up over the trigger, the search box would sit wherever the chosen item lands.
+  alignItemWithTrigger = false,
   ...props
 }: SelectPrimitive.Popup.Props &
   Pick<
     SelectPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
   >) {
+  const [search, setSearch] = React.useState("")
+  const inputRef = React.useRef<HTMLInputElement>(null)
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
@@ -84,9 +107,66 @@ function SelectContent({
           data-align-trigger={alignItemWithTrigger}
           className={cn("relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", className )}
           {...props}
+          // Letters typed while an item has the keyboard go to the search box instead.
+          onKeyDownCapture={(event) => {
+            props.onKeyDownCapture?.(event)
+            const input = inputRef.current
+            if (!input || event.target === input) return
+            if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return
+            if (event.key === " " && !search) return
+            event.preventDefault()
+            event.stopPropagation()
+            setSearch((current) => current + event.key)
+            input.focus()
+          }}
         >
+          <div className="sticky top-0 z-20 border-b border-border bg-popover p-1">
+            <div className="flex items-center gap-1.5 rounded-md px-1.5">
+              <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+              <input
+                ref={inputRef}
+                type="search"
+                value={search}
+                aria-label="Rechercher"
+                placeholder="Rechercher…"
+                autoComplete="off"
+                // Opened with a mouse, the box takes the keyboard at once; on a phone it waits for
+                // a tap rather than throwing the keyboard over the list.
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  // Typing belongs to the box, not to the list's type-to-jump.
+                  if (event.key.length === 1 || event.key === "Backspace" || event.key === "Delete") {
+                    event.stopPropagation()
+                  }
+                  // Down to the first match, and Entrée takes it, as in any search box.
+                  if (event.key === "ArrowDown" || event.key === "Enter") {
+                    const first = event.currentTarget
+                      .closest("[data-slot=select-content]")
+                      ?.querySelector<HTMLElement>("[data-slot=select-item]:not([data-filtered])")
+                    if (first) {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      // A click with no pointer behind it is how the list itself takes a key press.
+                      if (event.key === "Enter") first.click()
+                      else first.focus()
+                    }
+                  }
+                  if (event.key === "Escape" && search) {
+                    event.stopPropagation()
+                    setSearch("")
+                  }
+                }}
+                className="h-8 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+              />
+            </div>
+          </div>
           <SelectScrollUpButton />
-          <SelectPrimitive.List>{children}</SelectPrimitive.List>
+          <SelectSearchContext.Provider value={normalize(search.trim())}>
+            <SelectPrimitive.List data-slot="select-list">{children}</SelectPrimitive.List>
+          </SelectSearchContext.Provider>
+          <p className="hidden px-2 py-3 text-center text-sm text-muted-foreground [[data-slot=select-content]:not(:has([data-slot=select-item]:not([data-filtered=true])))_&]:block">
+            Aucun résultat
+          </p>
           <SelectScrollDownButton />
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>
@@ -112,11 +192,16 @@ function SelectItem({
   children,
   ...props
 }: SelectPrimitive.Item.Props) {
+  const search = React.useContext(SelectSearchContext)
+  // Hidden rather than removed, so the chosen value keeps its label on the trigger.
+  const filtered = search !== "" && !normalize(textOf(props.label ?? children)).includes(search)
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
+      data-filtered={filtered || undefined}
+      disabled={filtered || props.disabled}
       className={cn(
-        "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "data-[filtered=true]:hidden relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className
       )}
       {...props}

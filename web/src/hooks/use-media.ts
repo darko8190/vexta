@@ -40,19 +40,33 @@ export function useUploadMedia() {
         contentEncoding: prepared.contentEncoding,
       });
 
-      const upload = await fetch(uploadUrl, {
-        method: "PUT",
-        body: prepared.body,
-        headers: {
-          "Content-Type": prepared.contentType,
-          ...(prepared.contentEncoding ? { "Content-Encoding": prepared.contentEncoding } : {}),
-        },
-      });
+      let direct: Response | null = null;
+      try {
+        direct = await fetch(uploadUrl, {
+          method: "PUT",
+          body: prepared.body,
+          headers: {
+            "Content-Type": prepared.contentType,
+            ...(prepared.contentEncoding ? { "Content-Encoding": prepared.contentEncoding } : {}),
+          },
+        });
+      } catch {
+        // « Failed to fetch »: the bucket refused this origin (its CORS policy) or could not be
+        // reached. The API carries the file instead.
+        direct = null;
+      }
 
-      if (!upload.ok) {
-        // Almost always the bucket's CORS policy, which has to allow PUT from this origin and
-        // list both Content-Type and Content-Encoding under AllowedHeaders.
-        throw new Error(`Le transfert vers R2 a échoué (${upload.status}).`);
+      if (!direct?.ok) {
+        const form = new FormData();
+        form.append("file", prepared.body, file.name);
+        form.append("objectKey", objectKey);
+        form.append("contentType", prepared.contentType);
+        if (prepared.contentEncoding) form.append("contentEncoding", prepared.contentEncoding);
+        const relayed = await fetch("/api/proxy/media/relay", { method: "POST", body: form });
+        if (!relayed.ok) {
+          const problem = (await relayed.json().catch(() => null)) as { message?: string } | null;
+          throw new Error(problem?.message ?? `Le transfert du fichier a échoué (${relayed.status}).`);
+        }
       }
 
       return api.post<MediaAssetRecord>("media/confirm", {

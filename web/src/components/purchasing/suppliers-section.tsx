@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BadgeCheck, Building2, MoreHorizontal, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { BadgeCheck, BookOpen, Building2, MoreHorizontal, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { LoadErrorState } from "@/components/layout/load-error-state";
 import { SearchInput } from "@/components/layout/search-input";
 import { WorkbookMenu } from "@/components/import-export/workbook-menu";
 import { SupplierFormSheet } from "@/components/purchasing/supplier-form-sheet";
+import { SupplierCatalogDialog } from "@/components/purchasing/supplier-catalog-dialog";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDeleteSupplier, useInviteSupplier, useSuppliersQuery } from "@/hooks/use-suppliers";
 import { useIsOwner } from "@/hooks/use-can-create";
@@ -43,6 +44,7 @@ export function SuppliersSection() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | undefined>(undefined);
   const [deleteTarget, setDeleteTarget] = useState<Supplier | undefined>(undefined);
+  const [catalogOf, setCatalogOf] = useState<Supplier | undefined>(undefined);
 
   const formKey = `${editing?.id ?? "nouveau"}-${formOpen}`;
 
@@ -217,6 +219,12 @@ export function SuppliersSection() {
                     <Pencil />
                     Modifier
                   </DropdownMenuItem>
+                  {supplier.isOnVexta && (
+                    <DropdownMenuItem onClick={() => setCatalogOf(supplier)}>
+                      <BookOpen />
+                      Voir le catalogue
+                    </DropdownMenuItem>
+                  )}
                   {/* Nothing to tell a company that is already here, and nothing to send
                       somebody whose card has no address. */}
                   {!supplier.isOnVexta && supplier.email && (
@@ -240,6 +248,8 @@ export function SuppliersSection() {
           ))}
         </ul>
       )}
+
+      {catalogOf && <SupplierCatalogDialog supplier={catalogOf} onClose={() => setCatalogOf(undefined)} />}
 
       <SupplierFormSheet key={formKey} open={formOpen} onOpenChange={setFormOpen} supplier={editing} />
 

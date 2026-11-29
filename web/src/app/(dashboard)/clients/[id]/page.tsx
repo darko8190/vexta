@@ -11,6 +11,7 @@ import {
   IdCard,
   Lock,
   MapPin,
+  Package,
   ScrollText,
   Send,
   UserRound,
@@ -29,6 +30,7 @@ import {
 import { BlockClientDialog } from "@/components/clients/block-client-dialog";
 import { ClientAccountSection } from "@/components/clients/detail/client-account-section";
 import { ClientStatementSection } from "@/components/clients/detail/client-statement-section";
+import { ClientProductsSection } from "@/components/clients/detail/client-products-section";
 import { useCanManage } from "@/hooks/use-can-create";
 import { ClientAssetsSection } from "@/components/clients/detail/client-assets-section";
 import { ClientContactsSection } from "@/components/clients/detail/client-contacts-section";
@@ -90,6 +92,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     { key: "soumissions", label: "Soumissions", count: client.quoteCount, icon: ClipboardPen },
     { key: "projets", label: "Projets", count: client.projectCount, icon: FolderKanban },
     { key: "factures", label: "Factures", count: client.invoiceCount, icon: FileText },
+    // The products this client may order, at their own prices.
+    { key: "produits", label: "Produits", icon: Package },
     { key: "formulaires", label: "Formulaires", icon: Send },
     // No count: a balance is one figure, not a number of things, and it is shown on the card
     // above rather than squeezed into a badge.
@@ -211,6 +215,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           {section === "actifs" && <ClientAssetsSection clientId={client.id} />}
           {section === "compte" && <ClientAccountSection clientId={client.id} />}
           {section === "etat-de-compte" && canManage && <ClientStatementSection clientId={client.id} />}
+          {section === "produits" && <ClientProductsSection clientId={client.id} canManage={canManage} />}
           {section === "adresses" && <ClientAddressesSection clientId={client.id} />}
           {section === "soumissions" && <ClientQuotesSection clientId={client.id} />}
           {section === "projets" && <ClientProjectsSection clientId={client.id} />}

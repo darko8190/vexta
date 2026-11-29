@@ -43,6 +43,12 @@ public interface IR2StorageService
     /// </summary>
     Task WriteAsync(string objectKey, byte[] content, string contentType, CancellationToken ct = default);
 
+    /// <summary>
+    /// Writes bytes already encoded (gzip) under a key, labelled so a reader knows to inflate them.
+    /// </summary>
+    Task WriteEncodedAsync(
+        string objectKey, byte[] content, string contentType, string? contentEncoding, CancellationToken ct = default);
+
     Task DeleteAsync(string objectKey, CancellationToken ct = default);
 
     /// <summary>
@@ -230,6 +236,28 @@ public class R2StorageService(IPlatformSettingsService settings) : IR2StorageSer
                 ContentType = contentType
             },
             ct);
+    }
+
+    public async Task WriteEncodedAsync(
+        string objectKey, byte[] content, string contentType, string? contentEncoding, CancellationToken ct = default)
+    {
+        var config = await RequireConfigurationAsync(ct);
+        using var client = CreateClient(config);
+        using var stream = new MemoryStream(content, writable: false);
+
+        var request = new PutObjectRequest
+        {
+            BucketName = config.Bucket,
+            Key = objectKey,
+            InputStream = stream,
+            ContentType = contentType
+        };
+        if (!string.IsNullOrEmpty(contentEncoding))
+        {
+            request.Headers.ContentEncoding = contentEncoding;
+        }
+
+        await client.PutObjectAsync(request, ct);
     }
 
     public async Task DeleteAsync(string objectKey, CancellationToken ct = default)

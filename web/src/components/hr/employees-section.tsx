@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ClickableRow } from "@/components/layout/clickable-row";
+import { CardFieldsButton, RecordCards, useViewStyle, ViewStyleToggle, type CardField } from "@/components/layout/record-cards";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import { LoadErrorState } from "@/components/layout/load-error-state";
 import { EmptyState } from "@/components/layout/empty-state";
@@ -171,6 +172,95 @@ export function EmployeesSection() {
 
   const busy = grantAccess.isPending || revokeAccess.isPending || resendInvitation.isPending;
 
+  const [view, setView] = useViewStyle("employes");
+
+  function accessCell(employee: Employee) {
+    return (
+      <AccessCell
+        employee={employee}
+        canGrant={Boolean(seats?.hasRoom)}
+        blockedReason={blockedReason}
+        onGrant={() => onGrant(employee)}
+        onRevoke={() => onRevoke(employee)}
+        pending={busy}
+      />
+    );
+  }
+
+  function stateCell(employee: Employee) {
+    return (
+      <>
+        {!employee.hasAccess ? (
+          <span className="text-sm text-muted-foreground">Au dossier</span>
+        ) : employee.invitationExpired ? (
+          <Badge variant="destructive">Invitation expirée</Badge>
+        ) : employee.invitationPending ? (
+          <Badge variant="outline">Invitation envoyée</Badge>
+        ) : (
+          <Badge variant="default">Actif</Badge>
+        )}
+      </>
+    );
+  }
+
+  function rowMenu(employee: Employee) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Actions" />}>
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem render={<Link href={`/ressources-humaines/employes/${employee.id}`} />}>
+            <ExternalLink />
+            Ouvrir la fiche
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => {
+              setEditing(employee);
+              setFormOpen(true);
+            }}
+          >
+            <Pencil />
+            Modifier
+          </DropdownMenuItem>
+          {employee.invitationPending && (
+            <DropdownMenuItem onClick={() => onResend(employee)}>
+              <Send />
+              Renvoyer l&apos;invitation
+            </DropdownMenuItem>
+          )}
+          {!employee.isOwner && (
+            <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(employee)}>
+              <Trash2 />
+              Supprimer
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  const cardFields: CardField<Employee>[] = [
+    { key: "nom", label: "Employé", locked: true, cell: (employee) => `${employee.firstName} ${employee.lastName}` },
+    { key: "courriel", label: "Courriel", cell: (employee) => employee.email },
+    { key: "titre", label: "Titre", cell: (employee) => employee.jobTitle ?? "—" },
+    {
+      key: "role",
+      label: "Rôle",
+      cell: (employee) => (
+        <Badge variant={employee.role === "TenantUser" ? "outline" : "secondary"}>{userRoleLabels[employee.role]}</Badge>
+      ),
+    },
+    { key: "acces", label: "Accès", cell: accessCell },
+    { key: "etat", label: "État", cell: stateCell },
+    {
+      key: "actif",
+      label: "Actif",
+      hiddenByDefault: true,
+      cell: (employee) => (employee.isActive ? "Oui" : "Non"),
+    },
+  ];
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -184,6 +274,8 @@ export function EmployeesSection() {
           {/* Importing writes the file and nothing else: nobody is invited to sign in by a
               spreadsheet. The « Accès » column stays a deliberate click. */}
           <WorkbookMenu entity="employes" label="employés" />
+          <ViewStyleToggle value={view} onChange={setView} />
+          {view === "cartes" && <CardFieldsButton id="employes" fields={cardFields} />}
           {createButton}
         </div>
       </div>
@@ -227,6 +319,16 @@ export function EmployeesSection() {
           title="Aucun employé pour l'instant"
           description="Ajoutez les gens qui travaillent chez vous. Une fiche n'occupe aucun accès tant que vous ne cochez pas la case."
           action={createButton}
+        />
+      ) : view === "cartes" ? (
+        <RecordCards
+          id="employes"
+          fields={cardFields}
+          rows={sortRows(employees, sort, byKeys((employee) => ({ nom: `${employee.lastName} ${employee.firstName}`, courriel: employee.email, titre: employee.jobTitle, role: employee.role })))}
+          getRowId={(employee) => employee.id}
+          rowLabel={(employee) => `${employee.firstName} ${employee.lastName}`}
+          onOpen={(employee) => router.push(`/ressources-humaines/employes/${employee.id}`)}
+          actions={rowMenu}
         />
       ) : (
         <div className="overflow-hidden rounded-lg border border-border">
@@ -274,59 +376,13 @@ export function EmployeesSection() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-center">
-                    <AccessCell
-                      employee={employee}
-                      canGrant={Boolean(seats?.hasRoom)}
-                      blockedReason={blockedReason}
-                      onGrant={() => onGrant(employee)}
-                      onRevoke={() => onRevoke(employee)}
-                      pending={busy}
-                    />
+                    {accessCell(employee)}
                   </TableCell>
                   <TableCell>
-                    {!employee.hasAccess ? (
-                      <span className="text-sm text-muted-foreground">Au dossier</span>
-                    ) : employee.invitationExpired ? (
-                      <Badge variant="destructive">Invitation expirée</Badge>
-                    ) : employee.invitationPending ? (
-                      <Badge variant="outline">Invitation envoyée</Badge>
-                    ) : (
-                      <Badge variant="default">Actif</Badge>
-                    )}
+                    {stateCell(employee)}
                   </TableCell>
                   <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Actions" />}>
-                        <MoreHorizontal />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem render={<Link href={`/ressources-humaines/employes/${employee.id}`} />}>
-                          <ExternalLink />
-                          Ouvrir la fiche
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => {
-                            setEditing(employee);
-                            setFormOpen(true);
-                          }}
-                        >
-                          <Pencil />
-                          Modifier
-                        </DropdownMenuItem>
-                        {employee.invitationPending && (
-                          <DropdownMenuItem onClick={() => onResend(employee)}>
-                            <Send />
-                            Renvoyer l&apos;invitation
-                          </DropdownMenuItem>
-                        )}
-                        {!employee.isOwner && (
-                          <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(employee)}>
-                            <Trash2 />
-                            Supprimer
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    {rowMenu(employee)}
                   </TableCell>
                 </ClickableRow>
               ))}

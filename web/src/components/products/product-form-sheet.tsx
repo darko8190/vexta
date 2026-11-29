@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import * as z from "zod";
-import { Plus } from "lucide-react";
+import { ImagePlus, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -29,13 +30,15 @@ import {
   useCreateProductSubCategory,
   useMarginMode,
   useProductCategoriesQuery,
+  useProductImagesQuery,
   useSaveProduct,
 } from "@/hooks/use-products";
-import { ApiError } from "@/lib/api";
+import { MAX_UPLOAD_BYTES, useUploadMedia } from "@/hooks/use-media";
+import { api, ApiError } from "@/lib/api";
 import { marginPercentFrom, sellingPriceFrom } from "@/lib/pricing";
-import type { ProductRecord } from "@/lib/types";
+import type { ProductImage, ProductRecord } from "@/lib/types";
 import { ex } from "@/lib/placeholders";
-import { useWarehousesQuery } from "@/hooks/use-warehouses";
+import { useSaveWarehouse, useWarehousesQuery } from "@/hooks/use-warehouses";
 
 const NO_WAREHOUSE = "__none__";
 
@@ -105,6 +108,7 @@ export function ProductFormSheet({
   product,
   parentProductId,
   parentTitle,
+  template,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -112,6 +116,8 @@ export function ProductFormSheet({
   /** Set when the panel is opened from a product's Variantes section. */
   parentProductId?: string;
   parentTitle?: string;
+  /** A new variant starts from its parent's fields: only what differs is typed. */
+  template?: ProductRecord;
 }) {
   const isEditing = Boolean(product);
   const save = useSaveProduct();
@@ -124,6 +130,55 @@ export function ProductFormSheet({
   const [newCategory, setNewCategory] = useState("");
   const [addingSubCategory, setAddingSubCategory] = useState(false);
   const [newSubCategory, setNewSubCategory] = useState("");
+  const [addingWarehouse, setAddingWarehouse] = useState(false);
+  const [newWarehouse, setNewWarehouse] = useState("");
+  const createWarehouse = useSaveWarehouse();
+  // The main picture, chosen here and sent once the product is saved.
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const upload = useUploadMedia();
+  const queryClient = useQueryClient();
+  const { data: currentImages } = useProductImagesQuery(product?.id, open);
+  const currentPrimary = currentImages?.find((image) => image.isPrimary) ?? currentImages?.[0];
+
+  function pickImage(file: File | null) {
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    if (file && file.size > MAX_UPLOAD_BYTES) {
+      toast.error(`${file.name} dépasse la taille permise.`);
+      file = null;
+    }
+    setImageFile(file);
+    setImagePreview(file ? URL.createObjectURL(file) : null);
+  }
+
+  /** Puts the picked picture first on the saved product, keeping any it already had. */
+  async function attachImage(productId: string, file: File) {
+    const asset = await upload.mutateAsync(file);
+    const existing = await api.get<ProductImage[]>(`products/${productId}/images`);
+    await api.post<ProductImage[]>(`products/${productId}/images`, {
+      images: [
+        { mediaAssetId: asset.id, name: null, isPrimary: true },
+        ...existing.map((image) => ({ mediaAssetId: image.mediaAssetId, name: image.name, isPrimary: false })),
+      ],
+    });
+    await queryClient.invalidateQueries({ queryKey: ["product", productId] });
+    await queryClient.invalidateQueries({ queryKey: ["products"] });
+  }
+
+  async function onAddWarehouse() {
+    const name = newWarehouse.trim();
+    if (!name) return;
+    try {
+      const created = await createWarehouse.mutateAsync({
+        values: { name, code: null, companyLocationId: null, notes: null, isDefault: false, isActive: true },
+      });
+      form.setValue("warehouseId", created.id, { shouldDirty: true });
+      setNewWarehouse("");
+      setAddingWarehouse(false);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Impossible de créer cet entrepôt.");
+    }
+  }
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -133,34 +188,42 @@ export function ProductFormSheet({
   useEffect(() => {
     if (!open) return;
 
+    const source = product ?? template;
     form.reset(
-      product
+      source
         ? {
-            code: product.code ?? "",
-            title: product.title,
-            description: product.description ?? "",
-            unit: product.unit ?? "",
-            categoryId: product.categoryId ?? "",
-            subCategoryId: product.subCategoryId ?? "",
-            barcode: product.barcode ?? "",
-            minimumQuantity: decimalField(product.minimumQuantity),
-            maximumQuantity: decimalField(product.maximumQuantity),
-            tracksInventory: product.tracksInventory,
-            isManufactured: product.isManufactured,
-            isParent: product.isParent,
-            warehouseId: product.warehouseId ?? "",
-            binLocation: product.binLocation ?? "",
-            quantityOnHand: decimalField(product.quantityOnHand),
-            purchasePrice: decimalField(product.purchasePrice),
-            marginPercent: decimalField(product.marginPercent),
-            sellingPrice: decimalField(product.sellingPrice),
-            installationMinutes: product.installationMinutes == null ? "" : String(product.installationMinutes),
-            note: product.note ?? "",
-            isPublic: product.isPublic,
+            code: source.code ?? "",
+            title: source.title,
+            description: source.description ?? "",
+            unit: source.unit ?? "",
+            categoryId: source.categoryId ?? "",
+            subCategoryId: source.subCategoryId ?? "",
+            barcode: source.barcode ?? "",
+            minimumQuantity: decimalField(source.minimumQuantity),
+            maximumQuantity: decimalField(source.maximumQuantity),
+            tracksInventory: source.tracksInventory,
+            isManufactured: source.isManufactured,
+            isParent: source.isParent,
+            warehouseId: source.warehouseId ?? "",
+            binLocation: source.binLocation ?? "",
+            quantityOnHand: decimalField(source.quantityOnHand),
+            purchasePrice: decimalField(source.purchasePrice),
+            marginPercent: decimalField(source.marginPercent),
+            sellingPrice: decimalField(source.sellingPrice),
+            installationMinutes: source.installationMinutes == null ? "" : String(source.installationMinutes),
+            note: source.note ?? "",
+            isPublic: source.isPublic,
           }
         : emptyValues(),
     );
-  }, [open, product, form]);
+    // A variant copies its parent, but not what makes it a different thing on the shelf.
+    if (!product && template) {
+      form.setValue("code", "");
+      form.setValue("barcode", "");
+      form.setValue("quantityOnHand", "");
+      form.setValue("isParent", false);
+    }
+  }, [open, product, template, form]);
 
   // useWatch, not form.watch: the React Compiler lint rejects the latter inside render.
   const categoryId = useWatch({ control: form.control, name: "categoryId" });
@@ -253,7 +316,7 @@ export function ProductFormSheet({
     }
 
     try {
-      await save.mutateAsync({
+      const saved = await save.mutateAsync({
         id: product?.id,
         values: {
           code: values.code || null,
@@ -283,8 +346,17 @@ export function ProductFormSheet({
         },
       });
 
+      if (imageFile) {
+        try {
+          await attachImage(saved.id, imageFile);
+        } catch (error) {
+          toast.error(
+            error instanceof Error ? `Produit enregistré, mais l'image n'a pas suivi : ${error.message}` : "L'image n'a pas pu être ajoutée.",
+          );
+        }
+      }
       toast.success(isEditing ? "Produit mis à jour." : "Produit ajouté.");
-      onOpenChange(false);
+      close(false);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Impossible d'enregistrer ce produit.");
     }
@@ -293,20 +365,27 @@ export function ProductFormSheet({
   const isVariant = Boolean(product?.parentProductId ?? parentProductId);
   const parentName = product?.parentTitle ?? parentTitle;
 
+  // Cleared as the panel closes rather than as it opens: the same reset, but in an event
+  // handler, where it cannot cascade a render.
+  function close(next: boolean) {
+    if (!next) {
+      setAddingCategory(false);
+      setNewCategory("");
+      setAddingSubCategory(false);
+      setNewSubCategory("");
+      setAddingWarehouse(false);
+      setNewWarehouse("");
+      pickImage(null);
+    }
+    onOpenChange(next);
+  }
+
   return (
     <Sheet
       open={open}
       // Cleared as the panel closes rather than as it opens: the same reset, but in an event
       // handler, where it cannot cascade a render.
-      onOpenChange={(next) => {
-        if (!next) {
-          setAddingCategory(false);
-          setNewCategory("");
-          setAddingSubCategory(false);
-          setNewSubCategory("");
-        }
-        onOpenChange(next);
-      }}
+      onOpenChange={close}
     >
       <SheetContent className="sm:max-w-lg">
         <SheetHeader>
@@ -404,6 +483,42 @@ export function ProductFormSheet({
                 </Field>
               )}
             />
+
+            <Field>
+              <FieldLabel htmlFor="product-image">Image principale</FieldLabel>
+              <div className="flex items-center gap-3">
+                <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40">
+                  {imagePreview ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- a local preview, not a served image
+                    <img src={imagePreview} alt="" className="size-full object-contain" />
+                  ) : currentPrimary?.url ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link
+                    <img src={currentPrimary.url} alt="" className="size-full object-contain" />
+                  ) : (
+                    <ImagePlus className="size-5 text-muted-foreground" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <Input
+                    id="product-image"
+                    type="file"
+                    accept="image/*"
+                    onChange={(event) => pickImage(event.target.files?.[0] ?? null)}
+                  />
+                  {imageFile && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => pickImage(null)}>
+                      <X />
+                      Retirer
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <FieldDescription>
+                {currentPrimary
+                  ? "Une nouvelle image devient la principale ; les autres restent dans l'onglet Images."
+                  : "La photo qui représente le produit. Les autres s'ajoutent dans l'onglet Images."}
+              </FieldDescription>
+            </Field>
 
             <Controller
               name="categoryId"
@@ -752,7 +867,37 @@ export function ProductFormSheet({
                         ))}
                       </SelectContent>
                     </Select>
-                    <FieldDescription>Les entrepôts se créent dans Inventaire › Entrepôts.</FieldDescription>
+                    {addingWarehouse ? (
+                      <div className="flex gap-2">
+                        <Input
+                          aria-label="Nom du nouvel entrepôt"
+                          value={newWarehouse}
+                          autoFocus
+                          placeholder={ex("Atelier")}
+                          onChange={(event) => setNewWarehouse(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              void onAddWarehouse();
+                            }
+                            if (event.key === "Escape") setAddingWarehouse(false);
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          onClick={() => void onAddWarehouse()}
+                          disabled={createWarehouse.isPending || !newWarehouse.trim()}
+                        >
+                          {createWarehouse.isPending ? <Spinner /> : <Plus />}
+                          Créer
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setAddingWarehouse(true)}>
+                        <Plus />
+                        Nouvel entrepôt
+                      </Button>
+                    )}
                   </Field>
                 )}
               />
@@ -884,8 +1029,8 @@ export function ProductFormSheet({
         </form>
 
         <SheetFooter>
-          <Button type="submit" form="product-form" disabled={save.isPending}>
-            {save.isPending && <Spinner />}
+          <Button type="submit" form="product-form" disabled={(save.isPending || upload.isPending)}>
+            {(save.isPending || upload.isPending) && <Spinner />}
             {isEditing ? "Enregistrer" : isVariant ? "Ajouter la variante" : "Ajouter le produit"}
           </Button>
           <SheetClose render={<Button type="button" variant="outline" />}>Annuler</SheetClose>

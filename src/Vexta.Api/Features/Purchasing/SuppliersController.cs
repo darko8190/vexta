@@ -240,6 +240,51 @@ public class SuppliersController(
     /// A supplier already on Vexta cannot be invited -- that would be telling somebody about a
     /// thing they are already using.
     /// </summary>
+    /// <summary>
+    /// The products this supplier, a company on Vexta, opened to this company as its client, at
+    /// the prices this company pays. The supplier knows this company as one of its client files:
+    /// the one carrying the account, or the address, of somebody who works here.
+    /// </summary>
+    [HttpGet("{id:guid}/catalogue")]
+    public async Task<ActionResult<SupplierCatalogDto>> Catalogue(Guid id, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+
+        var supplier = await db.Suppliers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (supplier is null) return NotFound();
+        if (supplier.LinkedTenantId is not { } sellerId)
+        {
+            return Ok(new SupplierCatalogDto(false, null, []));
+        }
+
+        // Who works here, by account and by confirmed address.
+        var members = await db.TenantMemberships.IgnoreQueryFilters().AsNoTracking()
+            .Where(m => m.TenantId == tenantId && m.Role != UserRole.Client)
+            .Select(m => new { m.UserId, m.User!.Email, m.User.EmailConfirmed })
+            .ToListAsync(ct);
+        var userIds = members.Select(m => m.UserId).ToList();
+        var emails = members
+            .Where(m => m.EmailConfirmed && !string.IsNullOrWhiteSpace(m.Email))
+            .Select(m => m.Email!.Trim().ToLower())
+            .ToList();
+
+        var clientIds = await db.Clients.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => c.TenantId == sellerId && c.DeletedAt == null
+                && ((c.UserId != null && userIds.Contains(c.UserId.Value))
+                    || (c.Email != null && emails.Contains(c.Email.Trim().ToLower()))
+                    || c.Contacts.Any(k => k.Email != null && emails.Contains(k.Email.Trim().ToLower()))))
+            .Select(c => c.Id)
+            .ToListAsync(ct);
+
+        var catalog = await Clients.ClientCatalogs.EnabledForAsync(db, sellerId, clientIds, ct);
+        if (catalog is null) return Ok(new SupplierCatalogDto(true, null, []));
+
+        var company = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
+            .Where(t => t.Id == sellerId).Select(t => t.Name).FirstOrDefaultAsync(ct);
+
+        return Ok(new SupplierCatalogDto(true, company, await Clients.ClientCatalogs.PricesAsync(db, catalog, ct)));
+    }
+
     [HttpPost("{id:guid}/invitation")]
     [Authorize(Roles = Roles.Managers)]
     public async Task<ActionResult<SupplierDto>> Invite(
@@ -363,3 +408,9 @@ public class SuppliersController(
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
+
+/// <summary>
+/// A supplier's catalogue for this company. <c>IsOnVexta</c> false: there is nothing to read.
+/// <c>CompanyName</c> null with it true: the supplier is on Vexta but has opened no catalogue to us.
+/// </summary>
+public record SupplierCatalogDto(bool IsOnVexta, string? CompanyName, List<Clients.ClientPriceDto> Items);

@@ -105,3 +105,13 @@ export function useMediaLink() {
     mutationFn: (id: string) => api.get<{ url: string }>(`media/${id}/link`),
   });
 }
+
+/** The signed link of a library file, for showing it. Cached a while: the link outlives the cache. */
+export function useMediaUrl(id: string | null | undefined) {
+  return useQuery({
+    queryKey: ["media", "link", id],
+    queryFn: () => api.get<{ url: string }>(`media/${id}/link`).then((result) => result.url),
+    enabled: Boolean(id),
+    staleTime: 10 * 60_000,
+  });
+}

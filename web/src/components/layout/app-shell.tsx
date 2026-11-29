@@ -27,6 +27,7 @@ import { crewOwnNav, dashboardNavItem, EMPLOYEE_MODE_HREFS, employeeModeNavItems
 import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 import { useViewMode } from "@/lib/view-mode";
 import { NavGrid, NavLinks } from "@/components/layout/nav-links";
+import { pinnedHref, usePinnedTabs } from "@/hooks/use-pinned-tabs";
 import { FeedbackButton } from "@/components/layout/feedback-button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { TrialBanner } from "@/components/layout/trial-banner";
@@ -155,7 +156,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Before the early return: a hook cannot be called conditionally, and the shell renders
   // nothing until the session is known.
-  const { items: navItems, pending: navPending } = useTenantNavItems();
+  const { items: menuItems, pending: navPending } = useTenantNavItems();
+  // Sub-tabs pinned by this person, each right under the tab it belongs to. One whose tab is
+  // not in the menu (hidden, or not in the plan) stays out with it.
+  const { pins } = usePinnedTabs();
+  const navItems = menuItems.flatMap((item) => [
+    item,
+    ...pins
+      .filter((pin) => !item.depth && !item.href.includes("?") && pin.path === item.href)
+      .map((pin) => ({ href: pinnedHref(pin), label: pin.label, icon: item.icon, depth: 1 })),
+  ]);
 
   // The bars above the page (super admin, free trial), measured into a CSS variable so a form
   // opened as a full page starts below them instead of covering them.

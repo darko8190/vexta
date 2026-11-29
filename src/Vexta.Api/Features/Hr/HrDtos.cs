@@ -296,7 +296,11 @@ public record JobPostingDto(
     string? Category,
     /// <summary>Null: the company's default recipients.</summary>
     List<string>? ApplicationEmails = null,
-    List<Guid>? ApplicationEmployeeIds = null);
+    List<Guid>? ApplicationEmployeeIds = null,
+    /// <summary>The posting's picture, its link minted on demand like every other file.</summary>
+    Guid? ImageMediaAssetId = null);
+
+public record SetJobPostingImageRequest(Guid? MediaAssetId);
 
 /// <summary>A file hung on a posting. The URL is minted on demand, like every other asset.</summary>
 public record JobPostingDocumentDto(

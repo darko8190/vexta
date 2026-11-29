@@ -114,8 +114,7 @@ function PlanCard({ plan, highlighted }: { plan: PublicPlan; highlighted: boolea
             <span className="text-sm text-muted-foreground">/ mois</span>
           </p>
           <p className="mt-1 text-sm font-medium text-primary">
-            {plan.discountPercent} % de rabais {discountPeriod(plan.discountMonths)}, puis{" "}
-            {formatPlanPrice(plan.amountCents, plan.currency)} / mois
+            {plan.discountPercent} % de rabais {discountPeriod(plan.discountMonths)}
           </p>
         </>
       ) : (

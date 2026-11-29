@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowUpDown, ChevronLeft, ChevronRight, LayoutGrid, List } from "lucide-react";
+import { ArrowUpDown, ChevronLeft, ChevronRight, LayoutGrid, List, Pin, PinOff } from "lucide-react";
+import { toast } from "sonner";
+import { OPEN_SECTION_EVENT, usePinnedTabs } from "@/hooks/use-pinned-tabs";
 import { Button } from "@/components/ui/button";
 import { TileGrid } from "@/components/layout/tile-grid";
 import { Badge } from "@/components/ui/badge";
@@ -165,6 +167,35 @@ export function SectionNav({
   }, [active]);
 
   const pathname = usePathname();
+  const pins = usePinnedTabs();
+
+  // A pinned sub-tab in the main menu: ?section= on arrival, or an event when the screen is
+  // already open.
+  const selectRef = useRef(onSelect);
+  useEffect(() => {
+    selectRef.current = onSelect;
+  }, [onSelect]);
+  const keys = sections.map((section) => section.key).join("|");
+  useEffect(() => {
+    const valid = keys.split("|");
+    const wanted = new URLSearchParams(window.location.search).get("section");
+    if (wanted && valid.includes(wanted) && wanted !== activeRef.current) selectRef.current(wanted);
+    const onOpen = (event: Event) => {
+      const detail = (event as CustomEvent<{ path: string; section: string }>).detail;
+      if (detail.path !== pathname || !valid.includes(detail.section)) return;
+      selectRef.current(detail.section);
+      setSummaryFor(null);
+    };
+    window.addEventListener(OPEN_SECTION_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_SECTION_EVENT, onOpen);
+  }, [pathname, keys]);
+
+  function togglePin(section: NavSection) {
+    const pinned = pins.isPinned(pathname, section.key);
+    pins.toggle({ path: pathname, section: section.key, label: section.label });
+    toast.success(pinned ? `« ${section.label} » retiré du menu.` : `« ${section.label} » ajouté au menu.`);
+  }
+
   useEffect(() => {
     // The phone's back button leaves a section for the list, as the « Sections » button does.
     const onPop = (event: PopStateEvent) => {
@@ -258,11 +289,11 @@ export function SectionNav({
                   {ordered.map((section) => {
                     const Icon = section.icon;
                     return (
-                      <li key={section.key}>
+                      <li key={section.key} className="flex items-center">
                         <button
                           type="button"
                           onClick={() => openFromSummary(section.key)}
-                          className="flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-left text-sm font-medium text-foreground active:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+                          className="flex min-h-12 min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left text-sm font-medium text-foreground active:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
                         >
                           <Icon className="size-4 shrink-0 text-muted-foreground" />
                           <span className="min-w-0 flex-1 truncate">{section.label}</span>
@@ -279,6 +310,7 @@ export function SectionNav({
                           )}
                           <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                         </button>
+                        <PinButton pinned={pins.isPinned(pathname, section.key)} label={section.label} onToggle={() => togglePin(section)} />
                       </li>
                     );
                   })}
@@ -324,9 +356,10 @@ export function SectionNav({
           const Icon = section.icon;
           const current = section.key === active;
 
+          const pinned = pins.isPinned(pathname, section.key);
           return (
+            <div key={section.key} className="group/item relative shrink-0">
             <button
-              key={section.key}
               type="button"
               onClick={(event) => {
                 onSelect(section.key);
@@ -338,7 +371,7 @@ export function SectionNav({
               aria-current={current ? "page" : undefined}
               title={section.label}
               className={cn(
-                "flex h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium md:h-10 md:w-full",
+                "flex h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium md:h-10 md:w-full md:group-hover/secnav:pr-10 md:group-focus-within/secnav:pr-10",
                 "transition-colors duration-150 motion-reduce:transition-none",
                 "focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 current
@@ -379,6 +412,18 @@ export function SectionNav({
                 </span>
               )}
             </button>
+            <PinButton
+              pinned={pinned}
+              label={section.label}
+              onToggle={() => togglePin(section)}
+              className={cn(
+                "absolute top-1/2 right-1 -translate-y-1/2 opacity-0",
+                "md:group-hover/secnav:opacity-60 md:group-focus-within/secnav:opacity-60",
+                "group-hover/item:opacity-100! focus-visible:opacity-100",
+                pinned && "md:group-hover/secnav:opacity-100",
+              )}
+            />
+            </div>
           );
         })}
         {sections.length > 2 && (
@@ -450,4 +495,39 @@ function ClosedMarker({ section }: { section: NavSection }) {
     );
   }
   return null;
+}
+
+/** Adds a sub-tab to the main menu, or takes it off. */
+function PinButton({
+  pinned,
+  label,
+  onToggle,
+  className,
+}: {
+  pinned: boolean;
+  label: string;
+  onToggle: () => void;
+  className?: string;
+}) {
+  const Icon = pinned ? PinOff : Pin;
+  const text = pinned ? `Retirer « ${label} » du menu` : `Épingler « ${label} » au menu`;
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation();
+        onToggle();
+      }}
+      aria-label={text}
+      aria-pressed={pinned}
+      title={text}
+      className={cn(
+        "flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        pinned && "text-primary",
+        className,
+      )}
+    >
+      <Icon className="size-4" />
+    </button>
+  );
 }

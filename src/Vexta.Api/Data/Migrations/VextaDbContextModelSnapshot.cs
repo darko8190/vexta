@@ -1407,6 +1407,53 @@ namespace Vexta.Api.Data.Migrations
                     b.ToTable("CustomerOrderLines");
                 });
 
+            modelBuilder.Entity("Vexta.Api.Domain.DashboardWidget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Settings")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<string>("Size")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "UserId", "SortOrder");
+
+                    b.ToTable("DashboardWidgets");
+                });
+
             modelBuilder.Entity("Vexta.Api.Domain.EmergencyContact", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2539,6 +2586,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("StockDeducted")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -2848,6 +2898,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<Guid?>("FormTemplateId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ImageMediaAssetId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsPublished")
                         .HasColumnType("boolean");
 
@@ -2882,6 +2935,8 @@ namespace Vexta.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("FormTemplateId");
+
+                    b.HasIndex("ImageMediaAssetId");
 
                     b.HasIndex("TenantId", "CreatedAt");
 
@@ -4540,6 +4595,9 @@ namespace Vexta.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("Budget")
+                        .HasColumnType("numeric");
+
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid");
 
@@ -4550,10 +4608,22 @@ namespace Vexta.Api.Data.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<decimal?>("EstimatedHours")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("PricePolicyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PriorityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ResponsibleEmployeeId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("SubCategoryId")
                         .HasColumnType("uuid");
@@ -4563,6 +4633,9 @@ namespace Vexta.Api.Data.Migrations
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("WageClassificationId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
@@ -4588,6 +4661,9 @@ namespace Vexta.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Details")
+                        .HasColumnType("text");
 
                     b.Property<Guid?>("EquipmentId")
                         .HasColumnType("uuid");
@@ -7040,7 +7116,14 @@ namespace Vexta.Api.Data.Migrations
                         .HasForeignKey("FormTemplateId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Vexta.Api.Domain.MediaAsset", "ImageMediaAsset")
+                        .WithMany()
+                        .HasForeignKey("ImageMediaAssetId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("FormTemplate");
+
+                    b.Navigation("ImageMediaAsset");
                 });
 
             modelBuilder.Entity("Vexta.Api.Domain.JobPostingDocument", b =>

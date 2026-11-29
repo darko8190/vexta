@@ -1,5 +1,8 @@
 "use client";
 
+import { CustomWidgets } from "@/components/dashboard/custom-widgets";
+import { monthLabel } from "@/components/dashboard/dashboard-widgets";
+
 import Link from "next/link";
 import {
   AlertCircle,
@@ -365,6 +368,42 @@ export function PersonalDashboard() {
           loading={companies.isLoading}
         />
       </section>
+      <CustomWidgets
+        metrics={[
+          { key: "a-payer", label: "À payer", value: invoices.data ? owed : undefined, format: "argent", href: "/mes-factures?filtre=a-payer" },
+          { key: "paye", label: "Payé", value: invoices.data ? paid : undefined, format: "argent", href: "/mes-factures" },
+          { key: "factures-retard", label: "Factures en retard", value: invoices.data ? late.length : undefined, format: "nombre", href: "/mes-factures?filtre=a-payer" },
+          { key: "commandes", label: "Commandes en cours", value: orders.data ? openOrders.length : undefined, format: "nombre", href: "/mes-commandes" },
+          { key: "soumissions", label: "Soumissions à répondre", value: quotes.data ? quotesWaiting.length : undefined, format: "nombre", href: "/mes-soumissions" },
+          { key: "offres", label: "Offres d'emploi reçues", value: applications.data ? offers.length : undefined, format: "nombre", href: "/mes-emplois" },
+          { key: "actifs", label: "Mes actifs", value: assets.data ? assetList.length : undefined, format: "nombre", href: "/mes-actifs" },
+        ]}
+        series={[
+          { key: "paye", label: "Payé par mois", format: "argent", points: byMonth(invoiceList, (invoice) => invoice.paid) },
+          { key: "facture", label: "Facturé par mois", format: "argent", points: byMonth(invoiceList, (invoice) => invoice.paid + invoice.outstanding) },
+          { key: "commandes", label: "Commandes par mois", format: "nombre", points: byMonth(orderList.map((order) => ({ issueDate: order.createdAt })), () => 1) },
+        ]}
+        suggestedLinks={[
+          { label: "Mes factures", href: "/mes-factures" },
+          { label: "Mes commandes", href: "/mes-commandes" },
+          { label: "Mon CV", href: "/mon-cv" },
+          { label: "Magasiner", href: "/magasiner" },
+          { label: "Rechercher un emploi", href: "/emplois" },
+        ]}
+      />
     </div>
   );
+}
+
+/** Twelve months, oldest first, each summing what falls in it by its date. */
+function byMonth<T extends { issueDate: string }>(rows: T[], amount: (row: T) => number) {
+  const now = new Date();
+  return Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - 11 + index, 1);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    return {
+      label: monthLabel(date.getFullYear(), date.getMonth() + 1),
+      value: rows.filter((row) => row.issueDate.startsWith(key)).reduce((sum, row) => sum + amount(row), 0),
+    };
+  });
 }

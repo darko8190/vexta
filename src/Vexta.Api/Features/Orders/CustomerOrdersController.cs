@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Vexta.Api.Auth;
 using Vexta.Api.Common;
 using Vexta.Api.Data;
+using Vexta.Api.Services;
 using Vexta.Api.Domain;
 using Vexta.Api.Features.BillingSettings;
 using Vexta.Api.Features.Invoices;
@@ -27,7 +28,7 @@ namespace Vexta.Api.Features.Orders;
 [StaffOnly]
 [Authorize(Roles = Roles.Staff)]
 [RequireActiveSubscription]
-public class CustomerOrdersController(VextaDbContext db, ICurrentUserService currentUser) : ControllerBase
+public class CustomerOrdersController(VextaDbContext db, ICurrentUserService currentUser, IR2StorageService storage) : ControllerBase
 {
     /// <param name="etat">One status, or nothing for all of them.</param>
     /// <param name="recherche">
@@ -105,8 +106,14 @@ public class CustomerOrdersController(VextaDbContext db, ICurrentUserService cur
 
         // The line total is arithmetic, done here rather than in SQL so it rounds the way every
         // other money column in the application rounds.
+        var images = await Vexta.Api.Features.Products.ProductImageLinks.ForAsync(
+            db, storage, lines.Where(l => l.ProductId != null).Select(l => l.ProductId!.Value), ct);
         var priced = lines
-            .Select(l => l with { LineTotal = InvoiceTotals.Round(l.Quantity * l.UnitPrice) })
+            .Select(l => l with
+            {
+                LineTotal = InvoiceTotals.Round(l.Quantity * l.UnitPrice),
+                ImageUrl = l.ProductId is { } pid ? images.GetValueOrDefault(pid) : null
+            })
             .ToList();
 
         return Ok(new OrderDetailDto(ToDto(row), row.Note, priced));

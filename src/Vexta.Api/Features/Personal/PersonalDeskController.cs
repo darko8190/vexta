@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Vexta.Api.Common;
 using Vexta.Api.Data;
+using Vexta.Api.Services;
 using Vexta.Api.Domain;
 using Vexta.Api.Features.Invoices;
 using Vexta.Api.Features.Orders;
@@ -97,7 +98,7 @@ public record MyInvoiceDto(
 [ApiController]
 [Route("api/mon-espace")]
 [Authorize]
-public class PersonalDeskController(VextaDbContext db, ICurrentUserService currentUser) : ControllerBase
+public class PersonalDeskController(VextaDbContext db, ICurrentUserService currentUser, IR2StorageService storage) : ControllerBase
 {
     /// <summary>
     /// The companies this person works for.
@@ -505,9 +506,10 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
                 o.GstRate,
                 o.QstRate,
                 o.CreatedAt,
+                o.DeliveryAddress,
                 Lines = o.Lines
                     .OrderBy(l => l.SortOrder)
-                    .Select(l => new { l.Description, l.Quantity, l.UnitPrice, l.IsTaxable })
+                    .Select(l => new { l.ProductId, l.Description, l.Unit, l.Quantity, l.UnitPrice, l.IsTaxable })
                     .ToList()
             })
             .ToListAsync(ct);
@@ -522,6 +524,8 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
             .ToDictionaryAsync(t => t.Id, t => t, ct);
 
         var published = await PublishedSlugsAsync(tenantIds, ct);
+        var images = await Vexta.Api.Features.Products.ProductImageLinks.ForAsync(
+            db, storage, rows.SelectMany(r => r.Lines).Where(l => l.ProductId != null).Select(l => l.ProductId!.Value), ct);
 
         var items = rows
             .Select(r =>
@@ -556,7 +560,11 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
                     summary,
                     r.PaidAt,
                     r.CreatedAt,
-                    r.Fulfillment);
+                    r.Fulfillment,
+                    r.Lines.Select(l => new MyOrderLineDto(
+                        l.ProductId, l.Description, l.Unit, l.Quantity, l.UnitPrice,
+                        l.ProductId is { } pid ? images.GetValueOrDefault(pid) : null)).ToList(),
+                    r.DeliveryAddress);
             })
             .ToList();
 

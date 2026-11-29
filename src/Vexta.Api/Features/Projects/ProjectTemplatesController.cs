@@ -9,7 +9,9 @@ using Vexta.Api.Domain;
 namespace Vexta.Api.Features.Projects;
 
 public record ProjectTemplateDto(
-    Guid Id, string Name, string? Description, int LineCount, decimal Subtotal, DateTimeOffset UpdatedAt);
+    Guid Id, string Name, string? Description, int LineCount, decimal Subtotal, DateTimeOffset UpdatedAt,
+    Guid? CategoryId = null, Guid? SubCategoryId = null, Guid? PriorityId = null, Guid? WageClassificationId = null,
+    Guid? PricePolicyId = null, Guid? ResponsibleEmployeeId = null, decimal? EstimatedHours = null, decimal? Budget = null);
 
 public record ProjectTemplateLineDto(
     Guid Id, ProjectTemplateLineKind Kind, string Description, string? Unit, decimal Quantity, decimal? UnitCost, decimal UnitPrice);
@@ -91,20 +93,28 @@ public class ProjectTemplatesController(VextaDbContext db, ICurrentUserService c
         template.Description = project.Description;
         template.CategoryId = project.CategoryId;
         template.SubCategoryId = project.SubCategoryId;
+        template.PriorityId = project.PriorityId;
+        template.WageClassificationId = project.WageClassificationId;
+        template.PricePolicyId = project.PricePolicyId;
+        template.ResponsibleEmployeeId = project.ResponsibleEmployeeId;
+        template.EstimatedHours = project.EstimatedHours;
+        template.Budget = project.Budget;
         template.UpdatedAt = DateTimeOffset.UtcNow;
 
         var order = 0;
         void Add(ProjectTemplateLineKind kind, string description, decimal quantity, decimal? cost, decimal price,
-            Guid? productId = null, Guid? equipmentId = null, Guid? assemblyId = null, string? code = null, string? unit = null) =>
+            Guid? productId = null, Guid? equipmentId = null, Guid? assemblyId = null, string? code = null, string? unit = null,
+            string? details = null) =>
             db.ProjectTemplateLines.Add(new ProjectTemplateLine
             {
                 TenantId = tenantId, TemplateId = template.Id, Kind = kind, Description = description,
                 Quantity = quantity, UnitCost = cost, UnitPrice = price, ProductId = productId,
-                EquipmentId = equipmentId, AssemblyId = assemblyId, Code = code, Unit = unit, SortOrder = order++
+                EquipmentId = equipmentId, AssemblyId = assemblyId, Code = code, Unit = unit, SortOrder = order++,
+                Details = details
             });
 
         foreach (var t in project.Tasks.OrderBy(t => t.SortOrder))
-            Add(ProjectTemplateLineKind.Tache, t.Title, t.EstimatedHours ?? 0m, null, 0m);
+            Add(ProjectTemplateLineKind.Tache, t.Title, t.EstimatedHours ?? 0m, null, 0m, details: t.Description);
         foreach (var m in project.Materials.Where(m => m.ProjectAssemblyId == null).OrderBy(m => m.SortOrder))
             Add(ProjectTemplateLineKind.Materiel, m.Description, m.Quantity, m.PurchasePrice, m.UnitPrice, productId: m.ProductId, code: m.Code, unit: m.Unit);
         foreach (var e in project.EquipmentUsed.OrderBy(e => e.CreatedAt))
@@ -119,7 +129,8 @@ public class ProjectTemplatesController(VextaDbContext db, ICurrentUserService c
     }
 
     /// <summary>Puts a template's lines on a project being created. Does not save.</summary>
-    internal static async Task<string?> ApplyAsync(VextaDbContext db, Project project, Guid templateId, CancellationToken ct)
+    internal static async Task<string?> ApplyAsync(VextaDbContext db, Project project, Guid templateId, CancellationToken ct,
+        bool skipTasks = false)
     {
         var template = await db.ProjectTemplates.AsNoTracking().Include(t => t.Lines).FirstOrDefaultAsync(t => t.Id == templateId, ct);
         if (template is null) return "Ce modèle n'existe plus.";
@@ -127,6 +138,12 @@ public class ProjectTemplatesController(VextaDbContext db, ICurrentUserService c
         if (string.IsNullOrWhiteSpace(project.Description)) project.Description = template.Description;
         project.CategoryId ??= template.CategoryId;
         if (project.CategoryId == template.CategoryId) project.SubCategoryId ??= template.SubCategoryId;
+        project.PriorityId ??= template.PriorityId;
+        project.WageClassificationId ??= template.WageClassificationId;
+        project.PricePolicyId ??= template.PricePolicyId;
+        project.ResponsibleEmployeeId ??= template.ResponsibleEmployeeId;
+        project.EstimatedHours ??= template.EstimatedHours;
+        project.Budget ??= template.Budget;
 
         var assemblyIds = template.Lines.Where(l => l.AssemblyId != null).Select(l => l.AssemblyId!.Value).Distinct().ToList();
         var assemblies = await db.Assemblies.AsNoTracking().Include(a => a.Items).ThenInclude(i => i.Product)
@@ -137,11 +154,13 @@ public class ProjectTemplatesController(VextaDbContext db, ICurrentUserService c
         {
             switch (l.Kind)
             {
+                case ProjectTemplateLineKind.Tache when skipTasks:
+                    break;
                 case ProjectTemplateLineKind.Tache:
                     project.Tasks.Add(new ProjectTask
                     {
                         TenantId = project.TenantId, Title = l.Description.Length > 200 ? l.Description[..200] : l.Description,
-                        EstimatedHours = l.Quantity > 0 ? l.Quantity : null, SortOrder = order++
+                        EstimatedHours = l.Quantity > 0 ? l.Quantity : null, Description = l.Details, SortOrder = order++
                     });
                     break;
                 case ProjectTemplateLineKind.Materiel:
@@ -196,5 +215,6 @@ public class ProjectTemplatesController(VextaDbContext db, ICurrentUserService c
         new ProjectTemplateDto(
             t.Id, t.Name, t.Description, t.Lines.Count,
             t.Lines.Where(l => l.Kind != ProjectTemplateLineKind.Tache).Sum(l => Math.Round(l.Quantity * l.UnitPrice, 2)),
-            t.UpdatedAt);
+            t.UpdatedAt, t.CategoryId, t.SubCategoryId, t.PriorityId, t.WageClassificationId,
+            t.PricePolicyId, t.ResponsibleEmployeeId, t.EstimatedHours, t.Budget);
 }

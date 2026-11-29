@@ -128,7 +128,9 @@ public record PublicJobDto(
     List<PublicJobDocumentDto> Documents,
     DateTimeOffset CreatedAt,
     /// <summary>The group it is listed under. Null lists it under « Autres ».</summary>
-    string? Category = null);
+    string? Category = null,
+    /// <summary>The posting's picture, signed for this response. Null when there is none.</summary>
+    string? ImageUrl = null);
 
 /// <summary>
 /// A file the company hung on a posting. The link is a signed URL minted for this response, as

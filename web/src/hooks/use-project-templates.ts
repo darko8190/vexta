@@ -9,6 +9,14 @@ export interface ProjectTemplate {
   lineCount: number;
   subtotal: number;
   updatedAt: string;
+  categoryId?: string | null;
+  subCategoryId?: string | null;
+  priorityId?: string | null;
+  wageClassificationId?: string | null;
+  pricePolicyId?: string | null;
+  responsibleEmployeeId?: string | null;
+  estimatedHours?: number | null;
+  budget?: number | null;
 }
 
 export type ProjectTemplateLineKind = "Tache" | "Materiel" | "Equipement" | "Assemblage" | "Frais";

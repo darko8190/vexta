@@ -4,7 +4,7 @@ import { orderFulfillmentLabels } from "@/lib/types";
 
 import { ClientContactLinks } from "@/components/clients/client-contact-links";
 import Link from "next/link";
-import { CreditCard, FileText } from "lucide-react";
+import { CreditCard, FileText, ImageIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { OrderTasks } from "@/components/orders/order-tasks";
@@ -178,8 +178,18 @@ export function OrderSheet({
                 <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
                   {data.lines.map((line) => (
                     <li key={line.id} className="flex items-center gap-3 p-3">
+                      <LineThumb url={line.imageUrl} />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-foreground">{line.description}</p>
+                        {line.productId ? (
+                          <Link
+                            href={`/inventaire/produits/${line.productId}`}
+                            className="block truncate text-sm text-foreground hover:underline"
+                          >
+                            {line.description}
+                          </Link>
+                        ) : (
+                          <p className="truncate text-sm text-foreground">{line.description}</p>
+                        )}
                         <p className="text-xs tabular-nums text-muted-foreground">
                           {line.quantity}
                           {line.unit ? ` ${line.unit}` : ""} × {formatAmount(line.unitPrice, order.currency)}
@@ -260,5 +270,19 @@ export function OrderSheet({
         </SheetFooter>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** The product's photograph beside its line, or a grey square when it has none. */
+function LineThumb({ url }: { url?: string | null }) {
+  return (
+    <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a signed link from storage
+        <img src={url} alt="" className="size-full object-cover" />
+      ) : (
+        <ImageIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+      )}
+    </div>
   );
 }

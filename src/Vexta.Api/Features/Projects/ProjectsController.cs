@@ -338,7 +338,8 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
 
         ApplyAddresses(project, request);
         if (request.TemplateId is { } templateId
-            && await ProjectTemplatesController.ApplyAsync(db, project, templateId, HttpContext.RequestAborted) is { } templateError)
+            && await ProjectTemplatesController.ApplyAsync(db, project, templateId, HttpContext.RequestAborted,
+                skipTasks: request.TemplateTasksIncluded) is { } templateError)
             return BadRequest(new { message = templateError });
         db.Projects.Add(project);
         if (await AddTasksAsync(project, request.Tasks, HttpContext.RequestAborted) is { } taskError)
@@ -582,6 +583,7 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
                 ProjectId = project.Id,
                 Title = text.Length > 200 ? text[..200] : text,
                 Description = text.Length > 200 ? text : null,
+                EstimatedHours = line.EstimatedHours is > 0 ? line.EstimatedHours : null,
                 SortOrder = order++
             };
             if (line.EmployeeId is { } employeeId) task.Assignees.Add(employees.First(e => e.Id == employeeId));

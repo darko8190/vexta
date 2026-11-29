@@ -149,6 +149,35 @@ public class JobPostingsController(VextaDbContext db, ICurrentUserService curren
         return Ok(await ReadBackAsync(job.Id, ct));
     }
 
+    /// <summary>Sets the posting's picture, an image already in the library, or removes it with null.</summary>
+    [HttpPut("{id:guid}/image")]
+    public async Task<ActionResult<JobPostingDto>> SetImage(
+        Guid id, SetJobPostingImageRequest request, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+
+        var job = await db.JobPostings.FirstOrDefaultAsync(j => j.Id == id && j.TenantId == tenantId, ct);
+        if (job is null) return NotFound();
+
+        if (request.MediaAssetId is { } assetId)
+        {
+            var asset = await db.MediaAssets.AsNoTracking()
+                .Where(a => a.Id == assetId && a.TenantId == tenantId)
+                .Select(a => new { a.ContentType })
+                .FirstOrDefaultAsync(ct);
+            if (asset is null) return BadRequest(new { message = "Ce fichier n'existe plus." });
+            if (!asset.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                return BadRequest(new { message = "Choisissez une image (JPG, PNG ou WebP)." });
+            }
+        }
+
+        job.ImageMediaAssetId = request.MediaAssetId;
+        job.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return Ok(await ReadBackAsync(id, ct));
+    }
+
     /// <summary>Renames a document, and says whether the public sees it and must accept it.</summary>
     [HttpPut("{id:guid}/documents/{documentId:guid}")]
     public async Task<ActionResult<JobPostingDto>> UpdateDocument(
@@ -349,7 +378,8 @@ public class JobPostingsController(VextaDbContext db, ICurrentUserService curren
                     d.Id, d.MediaAssetId, d.MediaAsset!.FileName, d.MediaAsset.ContentType,
                     d.MediaAsset.SizeBytes, d.Label, d.SortOrder, d.IsPublic, d.RequiresAcceptance))
                 .ToList(),
-            j.CreatedAt, j.UpdatedAt, j.Category, j.ApplicationEmails, j.ApplicationEmployeeIds);
+            j.CreatedAt, j.UpdatedAt, j.Category, j.ApplicationEmails, j.ApplicationEmployeeIds,
+            j.ImageMediaAssetId);
 
     /// <summary>
     /// Re-read rather than built from the entity in hand, so a create or an update answers with

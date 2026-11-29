@@ -16,6 +16,14 @@ public class ProjectTemplate
     public Guid? CategoryId { get; set; }
     public Guid? SubCategoryId { get; set; }
 
+    // The rest of the project's settings, carried to the next job built from it.
+    public Guid? PriorityId { get; set; }
+    public Guid? WageClassificationId { get; set; }
+    public Guid? PricePolicyId { get; set; }
+    public Guid? ResponsibleEmployeeId { get; set; }
+    public decimal? EstimatedHours { get; set; }
+    public decimal? Budget { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
@@ -49,6 +57,8 @@ public class ProjectTemplateLine
 
     public string? Code { get; set; }
     public required string Description { get; set; }
+    /// <summary>A task's longer text, kept with its title.</summary>
+    public string? Details { get; set; }
     public string? Unit { get; set; }
 
     /// <summary>Hours estimated for a task, units for the rest.</summary>

@@ -45,6 +45,7 @@ import {
   type PendingJobDocument,
 } from "@/components/hr/job-posting-attachments";
 import { CandidatesSection } from "@/components/hr/candidates-section";
+import { JobPostingShare } from "@/components/hr/job-posting-share";
 import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { RecipientsFields, splitEmails } from "@/components/hr/application-recipients";
 import { CreatableSelect } from "@/components/layout/creatable-select";
@@ -633,6 +634,11 @@ export function JobPostingsSection({
                   <JobDocumentsField job={opened} />
                 </div>
               ),
+            },
+            {
+              value: "partage",
+              label: "Image et partage",
+              content: <JobPostingShare job={opened} />,
             },
           ]}
         />

@@ -97,10 +97,12 @@ public record UpsertProjectRequest(
     Guid? ResponsibleEmployeeId = null,
     decimal? EstimatedHours = null,
     /// <summary>On creation only: the job's tasks, each with the one person it goes to.</summary>
-    IReadOnlyList<NewProjectTaskLine>? Tasks = null);
+    IReadOnlyList<NewProjectTaskLine>? Tasks = null,
+    /// <summary>The form already shows the template's tasks in Tasks: they are not added twice.</summary>
+    bool TemplateTasksIncluded = false);
 
 /// <summary>A task typed in the new project form: what to do, and who does it.</summary>
-public record NewProjectTaskLine(string Description, Guid? EmployeeId);
+public record NewProjectTaskLine(string Description, Guid? EmployeeId, decimal? EstimatedHours = null);
 
 // ---- What the project's own page needs beyond the record itself ----
 

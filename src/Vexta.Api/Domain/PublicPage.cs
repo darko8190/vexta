@@ -235,6 +235,13 @@ public class JobPosting
     public List<JobPostingDocument> Documents { get; set; } = [];
 
     /// <summary>
+    /// The picture at the top of the posting, and the one a social network shows when its link
+    /// is shared. SetNull: deleting the file from the library leaves the posting without one.
+    /// </summary>
+    public Guid? ImageMediaAssetId { get; set; }
+    public MediaAsset? ImageMediaAsset { get; set; }
+
+    /// <summary>
     /// How many people are wanted. One by default, because that is the usual answer and a
     /// posting for zero people is not a posting.
     /// </summary>

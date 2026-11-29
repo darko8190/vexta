@@ -55,11 +55,30 @@ function addressLines(company: PublicCompany): string[] {
   ].filter((line) => line.length > 0);
 }
 
-export async function generateMetadata({ params }: PageProps<"/e/[slug]">): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps<"/e/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const company = await loadCompany(slug);
 
   if (!company) return { title: "Page introuvable" };
+
+  // A posting's own link: what Facebook or LinkedIn show when it is shared.
+  const offre = (await searchParams).offre;
+  const job = typeof offre === "string" ? company.jobs.find((item) => item.id === offre) : undefined;
+  if (job) {
+    const title = `${job.title} — ${company.name}`;
+    const jobDescription = job.description?.trim().slice(0, 200) || `${company.name} embauche.`;
+    return {
+      title,
+      description: jobDescription,
+      openGraph: {
+        title,
+        description: jobDescription,
+        type: "website",
+        ...(job.imageUrl ? { images: [{ url: job.imageUrl, width: 1200, height: 630 }] } : {}),
+      },
+      twitter: { card: job.imageUrl ? "summary_large_image" : "summary", title, description: jobDescription },
+    };
+  }
 
   const description =
     company.headline?.trim() ||

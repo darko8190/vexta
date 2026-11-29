@@ -1290,6 +1290,8 @@ export interface DashboardSummary {
   /** Invoiced this month before taxes, less what the lines cost. */
   profitThisMonth: number;
   profitLastMonth: number;
+  /** The last twelve months, oldest first. */
+  months?: { year: number; month: number; billed: number; profit: number; invoices: number }[] | null;
   activeProjects: number;
   toInvoice: number;
   hoursThisWeek: number;
@@ -1606,6 +1608,8 @@ export interface JobPosting {
   /** Null: the company's default recipients of applications. */
   applicationEmails?: string[] | null;
   applicationEmployeeIds?: string[] | null;
+  /** The picture at the top of the posting and of its shared link. */
+  imageMediaAssetId?: string | null;
 }
 
 /** A file hung on a posting. The bytes live in the library; this is the link. */
@@ -1666,6 +1670,8 @@ export interface PublicJob {
   createdAt: string;
   /** The group it is listed under on the page. Null lists it under « Autres ». */
   category: string | null;
+  /** The posting's picture, signed for this page load. */
+  imageUrl?: string | null;
 }
 
 /** A file the company hung on a posting, with a link signed for this page load. */
@@ -2077,6 +2083,15 @@ export interface OrderEligibility {
   contactPhone: string | null;
   /** Whether ordering here means paying for it now. */
   requiresPayment: boolean;
+  /** Where to deliver by default: the client file's address, else the account's own. */
+  defaultAddress?: {
+    line1: string | null;
+    line2: string | null;
+    city: string | null;
+    province: string | null;
+    postalCode: string | null;
+    country: string | null;
+  } | null;
 }
 
 /** One line of a basket on its way out. The price is never sent: the API reads it. */
@@ -2103,6 +2118,8 @@ export interface OrderLine {
   isTaxable: boolean;
   lineTotal: number;
   sortOrder: number;
+  /** The product's main photograph, signed for this response. */
+  imageUrl?: string | null;
 }
 
 /** An order as the company's list shows it. */
@@ -2154,6 +2171,17 @@ export interface MyOrder {
   paidAt: string | null;
   createdAt: string;
   fulfillment?: OrderFulfillment | null;
+  lines?: MyOrderLine[];
+  deliveryAddress?: string | null;
+}
+
+export interface MyOrderLine {
+  productId: string | null;
+  description: string;
+  unit: string | null;
+  quantity: number;
+  unitPrice: number;
+  imageUrl: string | null;
 }
 
 /** One of the company's forms, with its questions, as a visitor fills it. */

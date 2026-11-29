@@ -6,6 +6,7 @@ import { cn } from "cn";
 import type { NavItem } from "@/components/layout/nav-config";
 import { TileGrid, type Tile } from "@/components/layout/tile-grid";
 import { requestSectionSummary } from "@/components/layout/section-nav";
+import { openPinnedInPlace } from "@/hooks/use-pinned-tabs";
 
 export function NavLinks({
   items,
@@ -26,14 +27,18 @@ export function NavLinks({
   return (
     <nav className="flex flex-col gap-1">
       {items.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        // A pinned sub-tab is not lit: its screen is, and which section is open is the screen's own.
+        const active = !item.href.includes("?") && (pathname === item.href || pathname.startsWith(`${item.href}/`));
         const Icon = item.icon;
 
         return (
           <Link
             key={item.href}
             href={item.href}
-            onClick={onNavigate}
+            onClick={(event) => {
+              if (openPinnedInPlace(item.href, pathname)) event.preventDefault();
+              onNavigate?.(event);
+            }}
             aria-current={active ? "page" : undefined}
             className={cn(
               // h-10 and px-3 are what hold the icon still. The row is the same height and the
@@ -101,7 +106,7 @@ export function NavGrid({
     href: item.href,
     label: item.label,
     icon: item.icon,
-    active: pathname === item.href || pathname.startsWith(`${item.href}/`),
+    active: !item.href.includes("?") && (pathname === item.href || pathname.startsWith(`${item.href}/`)),
     badge: item.badge ? item.badge : undefined,
   }));
 
@@ -112,7 +117,8 @@ export function NavGrid({
       label="Menu"
       onPick={(key, event) => {
         // The screen already open goes back to its list of sections; any other opens on it anyway.
-        requestSectionSummary(key);
+        if (openPinnedInPlace(key, pathname)) event?.preventDefault();
+        else requestSectionSummary(key);
         onNavigate?.(event as React.MouseEvent<HTMLAnchorElement>);
       }}
     />

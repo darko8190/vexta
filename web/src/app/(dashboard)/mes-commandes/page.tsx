@@ -6,7 +6,7 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { CreditCard, ShoppingBag } from "lucide-react";
+import { ChevronDown, CreditCard, ImageIcon, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +20,10 @@ import { PageHeader } from "@/components/layout/page-header";
 import { usePayOrder } from "@/hooks/use-orders";
 import { useMyOrdersQuery } from "@/hooks/use-personal-profile";
 import { api, ApiError } from "@/lib/api";
-import { customerOrderStatusBadgeVariant, customerOrderStatusLabels } from "@/lib/labels";
+import {
+  customerOrderStatusBadgeVariant,
+  customerOrderStatusLabels,
+} from "@/lib/labels";
 import { formatAmount } from "@/lib/money";
 import { formatMoment } from "@/lib/dates";
 import type { MyOrder } from "@/lib/types";
@@ -66,14 +69,18 @@ function OrdersList() {
   const confirmation = useQuery({
     queryKey: ["commande", "confirmation", orderId, sessionId],
     queryFn: () =>
-      api.post<{ paid: boolean }>(`boutique/commandes/${orderId}/confirmation`, { sessionId }),
+      api.post<{ paid: boolean }>(
+        `boutique/commandes/${orderId}/confirmation`,
+        { sessionId },
+      ),
     enabled: returning,
     retry: false,
   });
 
   const settling = returning && confirmation.isPending;
 
-  const { data, isLoading, isError, error, refetch } = useMyOrdersQuery(!settling);
+  const { data, isLoading, isError, error, refetch } =
+    useMyOrdersQuery(!settling);
 
   const orders = data ?? [];
 
@@ -83,7 +90,9 @@ function OrdersList() {
         <Alert>
           <Spinner className="size-4" />
           <AlertTitle>Nous confirmons votre paiement</AlertTitle>
-          <AlertDescription>Un instant, nous demandons à Stripe où il en est.</AlertDescription>
+          <AlertDescription>
+            Un instant, nous demandons à Stripe où il en est.
+          </AlertDescription>
         </Alert>
       )}
 
@@ -92,8 +101,8 @@ function OrdersList() {
           <CreditCard />
           <AlertTitle>Paiement reçu</AlertTitle>
           <AlertDescription>
-            Votre commande est payée et l&apos;entreprise l&apos;a reçue. Votre reçu vous arrive
-            par courriel.
+            Votre commande est payée et l&apos;entreprise l&apos;a reçue. Votre
+            reçu vous arrive par courriel.
           </AlertDescription>
         </Alert>
       )}
@@ -103,8 +112,9 @@ function OrdersList() {
           <CreditCard />
           <AlertTitle>Paiement non confirmé</AlertTitle>
           <AlertDescription>
-            Si vous venez de payer, laissez-nous une minute et rechargez la page. Rien ne sera
-            pris deux fois : votre commande ci-dessous vous dira où elle en est.
+            Si vous venez de payer, laissez-nous une minute et rechargez la
+            page. Rien ne sera pris deux fois : votre commande ci-dessous vous
+            dira où elle en est.
           </AlertDescription>
         </Alert>
       )}
@@ -142,6 +152,8 @@ function OrderRow({ order }: { order: MyOrder }) {
   const [leaving, setLeaving] = useState(false);
 
   const unpaid = order.status === "EnAttenteDePaiement";
+  const [expanded, setExpanded] = useState(false);
+  const lines = order.lines ?? [];
 
   async function resume() {
     try {
@@ -152,56 +164,171 @@ function OrderRow({ order }: { order: MyOrder }) {
       window.location.href = url;
     } catch (failure) {
       toast.error(
-        failure instanceof ApiError ? failure.message : "Le paiement n'a pas pu être rouvert.",
+        failure instanceof ApiError
+          ? failure.message
+          : "Le paiement n'a pas pu être rouvert.",
       );
     }
   }
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3">
-      <div className="min-w-0">
-        <p className="font-medium text-foreground">
-          {order.number}
-          <span className="font-normal text-muted-foreground">
-            {" · "}
-            {order.companySlug ? (
-              <Link href={`/e/${order.companySlug}`} className="hover:underline">
-                {order.companyName}
-              </Link>
-            ) : (
-              order.companyName
-            )}
-          </span>
-        </p>
-        <p className="truncate text-sm text-muted-foreground">{order.summary}</p>
-        <p className="text-xs text-muted-foreground">
-          {formatMoment(order.createdAt)}
-          {order.paidAt && ` · payée le ${formatMoment(order.paidAt)}`}
-          {order.fulfillment && ` · ${orderFulfillmentLabels[order.fulfillment]}`}
-        </p>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <div className="text-right">
-          <p className="font-medium tabular-nums text-foreground">
-            {formatAmount(order.total, order.currency)}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {order.lineCount === 1 ? "1 article" : `${order.lineCount} articles`}
-          </p>
+    <li className="rounded-lg border border-border bg-card p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          {lines[0] && (
+            <Thumb
+              url={lines.find((line) => line.imageUrl)?.imageUrl ?? null}
+            />
+          )}
+          <div className="min-w-0">
+            <p className="font-medium text-foreground">
+              {order.number}
+              <span className="font-normal text-muted-foreground">
+                {" · "}
+                {order.companySlug ? (
+                  <Link
+                    href={`/e/${order.companySlug}`}
+                    className="hover:underline"
+                  >
+                    {order.companyName}
+                  </Link>
+                ) : (
+                  order.companyName
+                )}
+              </span>
+            </p>
+            <p className="truncate text-sm text-muted-foreground">
+              {order.summary}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {formatMoment(order.createdAt)}
+              {order.paidAt && ` · payée le ${formatMoment(order.paidAt)}`}
+              {order.fulfillment &&
+                ` · ${orderFulfillmentLabels[order.fulfillment]}`}
+            </p>
+          </div>
         </div>
 
-        {unpaid ? (
-          <Button size="sm" disabled={pay.isPending || leaving} onClick={() => void resume()}>
-            {(pay.isPending || leaving) && <Spinner />}
-            Payer
-          </Button>
-        ) : (
-          <Badge variant={customerOrderStatusBadgeVariant[order.status]}>
-            {customerOrderStatusLabels[order.status]}
-          </Badge>
-        )}
+        <div className="flex items-center gap-3">
+          <div className="text-right">
+            <p className="font-medium tabular-nums text-foreground">
+              {formatAmount(order.total, order.currency)}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {order.lineCount === 1
+                ? "1 article"
+                : `${order.lineCount} articles`}
+            </p>
+          </div>
+
+          {unpaid ? (
+            <Button
+              size="sm"
+              disabled={pay.isPending || leaving}
+              onClick={() => void resume()}
+            >
+              {(pay.isPending || leaving) && <Spinner />}
+              Payer
+            </Button>
+          ) : (
+            <Badge variant={customerOrderStatusBadgeVariant[order.status]}>
+              {customerOrderStatusLabels[order.status]}
+            </Badge>
+          )}
+          {lines.length > 0 && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-expanded={expanded}
+              aria-label={
+                expanded ? "Masquer les articles" : "Voir les articles"
+              }
+              onClick={() => setExpanded((value) => !value)}
+            >
+              <ChevronDown
+                className={
+                  expanded
+                    ? "rotate-180 transition-transform"
+                    : "transition-transform"
+                }
+              />
+            </Button>
+          )}
+        </div>
       </div>
+
+      {expanded && (
+        <div className="mt-3 space-y-3 border-t border-border pt-3">
+          <ul className="divide-y divide-border">
+            {lines.map((line, index) => {
+              // The company's page opens on the product's own window.
+              const href =
+                order.companySlug && line.productId
+                  ? `/e/${order.companySlug}?produit=${line.productId}`
+                  : null;
+              return (
+                <li
+                  key={`${line.productId ?? "ligne"}-${index}`}
+                  className="flex items-center gap-3 py-2"
+                >
+                  <Thumb url={line.imageUrl} />
+                  <div className="min-w-0 flex-1">
+                    {href ? (
+                      <Link
+                        href={href}
+                        className="block truncate text-sm font-medium text-foreground hover:underline"
+                      >
+                        {line.description}
+                      </Link>
+                    ) : (
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {line.description}
+                      </p>
+                    )}
+                    <p className="text-xs tabular-nums text-muted-foreground">
+                      {line.quantity}
+                      {line.unit ? ` ${line.unit}` : ""} ×{" "}
+                      {formatAmount(line.unitPrice, order.currency)}
+                    </p>
+                  </div>
+                  <p className="text-sm tabular-nums text-foreground">
+                    {formatAmount(
+                      line.quantity * line.unitPrice,
+                      order.currency,
+                    )}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+          {order.deliveryAddress && (
+            <div className="text-sm">
+              <p className="font-medium text-foreground">
+                Adresse de livraison
+              </p>
+              <p className="whitespace-pre-line text-muted-foreground">
+                {order.deliveryAddress}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
     </li>
+  );
+}
+
+function Thumb({ url }: { url: string | null }) {
+  return (
+    <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a signed link from storage
+        <img src={url} alt="" className="size-full object-cover" />
+      ) : (
+        <ImageIcon
+          className="size-5 text-muted-foreground"
+          aria-hidden="true"
+        />
+      )}
+    </div>
   );
 }

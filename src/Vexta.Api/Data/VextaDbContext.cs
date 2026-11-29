@@ -33,6 +33,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             : null;
 
     public DbSet<WorkDay> WorkDays => Set<WorkDay>();
+    public DbSet<DashboardWidget> DashboardWidgets => Set<DashboardWidget>();
     public DbSet<Equipment> Equipment => Set<Equipment>();
     public DbSet<ProjectEquipment> ProjectEquipment => Set<ProjectEquipment>();
     public DbSet<McpKey> McpKeys => Set<McpKey>();
@@ -1793,6 +1794,16 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             // the slug in the route — the same way the company's logo is.
         });
 
+        builder.Entity<DashboardWidget>(e =>
+        {
+            e.Property(w => w.Kind).HasMaxLength(30);
+            e.Property(w => w.Title).HasMaxLength(120);
+            e.Property(w => w.Size).HasMaxLength(10);
+            e.Property(w => w.Settings).HasMaxLength(8000);
+            e.HasIndex(w => new { w.TenantId, w.UserId, w.SortOrder });
+            // No query filter: every query names both the space and the person.
+        });
+
         builder.Entity<JobPosting>(e =>
         {
             e.Property(j => j.Title).HasMaxLength(200);
@@ -1809,6 +1820,8 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             // advertised with it. The posting stays up and simply stops asking questions.
             e.HasOne(j => j.FormTemplate).WithMany()
                 .HasForeignKey(j => j.FormTemplateId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(j => j.ImageMediaAsset).WithMany()
+                .HasForeignKey(j => j.ImageMediaAssetId).OnDelete(DeleteBehavior.SetNull);
 
             // No query filter, for the same reason as the page it appears on. Every staff query
             // scopes by tenant explicitly.
@@ -2061,6 +2074,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         SendDeletedToTrash();
+        await MoveInvoiceStockAsync(cancellationToken);
         await StartTouchedProjectsAsync(cancellationToken);
         return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
@@ -2096,6 +2110,73 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             {
                 entry.State = EntityState.Unchanged;
             }
+        }
+    }
+
+    /// <summary>
+    /// An invoice that becomes paid takes its products off the shelf: what was reserved is now
+    /// gone, and each product's history says which invoice took it. Undoing the payment puts
+    /// them back. Done here, at the save, because money reaches an invoice from the counter,
+    /// the payment link, Stripe, a credit note and a refund, and every one of them must move
+    /// the stock the same way.
+    /// </summary>
+    private async Task MoveInvoiceStockAsync(CancellationToken ct)
+    {
+        var invoices = ChangeTracker.Entries<Invoice>()
+            .Where(e => e.State == EntityState.Modified && e.Property(i => i.Status).IsModified)
+            .Select(e => e.Entity)
+            .ToList();
+        if (invoices.Count == 0) return;
+
+        var userId = Guid.TryParse(
+            httpContextAccessor.HttpContext?.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var uid)
+            ? uid
+            : (Guid?)null;
+
+        foreach (var invoice in invoices)
+        {
+            var paid = invoice.Status is InvoiceStatus.Payee or InvoiceStatus.TransfereeComptabilite;
+            // Back to waiting for money: the goods come back. A cancelled invoice keeps what it
+            // took, since whether the goods came back is something only a person knows.
+            var reopened = invoice.Status is InvoiceStatus.Brouillon or InvoiceStatus.Envoyee
+                or InvoiceStatus.EnRetard or InvoiceStatus.PartiellementPayee;
+            int sign;
+            if (paid && !invoice.StockDeducted) sign = -1;
+            else if (reopened && invoice.StockDeducted) sign = 1;
+            else continue;
+
+            // Without the filters: a payment from Stripe or the pay link has nobody signed in.
+            var lines = await InvoiceLines.IgnoreQueryFilters()
+                .Where(l => l.InvoiceId == invoice.Id && l.ProductId != null
+                    && (l.Kind == InvoiceLineKind.Materiaux || l.Kind == InvoiceLineKind.Equipement))
+                .Select(l => new { ProductId = l.ProductId!.Value, l.Quantity })
+                .ToListAsync(ct);
+            var byProduct = lines.GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity));
+            var ids = byProduct.Keys.ToList();
+            var products = ids.Count == 0
+                ? []
+                : await Products.IgnoreQueryFilters()
+                    .Where(p => p.TenantId == invoice.TenantId && ids.Contains(p.Id) && p.TracksInventory).ToListAsync(ct);
+
+            foreach (var product in products)
+            {
+                var change = sign * byProduct[product.Id];
+                if (change == 0) continue;
+                product.QuantityOnHand += change;
+                product.UpdatedAt = DateTimeOffset.UtcNow;
+                ProductStockEntries.Add(new ProductStockEntry
+                {
+                    TenantId = product.TenantId,
+                    ProductId = product.Id,
+                    QuantityChange = change,
+                    QuantityAfter = product.QuantityOnHand,
+                    Reason = sign < 0
+                        ? $"Facture {invoice.Number} payée"
+                        : $"Paiement de la facture {invoice.Number} annulé",
+                    CreatedById = userId
+                });
+            }
+            invoice.StockDeducted = sign < 0;
         }
     }
 

@@ -63,14 +63,37 @@ public class ShopOrdersController(
         // nobody can explain to the person standing at the counter.
         var refusal = client?.WorkRefusal();
 
+        // The address and phone the order starts from: what the company has on the client
+        // file, a delivery address first, else what the person wrote in their own profile.
+        var profile = await db.PersonalProfiles.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.UserId == userId)
+            .Select(p => new { p.Phone, p.Line1, p.Line2, p.City, p.Province, p.PostalCode, p.Country })
+            .FirstOrDefaultAsync(ct);
+        OrderAddressDto? address = null;
+        if (client is not null)
+        {
+            address = await db.Addresses.IgnoreQueryFilters().AsNoTracking()
+                .Where(a => a.ClientId == client.Id)
+                .OrderByDescending(a => a.Type == AddressType.Livraison)
+                .ThenByDescending(a => a.IsPrimary)
+                .ThenBy(a => a.CreatedAt)
+                .Select(a => new OrderAddressDto(a.Line1, a.Line2, a.City, a.Province, a.PostalCode, a.Country))
+                .FirstOrDefaultAsync(ct);
+        }
+        if (address is null && profile is { Line1: not null })
+        {
+            address = new OrderAddressDto(profile.Line1, profile.Line2, profile.City, profile.Province, profile.PostalCode, profile.Country);
+        }
+
         return Ok(new OrderEligibilityDto(
             shop.Name,
             refusal is null,
             refusal,
             client?.Name ?? account.Name,
             client?.Email ?? account.Email,
-            client?.Phone,
-            shop.RequiresPayment));
+            client?.Phone ?? profile?.Phone,
+            shop.RequiresPayment,
+            address));
     }
 
     [HttpPost("commandes")]
@@ -188,6 +211,41 @@ public class ShopOrdersController(
             {
                 message = "Un des articles n'a pas de prix affiché. Demandez une soumission à l'entreprise pour celui-là."
             });
+        }
+
+        // What is left on the shelf, for the products whose stock the company counts: on hand,
+        // less what unpaid invoices already promised. An order for more than that is refused
+        // here, with the number left, rather than accepted and then phoned back about.
+        var stock = await db.Products.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => ids.Contains(p.Id) && p.TenantId == shop.TenantId && p.TracksInventory)
+            .Select(p => new
+            {
+                p.Id,
+                p.QuantityOnHand,
+                Reserved = db.InvoiceLines.IgnoreQueryFilters()
+                    .Where(l => l.ProductId == p.Id
+                        && (l.Kind == InvoiceLineKind.Materiaux || l.Kind == InvoiceLineKind.Equipement)
+                        && l.Invoice!.DeletedAt == null
+                        && !l.Invoice.StockDeducted
+                        && (l.Invoice.Status == InvoiceStatus.Brouillon || l.Invoice.Status == InvoiceStatus.Envoyee
+                            || l.Invoice.Status == InvoiceStatus.EnRetard || l.Invoice.Status == InvoiceStatus.PartiellementPayee))
+                    .Sum(l => (decimal?)l.Quantity) ?? 0m
+            })
+            .ToListAsync(ct);
+        foreach (var item in stock)
+        {
+            var left = Math.Max(0m, item.QuantityOnHand - item.Reserved);
+            var asked = wanted.First(l => l.ProductId == item.Id).Quantity;
+            if (asked > left)
+            {
+                var title = products[item.Id].Title;
+                return BadRequest(new
+                {
+                    message = left == 0
+                        ? $"« {title} » est en rupture de stock. Retirez-le du panier ou appelez l'entreprise."
+                        : $"Il reste seulement {left:0.##} « {title} » en inventaire. Baissez la quantité à {left:0.##} ou moins."
+                });
+            }
         }
 
         var account = await AccountAsync(userId, ct);

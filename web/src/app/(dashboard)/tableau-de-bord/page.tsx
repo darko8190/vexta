@@ -5,6 +5,7 @@ import { ClipboardPen, FileText, FolderKanban } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AdminDashboardStats } from "@/components/dashboard/admin-dashboard-stats";
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
+import { CompanyWidgets } from "@/components/dashboard/dashboard-widgets";
 import { PersonalDashboard } from "@/components/dashboard/personal-dashboard";
 import { PageHeader } from "@/components/layout/page-header";
 import { SetupGuideBanner } from "@/components/setup-guide/setup-guide-banner";
@@ -51,7 +52,12 @@ function StatCard({
  * instead of three list endpoints paging their first twenty-five rows.
  */
 function TenantDashboard() {
-  return <DashboardStats />;
+  return (
+    <div className="space-y-6">
+      <DashboardStats />
+      <CompanyWidgets />
+    </div>
+  );
 }
 
 

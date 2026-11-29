@@ -35,7 +35,12 @@ public record OrderEligibilityDto(
     /// button: "Commander" and "Payer et commander" are two different promises, and somebody
     /// about to be sent to a card form should be told so beforehand.
     /// </summary>
-    bool RequiresPayment);
+    bool RequiresPayment,
+    /// <summary>Where to deliver by default: a delivery address on the client file, else the account's own.</summary>
+    OrderAddressDto? DefaultAddress = null);
+
+public record OrderAddressDto(
+    string? Line1, string? Line2, string? City, string? Province, string? PostalCode, string? Country);
 
 /// <param name="Quantity">
 /// How many. The price is never sent: it is read from the catalogue here, because a caller that
@@ -75,7 +80,9 @@ public record OrderLineDto(
     decimal UnitPrice,
     bool IsTaxable,
     decimal LineTotal,
-    int SortOrder);
+    int SortOrder,
+    /// <summary>The product's main photograph, signed for this response.</summary>
+    string? ImageUrl = null);
 
 /// <summary>
 /// An order as a list shows it. The figures are computed from the lines rather than stored, for
@@ -137,4 +144,10 @@ public record MyOrderDto(
     /// <summary>When it was paid by card, or null — including for an order still at the till.</summary>
     DateTimeOffset? PaidAt,
     DateTimeOffset CreatedAt,
-    OrderFulfillment? Fulfillment = null);
+    OrderFulfillment? Fulfillment = null,
+    IReadOnlyList<MyOrderLineDto>? Lines = null,
+    string? DeliveryAddress = null);
+
+/// <summary>One article of my order, with its picture and the product to open.</summary>
+public record MyOrderLineDto(
+    Guid? ProductId, string Description, string? Unit, decimal Quantity, decimal UnitPrice, string? ImageUrl);

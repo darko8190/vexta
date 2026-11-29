@@ -32,7 +32,11 @@ import { ClientAssetPicker } from "@/components/assets/client-asset-picker";
 import { ClientPicker } from "@/components/clients/client-picker";
 import { ContactPicker } from "@/components/clients/contact-picker";
 import { ClientQuickView } from "@/components/clients/client-quick-view";
-import { useProjectTemplatesQuery } from "@/hooks/use-project-templates";
+import {
+  useProjectTemplatesQuery,
+  type ProjectTemplate,
+  type ProjectTemplateLine,
+} from "@/hooks/use-project-templates";
 import { ProjectCategoryFields } from "@/components/projects/project-category-fields";
 import { useWageClassificationsQuery } from "@/hooks/use-wage-classifications";
 import { useProjectSettingsQuery } from "@/hooks/use-project-settings";
@@ -41,7 +45,7 @@ import { FieldDescription } from "@/components/ui/field";
 import { useClientContactsQuery, useClientQuery } from "@/hooks/use-clients";
 import { useCreateProject, useUpdateProject, type ProjectFormValues } from "@/hooks/use-projects";
 import { projectStatusLabels } from "@/lib/labels";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import {
   formatProjectNumber,
@@ -174,6 +178,8 @@ interface TaskLine {
   key: number;
   description: string;
   employeeId: string;
+  /** Brought by a template. */
+  estimatedHours?: number | null;
 }
 
 let nextTaskKey = 1;
@@ -254,6 +260,64 @@ export function ProjectFormSheet({
   // New project only: its tasks, typed above the description that they fill.
   const [tasks, setTasks] = useState<TaskLine[]>(() => [blankTask()]);
   const autoDescription = useRef("");
+  const queryClient = useQueryClient();
+  // The template whose tasks were put in the list above: the server must not add them twice.
+  const [appliedTemplate, setAppliedTemplate] = useState<string | null>(null);
+  const [loadingTemplate, setLoadingTemplate] = useState(false);
+
+  /**
+   * Picking a template fills the form with what it carries — category, priority, classification,
+   * price policy, budget, estimated time, description and tasks — so they can be read and changed
+   * before the project is created.
+   */
+  async function applyTemplate(id: string) {
+    if (!id) {
+      setAppliedTemplate(null);
+      return;
+    }
+    setLoadingTemplate(true);
+    try {
+      const detail = await queryClient.fetchQuery({
+        queryKey: ["modeles-projet", id],
+        queryFn: () =>
+          api.get<{ template: ProjectTemplate; lines: ProjectTemplateLine[] }>(`modeles-projet/${id}`),
+      });
+      const t = detail.template;
+      const set = (name: keyof FormValues, value: string | null | undefined) => {
+        if (value) form.setValue(name, value as never, { shouldDirty: true });
+      };
+      set("categoryId", t.categoryId);
+      set("subCategoryId", t.subCategoryId);
+      set("priorityId", t.priorityId);
+      set("wageClassificationId", t.wageClassificationId);
+      set("pricePolicyId", t.pricePolicyId);
+      set("responsibleEmployeeId", t.responsibleEmployeeId);
+      if (t.budget != null) set("budget", String(t.budget));
+      if (t.estimatedHours != null) {
+        const estimate = estimateValues(t.estimatedHours);
+        form.setValue("estimate", estimate.estimate, { shouldDirty: true });
+        form.setValue("estimateManual", estimate.estimateManual, { shouldDirty: true });
+      }
+      const templateTasks = detail.lines
+        .filter((line) => line.kind === "Tache")
+        .map((line) => ({
+          ...blankTask(),
+          description: line.description,
+          estimatedHours: line.quantity > 0 ? line.quantity : null,
+        }));
+      const typed = tasks.filter((line) => line.description.trim());
+      changeTasks(templateTasks.length + typed.length > 0 ? [...typed, ...templateTasks] : [blankTask()]);
+      setAppliedTemplate(id);
+      if (t.description && !(form.getValues("description") ?? "").trim()) {
+        form.setValue("description", t.description, { shouldDirty: true });
+      }
+    } catch {
+      toast.error("Le modèle n'a pas pu être lu. Ses lignes seront quand même copiées à la création.");
+      setAppliedTemplate(null);
+    } finally {
+      setLoadingTemplate(false);
+    }
+  }
 
   function changeTasks(next: TaskLine[]) {
     setTasks(next);
@@ -274,6 +338,14 @@ export function ProjectFormSheet({
   useEffect(() => {
     if (open) form.reset(toFormValues(project, defaultClientId, defaultClientAssetId, defaultTemplateId));
   }, [open, project, defaultClientId, defaultClientAssetId, defaultTemplateId, form]);
+
+  // Opened from « Utiliser ce modèle »: the template fills the form straight away.
+  useEffect(() => {
+    if (!open || project || !defaultTemplateId) return;
+    const timer = setTimeout(() => void applyTemplate(defaultTemplateId));
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening, not on every keystroke
+  }, [open, project, defaultTemplateId]);
 
   async function onSubmit(values: FormValues) {
     const payload: ProjectFormValues = {
@@ -300,7 +372,12 @@ export function ProjectFormSheet({
         ? undefined
         : tasks
             .filter((line) => line.description.trim())
-            .map((line) => ({ description: line.description.trim(), employeeId: line.employeeId || null })),
+            .map((line) => ({
+              description: line.description.trim(),
+              employeeId: line.employeeId || null,
+              estimatedHours: line.estimatedHours ?? null,
+            })),
+      templateTasksIncluded: !isEditing && Boolean(values.templateId) && appliedTemplate === values.templateId,
       contactId: values.contactId || null,
       billingContactId: values.billingContactId || null,
       recurrenceEvery: values.recurring ? Number(values.recurrenceEvery) : null,
@@ -516,7 +593,11 @@ export function ProjectFormSheet({
                     <FieldLabel htmlFor="project-template">Partir d&apos;un modèle</FieldLabel>
                     <Select
                       value={field.value || "aucun"}
-                      onValueChange={(value) => field.onChange(value === "aucun" ? "" : (value ?? ""))}
+                      onValueChange={(value) => {
+                        const id = value === "aucun" ? "" : (value ?? "");
+                        field.onChange(id);
+                        void applyTemplate(id);
+                      }}
                     >
                       <SelectTrigger id="project-template" className="w-full">
                         <SelectValue>
@@ -535,7 +616,9 @@ export function ProjectFormSheet({
                       </SelectContent>
                     </Select>
                     <FieldDescription>
-                      Ses tâches, matériaux, équipements, assemblages et frais sont copiés dans le nouveau projet.
+                      {loadingTemplate
+                        ? "Lecture du modèle…"
+                        : "Sa catégorie, ses réglages et ses tâches remplissent ce formulaire ; ses matériaux, équipements, assemblages et frais sont copiés à la création."}
                     </FieldDescription>
                   </Field>
                 )}

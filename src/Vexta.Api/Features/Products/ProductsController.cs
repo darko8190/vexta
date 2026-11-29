@@ -848,7 +848,9 @@ public class ProductsController(
             .Where(l => l.ProductId != null
                 && productIds.Contains(l.ProductId.Value)
                 && (l.Kind == InvoiceLineKind.Materiaux || l.Kind == InvoiceLineKind.Equipement)
-                && (l.Invoice!.Status == InvoiceStatus.Brouillon || l.Invoice!.Status == InvoiceStatus.Envoyee))
+                && !l.Invoice!.StockDeducted
+                && (l.Invoice!.Status == InvoiceStatus.Brouillon || l.Invoice!.Status == InvoiceStatus.Envoyee
+                    || l.Invoice!.Status == InvoiceStatus.EnRetard || l.Invoice!.Status == InvoiceStatus.PartiellementPayee))
             .GroupBy(l => l.ProductId!.Value)
             .Select(g => new { ProductId = g.Key, Quantity = g.Sum(l => l.Quantity) })
             .ToDictionaryAsync(x => x.ProductId, x => x.Quantity, ct);

@@ -43,7 +43,9 @@ export interface ProjectFormValues {
   responsibleEmployeeId?: string | null;
   estimatedHours?: number | null;
   /** On creation only: the job's tasks, each with the one person it goes to. */
-  tasks?: { description: string; employeeId: string | null }[];
+  tasks?: { description: string; employeeId: string | null; estimatedHours?: number | null }[];
+  /** The template's tasks are already in `tasks`: the server does not add them again. */
+  templateTasksIncluded?: boolean;
 }
 
 export function useProjectsQuery(

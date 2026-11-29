@@ -23,6 +23,25 @@ import { cn } from "@/lib/utils";
 
 export type ViewStyle = "liste" | "cartes";
 
+export type CardSize = "petite" | "moyenne" | "grande";
+
+const SIZES: { value: CardSize; label: string }[] = [
+  { value: "petite", label: "Petite" },
+  { value: "moyenne", label: "Moyenne" },
+  { value: "grande", label: "Grande" },
+];
+
+/** How big the cards of one list are. Medium until somebody picks. */
+export function useCardSize(id: string): [CardSize, (value: CardSize) => void] {
+  const raw = useSyncExternalStore(
+    subscribe,
+    () => read(`vexta.card-size.${id}`),
+    () => null,
+  );
+  const size: CardSize = raw === "petite" || raw === "grande" ? raw : "moyenne";
+  return [size, (value) => write(`vexta.card-size.${id}`, value === "moyenne" ? null : value)];
+}
+
 /** One piece of information a card can show. */
 export interface CardField<T> {
   key: string;
@@ -178,6 +197,7 @@ export function ViewStyleToggle({ value, onChange }: { value: ViewStyle; onChang
 export function CardFieldsButton<T>({ id, fields }: { id: string; fields: CardField<T>[] }) {
   const [open, setOpen] = useState(false);
   const { order, hidden, save } = useCardFields(id, fields);
+  const [size, setSize] = useCardSize(id);
   const byKey = new Map(fields.map((field) => [field.key, field]));
 
   function move(index: number, by: number) {
@@ -195,20 +215,44 @@ export function CardFieldsButton<T>({ id, fields }: { id: string; fields: CardFi
     <>
       <Tooltip>
         <TooltipTrigger
-          render={<Button variant="outline" size="icon" aria-label="Champs de la carte" onClick={() => setOpen(true)} />}
+          render={<Button variant="outline" size="icon" aria-label="Taille et champs des cartes" onClick={() => setOpen(true)} />}
         >
           <SlidersHorizontal />
         </TooltipTrigger>
-        <TooltipContent>Champs de la carte</TooltipContent>
+        <TooltipContent>Taille et champs des cartes</TooltipContent>
       </Tooltip>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Champs de la carte</DialogTitle>
+            <DialogTitle>Affichage des cartes</DialogTitle>
             <DialogDescription>
-              Choisissez ce que chaque carte affiche, et dans quel ordre. Le premier champ coché sert de titre.
+              Choisissez la taille des cartes, ce que chacune affiche, et dans quel ordre. Le premier champ coché sert
+              de titre.
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium text-foreground">Taille des cartes</p>
+            <div role="radiogroup" aria-label="Taille des cartes" className="grid grid-cols-3 gap-1 rounded-lg border border-border p-0.5">
+              {SIZES.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={size === option.value}
+                  onClick={() => setSize(option.value)}
+                  className={cn(
+                    "rounded-md px-2 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    size === option.value
+                      ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="text-sm font-medium text-foreground">Champs</p>
           <ul className="space-y-1">
             {order.map((key, index) => {
               const field = byKey.get(key);
@@ -248,7 +292,13 @@ export function CardFieldsButton<T>({ id, fields }: { id: string; fields: CardFi
             })}
           </ul>
           <DialogFooter>
-            <Button variant="outline" onClick={() => save(null)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                save(null);
+                setSize("moyenne");
+              }}
+            >
               Réinitialiser
             </Button>
             <Button onClick={() => setOpen(false)}>Fermer</Button>
@@ -297,6 +347,7 @@ export function RecordCards<T>({
   empty?: string;
 }) {
   const { shown } = useCardFields(id, fields);
+  const [size] = useCardSize(id);
 
   if (rows.length === 0) {
     return (
@@ -304,10 +355,19 @@ export function RecordCards<T>({
     );
   }
 
-  const [title, ...rest] = shown;
+  const [title, ...all] = shown;
+  // A small card keeps its title and two lines: past that it is a list squeezed into tiles.
+  const rest = size === "petite" ? all.slice(0, 2) : all;
 
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <ul
+      className={cn(
+        "grid",
+        size === "petite" && "grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6",
+        size === "moyenne" && "gap-3 sm:grid-cols-2 xl:grid-cols-3",
+        size === "grande" && "gap-4 lg:grid-cols-2",
+      )}
+    >
       {rows.map((row) => {
         const selected = selection?.isSelected(row) ?? false;
         return (
@@ -324,12 +384,15 @@ export function RecordCards<T>({
               if (onOpen && event.key === "Enter" && event.target === event.currentTarget) onOpen(row);
             }}
             className={cn(
-              "flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm data-[state=selected]:border-primary data-[state=selected]:bg-primary/5",
+              "flex flex-col rounded-lg border border-border bg-card data-[state=selected]:border-primary data-[state=selected]:bg-primary/5",
+              size === "petite" && "gap-1 p-2 text-xs",
+              size === "moyenne" && "gap-2 p-3 text-sm",
+              size === "grande" && "gap-3 p-4 text-base",
               onOpen &&
                 "cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             )}
           >
-            {image && <CardImage src={image(row)} />}
+            {image && <CardImage src={image(row)} size={size} />}
             <div className="flex items-start gap-2">
               {selection && (
                 // Its own target, with room around it: a thumb that lands near the box ticks it
@@ -351,7 +414,7 @@ export function RecordCards<T>({
               )}
             </div>
             {rest.length > 0 && (
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <dl className={cn("grid grid-cols-[auto_1fr] gap-x-3", size === "grande" ? "gap-y-1.5" : "gap-y-1")}>
                 {rest.map((field) => (
                   <div key={field.key} className="contents">
                     <dt className="text-muted-foreground">{field.label}</dt>
@@ -367,10 +430,17 @@ export function RecordCards<T>({
   );
 }
 
-function CardImage({ src }: { src: string | null | undefined }) {
+function CardImage({ src, size }: { src: string | null | undefined; size: CardSize }) {
   const [failed, setFailed] = useState(false);
   return (
-    <div className="-mx-3 -mt-3 mb-1 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-t-lg border-b border-border bg-muted/40">
+    <div
+      className={cn(
+        "mb-1 flex items-center justify-center overflow-hidden rounded-t-lg border-b border-border bg-muted/40",
+        size === "petite" && "-mx-2 -mt-2 aspect-square",
+        size === "moyenne" && "-mx-3 -mt-3 aspect-[4/3]",
+        size === "grande" && "-mx-4 -mt-4 aspect-video",
+      )}
+    >
       {src && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="size-full object-contain" />

@@ -49,7 +49,12 @@ public record DashboardDto(
     /// cancelled invoices are out, as everywhere on this screen.
     /// </summary>
     decimal ProfitThisMonth = 0m,
-    decimal ProfitLastMonth = 0m);
+    decimal ProfitLastMonth = 0m,
+    /// <summary>The last twelve months, oldest first, for the dashboard's charts.</summary>
+    List<DashboardMonthDto>? Months = null);
+
+/// <summary>One calendar month of invoices issued: taxes in, profit before taxes, and how many.</summary>
+public record DashboardMonthDto(int Year, int Month, decimal Billed, decimal Profit, int Invoices);
 
 /// <summary>
 /// The money still owed, sorted by age. The total alone says how much; the buckets say how

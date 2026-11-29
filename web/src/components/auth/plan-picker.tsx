@@ -78,8 +78,7 @@ export function PlanPicker({
                   <span className="text-sm text-muted-foreground">/ mois</span>
                 </span>
                 <span className="mt-0.5 block text-xs font-medium text-primary">
-                  {plan.discountPercent} % de rabais {discountPeriod(plan.discountMonths)}, puis{" "}
-                  {formatPlanPrice(plan.amountCents, plan.currency)} / mois
+                  {plan.discountPercent} % de rabais {discountPeriod(plan.discountMonths)}
                 </span>
               </span>
             ) : (

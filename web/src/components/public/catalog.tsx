@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BriefcaseBusiness, ChevronLeft, ChevronRight, FileText, ImageIcon, Search } from "lucide-react";
-import { AddToBasketButton } from "@/components/public/basket-panel";
+import { AddToBasketButton, OPEN_PRODUCT_EVENT } from "@/components/public/basket-panel";
 import { JobApplicationDialog } from "@/components/public/job-application-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -498,6 +498,26 @@ export function ProductCatalog({
   const catalog = useCatalog(company.products, perRow, productCategory, productName, productText);
   const [open, setOpen] = useState<PublicProduct | null>(null);
 
+  // The basket opens a product's own window by its id (a variant opens its parent).
+  useEffect(() => {
+    if (preview) return;
+    function onOpenProduct(event: Event) {
+      const id = (event as CustomEvent<string>).detail;
+      const product = company.products.find(
+        (item) => item.id === id || item.variants.some((variant) => variant.id === id),
+      );
+      if (product) setOpen(product);
+    }
+    window.addEventListener(OPEN_PRODUCT_EVENT, onOpenProduct);
+    // A link from « Mes commandes » (/e/slug?produit=id) opens straight on its product.
+    const wanted = new URLSearchParams(window.location.search).get("produit");
+    const timer = wanted ? setTimeout(() => onOpenProduct(new CustomEvent(OPEN_PRODUCT_EVENT, { detail: wanted }))) : undefined;
+    return () => {
+      window.removeEventListener(OPEN_PRODUCT_EVENT, onOpenProduct);
+      if (timer) clearTimeout(timer);
+    };
+  }, [company.products, preview]);
+
   if (company.products.length === 0) return null;
 
   return (
@@ -570,7 +590,15 @@ function JobCard({
 
   if (shape === "Rectangle") {
     return (
-      <li className={cn("relative p-4 sm:p-5", s.card)}>
+      <li id={`offre-${job.id}`} className={cn("relative overflow-hidden p-4 sm:p-5", s.card)}>
+        {job.imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- a signed link from storage, not a static asset
+          <img
+            src={job.imageUrl}
+            alt=""
+            className="-mx-4 -mt-4 mb-4 aspect-[1.91/1] w-[calc(100%+2rem)] max-w-none object-cover sm:-mx-5 sm:-mt-5 sm:w-[calc(100%+2.5rem)]"
+          />
+        )}
         <h3 className="text-base font-medium text-foreground">{opener}</h3>
         <p className="mt-1 text-sm text-muted-foreground">{jobMeta(job)}</p>
         {job.description && (
@@ -590,7 +618,12 @@ function JobCard({
         shape === "Rond" ? "rounded-full border border-border bg-card" : s.card,
       )}
     >
-      <BriefcaseBusiness className="size-6 text-primary" aria-hidden="true" />
+      {job.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a signed link from storage
+        <img src={job.imageUrl} alt="" className="size-14 rounded-lg object-cover" />
+      ) : (
+        <BriefcaseBusiness className="size-6 text-primary" aria-hidden="true" />
+      )}
       <h3 className="line-clamp-3 text-base font-medium text-foreground">{opener}</h3>
       <p className="line-clamp-2 text-xs text-muted-foreground">{jobMeta(job)}</p>
     </li>
@@ -609,6 +642,10 @@ function JobDialog({ slug, job, onClose }: { slug: string; job: PublicJob | null
           </DialogHeader>
 
           <div className="max-h-[70vh] space-y-4 overflow-y-auto px-4 pb-4">
+            {job.imageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element -- a signed link from storage
+              <img src={job.imageUrl} alt="" className="aspect-[1.91/1] w-full rounded-lg object-cover" />
+            )}
             {job.description && (
               <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{job.description}</p>
             )}
@@ -672,6 +709,16 @@ export function JobCatalog({
   const top = useRef<HTMLElement>(null);
   const catalog = useCatalog(company.jobs, perRow, jobCategory, jobName, jobText);
   const [open, setOpen] = useState<PublicJob | null>(null);
+
+  // A shared link (/e/slug?offre=id) opens straight on its posting.
+  useEffect(() => {
+    if (preview) return;
+    const wanted = new URLSearchParams(window.location.search).get("offre");
+    const job = wanted ? company.jobs.find((item) => item.id === wanted) : undefined;
+    if (!job) return;
+    const timer = setTimeout(() => setOpen(job));
+    return () => clearTimeout(timer);
+  }, [company.jobs, preview]);
 
   if (company.jobs.length === 0) return null;
 

@@ -69,6 +69,12 @@ public class Invoice : ISoftDeletable
     /// </summary>
     public string? PayToken { get; set; }
 
+    /// <summary>
+    /// True once the invoice was paid and its products left the shelf: the reserved quantity
+    /// then became a stock movement. Put back to false, with the stock, when the payment is undone.
+    /// </summary>
+    public bool StockDeducted { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 

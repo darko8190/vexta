@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { CheckCircle2, ImageIcon, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +26,56 @@ import { ex } from "@/lib/placeholders";
 import { orderFulfillmentLabels, type OrderFulfillment, type PublicProduct } from "@/lib/types";
 
 const money = new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" });
+
+/** Sent with a product id to open that product's window on the page (see ProductCatalog). */
+export const OPEN_PRODUCT_EVENT = "vexta:ouvrir-produit";
+
+interface DeliveryAddress {
+  name: string;
+  line1: string;
+  line2: string;
+  city: string;
+  province: string;
+  postalCode: string;
+  country: string;
+  instructions: string;
+}
+
+const BLANK_ADDRESS: DeliveryAddress = {
+  name: "",
+  line1: "",
+  line2: "",
+  city: "",
+  province: "QC",
+  postalCode: "",
+  country: "Canada",
+  instructions: "",
+};
+
+/** The address as one block of text, the way a delivery slip and the order read it. */
+function addressText(address: DeliveryAddress) {
+  return [
+    address.name.trim(),
+    [address.line1.trim(), address.line2.trim()].filter(Boolean).join(", "),
+    [address.city.trim(), address.province.trim()].filter(Boolean).join(" (") + (address.province.trim() && address.city.trim() ? ")" : ""),
+    [address.postalCode.trim().toUpperCase(), address.country.trim()].filter(Boolean).join(", "),
+    address.instructions.trim() ? `Instructions : ${address.instructions.trim()}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** What is still missing for the address to be delivered to, or null. */
+function addressProblem(address: DeliveryAddress, shipping: boolean) {
+  if (!address.line1.trim()) return "Indiquez l'adresse (numéro et rue).";
+  if (!address.city.trim()) return "Indiquez la ville.";
+  if (!address.postalCode.trim()) return "Indiquez le code postal.";
+  if (shipping && !address.province.trim()) return "Indiquez la province.";
+  if (shipping && !address.country.trim()) return "Indiquez le pays.";
+  return null;
+}
+
+const STEPS = ["Vérification de l'inventaire", "Calcul des prix", "Création de la commande"];
 
 /**
  * The button that puts a product in the basket.
@@ -156,7 +206,8 @@ export function BasketPanel({
   );
   const [pickedWay, setPickedWay] = useState<OrderFulfillment | null>(null);
   const way = pickedWay && ways.includes(pickedWay) ? pickedWay : (ways[0] ?? null);
-  const [address, setAddress] = useState("");
+  const [addressDraft, setAddress] = useState<DeliveryAddress | null>(null);
+  const [step, setStep] = useState(0);
 
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -172,6 +223,32 @@ export function BasketPanel({
   // What the company has on file, unless this person has typed something else for this order.
   const phoneValue = phoneTouched ? phone : phone || (eligibility.data?.contactPhone ?? "");
 
+  // The account's address until this person types another one for this order.
+  const saved = eligibility.data?.defaultAddress;
+  const address: DeliveryAddress = addressDraft ?? {
+    ...BLANK_ADDRESS,
+    name: eligibility.data?.contactName ?? "",
+    line1: saved?.line1 ?? "",
+    line2: saved?.line2 ?? "",
+    city: saved?.city ?? "",
+    province: saved?.province ?? BLANK_ADDRESS.province,
+    postalCode: saved?.postalCode ?? "",
+    country: saved?.country ?? BLANK_ADDRESS.country,
+  };
+  function changeAddress(patch: Partial<DeliveryAddress>) {
+    setAddress({ ...address, ...patch });
+  }
+
+  /** The product behind a basket line (a variant's parent), for its picture and its window. */
+  function imageOf(productId: string) {
+    const product = owner(productId);
+    return product?.imageUrl ?? product?.images[0]?.url ?? null;
+  }
+  function openProduct(productId: string) {
+    setOpen(false);
+    window.dispatchEvent(new CustomEvent(OPEN_PRODUCT_EVENT, { detail: productId }));
+  }
+
   function onOpenChange(next: boolean) {
     setOpen(next);
     if (!next) return;
@@ -186,11 +263,17 @@ export function BasketPanel({
       setError("Ces articles ne peuvent pas partir de la même façon. Passez-les en deux commandes.");
       return;
     }
-    if (way !== "Ramassage" && !address.trim()) {
-      setError("Indiquez l'adresse de livraison.");
-      return;
+    if (way !== "Ramassage") {
+      const problem = addressProblem(address, way === "Expedition");
+      if (problem) {
+        setError(problem);
+        return;
+      }
     }
 
+    // The steps move on while the API works: the stock is checked first, there.
+    setStep(0);
+    const timers = [setTimeout(() => setStep(1), 700), setTimeout(() => setStep(2), 1400)];
     try {
       const result = await place.mutateAsync({
         slug,
@@ -201,7 +284,7 @@ export function BasketPanel({
         note: note.trim() || null,
         contactPhone: phoneValue.trim() || null,
         fulfillment: way,
-        deliveryAddress: way && way !== "Ramassage" ? address.trim() || null : null,
+        deliveryAddress: way && way !== "Ramassage" ? addressText(address) : null,
       });
 
       // Emptied only once the API has the order. A network failure that cleared the basket
@@ -224,6 +307,8 @@ export function BasketPanel({
           ? err.message
           : "Votre commande n'a pas pu être envoyée.",
       );
+    } finally {
+      timers.forEach(clearTimeout);
     }
   }
 
@@ -264,7 +349,25 @@ export function BasketPanel({
           </DialogHeader>
 
           <div className="max-h-[60vh] overflow-y-auto px-4">
-            {done ? (
+            {place.isPending ? (
+              <div className="space-y-3 py-6" role="status" aria-live="polite">
+                <p className="text-sm font-medium text-foreground">Traitement de votre commande…</p>
+                <ol className="space-y-2">
+                  {STEPS.map((label, index) => (
+                    <li key={label} className="flex items-center gap-2 text-sm">
+                      {index < step ? (
+                        <CheckCircle2 className="size-4 text-primary" aria-hidden="true" />
+                      ) : index === step ? (
+                        <Spinner className="size-4" />
+                      ) : (
+                        <span className="size-4 rounded-full border border-border" aria-hidden="true" />
+                      )}
+                      <span className={index <= step ? "text-foreground" : "text-muted-foreground"}>{label}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : done ? (
               <Alert>
                 <CheckCircle2 />
                 <AlertDescription>{done}</AlertDescription>
@@ -295,8 +398,27 @@ export function BasketPanel({
                 <ul className="divide-y divide-border">
                   {basket.items.map((line) => (
                     <li key={line.productId} className="flex items-center gap-3 py-3">
+                      <button
+                        type="button"
+                        onClick={() => openProduct(line.productId)}
+                        className="size-12 shrink-0 overflow-hidden rounded-md border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={`Voir la fiche de ${line.title}`}
+                      >
+                        {imageOf(line.productId) ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- a signed link from storage
+                          <img src={imageOf(line.productId)!} alt="" className="size-full object-cover" />
+                        ) : (
+                          <ImageIcon className="m-auto size-5 text-muted-foreground" aria-hidden="true" />
+                        )}
+                      </button>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-foreground">{line.title}</p>
+                        <button
+                          type="button"
+                          onClick={() => openProduct(line.productId)}
+                          className="block max-w-full truncate text-left text-sm font-medium text-foreground hover:underline"
+                        >
+                          {line.title}
+                        </button>
                         <p className="text-xs text-muted-foreground">
                           {money.format(line.unitPrice)}
                           {line.unit ? ` / ${line.unit}` : ""}
@@ -377,16 +499,93 @@ export function BasketPanel({
                 </Field>
 
                 {way && way !== "Ramassage" && (
-                  <Field>
-                    <FieldLabel htmlFor="order-address">Adresse de livraison</FieldLabel>
-                    <Textarea
-                      id="order-address"
-                      rows={2}
-                      value={address}
-                      onChange={(event) => setAddress(event.target.value)}
-                      placeholder={ex("123, rue Principale, Québec (Québec) G1A 1A1")}
-                    />
-                  </Field>
+                  <fieldset className="space-y-3 rounded-lg border border-border p-3">
+                    <legend className="px-1 text-sm font-medium text-foreground">
+                      {way === "Expedition" ? "Adresse d'expédition" : "Adresse de livraison"}
+                    </legend>
+                    {saved && !addressDraft && (
+                      <p className="text-xs text-muted-foreground">Prise de votre compte. Modifiez-la au besoin.</p>
+                    )}
+                    <Field>
+                      <FieldLabel htmlFor="order-recipient">Destinataire</FieldLabel>
+                      <Input
+                        id="order-recipient"
+                        autoComplete="name"
+                        value={address.name}
+                        onChange={(event) => changeAddress({ name: event.target.value })}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="order-line1">Adresse</FieldLabel>
+                      <Input
+                        id="order-line1"
+                        autoComplete="address-line1"
+                        value={address.line1}
+                        onChange={(event) => changeAddress({ line1: event.target.value })}
+                        placeholder={ex("123, rue Principale")}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="order-line2">App., bureau, unité</FieldLabel>
+                      <Input
+                        id="order-line2"
+                        autoComplete="address-line2"
+                        value={address.line2}
+                        onChange={(event) => changeAddress({ line2: event.target.value })}
+                      />
+                    </Field>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field>
+                        <FieldLabel htmlFor="order-city">Ville</FieldLabel>
+                        <Input
+                          id="order-city"
+                          autoComplete="address-level2"
+                          value={address.city}
+                          onChange={(event) => changeAddress({ city: event.target.value })}
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="order-province">Province</FieldLabel>
+                        <Input
+                          id="order-province"
+                          autoComplete="address-level1"
+                          value={address.province}
+                          onChange={(event) => changeAddress({ province: event.target.value })}
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="order-postal">Code postal</FieldLabel>
+                        <Input
+                          id="order-postal"
+                          autoComplete="postal-code"
+                          value={address.postalCode}
+                          onChange={(event) => changeAddress({ postalCode: event.target.value })}
+                          placeholder={ex("G1A 1A1")}
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="order-country">Pays</FieldLabel>
+                        <Input
+                          id="order-country"
+                          autoComplete="country-name"
+                          value={address.country}
+                          onChange={(event) => changeAddress({ country: event.target.value })}
+                        />
+                      </Field>
+                    </div>
+                    <Field>
+                      <FieldLabel htmlFor="order-instructions">
+                        {way === "Expedition" ? "Instructions pour le transporteur" : "Instructions de livraison"}
+                      </FieldLabel>
+                      <Textarea
+                        id="order-instructions"
+                        rows={2}
+                        value={address.instructions}
+                        onChange={(event) => changeAddress({ instructions: event.target.value })}
+                        placeholder={ex("Laisser à la porte arrière. Code de la barrière : 1234.")}
+                      />
+                    </Field>
+                  </fieldset>
                 )}
 
                 <Field>
@@ -415,7 +614,7 @@ export function BasketPanel({
                     placeholder={ex("Livraison au chantier, rue Saint-Jean. Avant vendredi si possible.")}
                   />
                   <FieldDescription>
-                    Optionnel. Une adresse de livraison, une date, une question.
+                    Optionnel. Une date, une question.
                   </FieldDescription>
                 </Field>
               </FieldGroup>
@@ -423,7 +622,7 @@ export function BasketPanel({
           </div>
 
           <DialogFooter>
-            {ready && !done && basket.items.length > 0 ? (
+            {place.isPending ? null : ready && !done && basket.items.length > 0 ? (
               <>
                 <Button type="button" onClick={() => void send()} disabled={place.isPending}>
                   {place.isPending && <Spinner />}

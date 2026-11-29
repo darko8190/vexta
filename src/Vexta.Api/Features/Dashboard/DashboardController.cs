@@ -197,7 +197,15 @@ public class DashboardController(VextaDbContext db, ICurrentUserService currentU
             tasks,
             receivables,
             Math.Round(rows.Where(r => r.IssueDate >= monthStart).Sum(r => r.Profit), 2),
-            Math.Round(rows.Where(r => r.IssueDate >= lastMonthStart && r.IssueDate < monthStart).Sum(r => r.Profit), 2)));
+            Math.Round(rows.Where(r => r.IssueDate >= lastMonthStart && r.IssueDate < monthStart).Sum(r => r.Profit), 2),
+            Enumerable.Range(0, 12).Select(back =>
+            {
+                var start = monthStart.AddMonths(back - 11);
+                var end = start.AddMonths(1);
+                var inMonth = rows.Where(r => r.IssueDate >= start && r.IssueDate < end).ToList();
+                return new DashboardMonthDto(start.Year, start.Month,
+                    Math.Round(inMonth.Sum(r => r.Total), 2), Math.Round(inMonth.Sum(r => r.Profit), 2), inMonth.Count);
+            }).ToList()));
     }
 
     private async Task<(decimal Gst, decimal Qst)> RatesAsync(CancellationToken ct)

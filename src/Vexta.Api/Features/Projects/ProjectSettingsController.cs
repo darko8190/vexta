@@ -13,11 +13,12 @@ public record SaveNamedItemRequest(string Name);
 
 public record ProjectAutoLineDto(
     Guid Id, AutoLineEvent Event, Guid? TaskTypeId, string? TaskTypeName, AutoLineSection Section,
-    string Description, decimal Quantity, decimal? UnitCost, decimal UnitPrice, bool IsActive, int SortOrder);
+    string Description, decimal Quantity, decimal? UnitCost, decimal UnitPrice, bool IsActive, int SortOrder,
+    Guid? ProjectCategoryId = null, string? ProjectCategoryName = null);
 
 public record SaveProjectAutoLineRequest(
     AutoLineEvent Event, Guid? TaskTypeId, AutoLineSection Section, string Description,
-    decimal Quantity, decimal? UnitCost, decimal UnitPrice, bool IsActive);
+    decimal Quantity, decimal? UnitCost, decimal UnitPrice, bool IsActive, Guid? ProjectCategoryId = null);
 
 public record ProjectSettingsDto(
     LabourEntryMode LabourMode,
@@ -77,7 +78,8 @@ public class ProjectSettingsController(VextaDbContext db, ICurrentUserService cu
                 .Select(t => new NamedItemDto(t.Id, t.Name, t.SortOrder)).ToListAsync(ct),
             await db.ProjectAutoLines.AsNoTracking().OrderBy(l => l.SortOrder).ThenBy(l => l.CreatedAt)
                 .Select(l => new ProjectAutoLineDto(l.Id, l.Event, l.TaskTypeId, l.TaskType == null ? null : l.TaskType.Name,
-                    l.Section, l.Description, l.Quantity, l.UnitCost, l.UnitPrice, l.IsActive, l.SortOrder))
+                    l.Section, l.Description, l.Quantity, l.UnitCost, l.UnitPrice, l.IsActive, l.SortOrder,
+                    l.ProjectCategoryId, l.ProjectCategory == null ? null : l.ProjectCategory.Name))
                 .ToListAsync(ct),
             settings.AssignmentMode,
             await db.AssignmentQuestions.AsNoTracking().OrderBy(q => q.SortOrder).ThenBy(q => q.CreatedAt)
@@ -306,7 +308,8 @@ public class ProjectSettingsController(VextaDbContext db, ICurrentUserService cu
     private async Task<ProjectAutoLineDto?> LineAsync(Guid id, CancellationToken ct) =>
         await db.ProjectAutoLines.AsNoTracking().Where(l => l.Id == id)
             .Select(l => new ProjectAutoLineDto(l.Id, l.Event, l.TaskTypeId, l.TaskType == null ? null : l.TaskType.Name,
-                l.Section, l.Description, l.Quantity, l.UnitCost, l.UnitPrice, l.IsActive, l.SortOrder))
+                l.Section, l.Description, l.Quantity, l.UnitCost, l.UnitPrice, l.IsActive, l.SortOrder,
+                    l.ProjectCategoryId, l.ProjectCategory == null ? null : l.ProjectCategory.Name))
             .FirstOrDefaultAsync(ct);
 
     private static string? NameProblem(string? name)
@@ -325,6 +328,8 @@ public class ProjectSettingsController(VextaDbContext db, ICurrentUserService cu
         if (r.UnitPrice < 0 || r.UnitCost is < 0) return "Les montants ne peuvent pas être négatifs.";
         if (r.Event == AutoLineEvent.TacheCreee && r.TaskTypeId is { } typeId && !await db.TaskTypes.AnyAsync(t => t.Id == typeId, ct))
             return "Ce type de tâche n'existe pas.";
+        if (r.ProjectCategoryId is { } categoryId && !await db.ProjectCategories.AnyAsync(c => c.Id == categoryId, ct))
+            return "Cette catégorie de projet n'existe pas.";
         return null;
     }
 
@@ -338,5 +343,6 @@ public class ProjectSettingsController(VextaDbContext db, ICurrentUserService cu
         line.UnitCost = r.UnitCost is { } cost ? Math.Round(cost, 2) : null;
         line.UnitPrice = Math.Round(r.UnitPrice, 2);
         line.IsActive = r.IsActive;
+        line.ProjectCategoryId = r.ProjectCategoryId;
     }
 }

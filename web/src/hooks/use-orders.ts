@@ -1,3 +1,4 @@
+import type { OrderFulfillment } from "@/lib/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type {
@@ -99,6 +100,8 @@ export function usePlaceOrder() {
       lines: PlaceOrderLine[];
       note: string | null;
       contactPhone: string | null;
+      fulfillment?: OrderFulfillment | null;
+      deliveryAddress?: string | null;
     }) => api.post<PlaceOrderResult>("boutique/commandes", values),
     onSuccess: () => {
       // Their own space has a new row in it, and so has the company's list for anybody who

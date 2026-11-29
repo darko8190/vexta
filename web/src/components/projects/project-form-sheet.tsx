@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
-import { UserRound } from "lucide-react";
+import { Plus, Trash2, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { EmployeeSelect } from "@/components/layout/employee-select";
@@ -89,6 +89,8 @@ const formSchema = z
   wageClassificationId: z.string(),
   priorityId: z.string(),
   responsibleEmployeeId: z.string(),
+  estimate: z.string(),
+  estimateManual: z.string(),
 })
   // Work somewhere else than the billing address has to say where: a crew sent to "not
   // there" is a phone call from the truck.
@@ -143,7 +145,46 @@ function toFormValues(
     wageClassificationId: project?.wageClassificationId ?? "",
     priorityId: project?.priorityId ?? "",
     responsibleEmployeeId: project?.responsibleEmployeeId ?? "",
+    ...estimateValues(project?.estimatedHours),
   };
+}
+
+const ESTIMATES = [
+  { value: "1", label: "Une heure (1 h)" },
+  { value: "2", label: "Deux heures (2 h)" },
+  { value: "4", label: "Une demi-journée (4 h)" },
+  { value: "8", label: "Une journée complète (8 h)" },
+];
+const NO_ESTIMATE = "__aucun__";
+const MANUAL_ESTIMATE = "manuel";
+
+function estimateValues(hours: number | null | undefined) {
+  if (hours == null) return { estimate: "", estimateManual: "" };
+  if (ESTIMATES.some((item) => Number(item.value) === hours)) return { estimate: String(hours), estimateManual: "" };
+  return { estimate: MANUAL_ESTIMATE, estimateManual: String(hours) };
+}
+
+function estimatedHours(values: { estimate: string; estimateManual: string }): number | null {
+  if (!values.estimate) return null;
+  const hours = Number((values.estimate === MANUAL_ESTIMATE ? values.estimateManual : values.estimate).replace(",", "."));
+  return Number.isFinite(hours) && hours > 0 ? hours : null;
+}
+
+interface TaskLine {
+  key: number;
+  description: string;
+  employeeId: string;
+}
+
+let nextTaskKey = 1;
+const blankTask = (): TaskLine => ({ key: nextTaskKey++, description: "", employeeId: "" });
+
+/** The task lines, one under the other: what fills the project's description. */
+function taskText(lines: TaskLine[]) {
+  return lines
+    .map((line) => line.description.trim())
+    .filter(Boolean)
+    .join("\n");
 }
 
 /**
@@ -173,6 +214,7 @@ export function storedValues(project: ProjectRecord): ProjectFormValues {
     wageClassificationId: project.wageClassificationId,
     priorityId: project.priorityId ?? null,
     responsibleEmployeeId: project.responsibleEmployeeId ?? null,
+    estimatedHours: project.estimatedHours ?? null,
     contactId: project.contactId,
     billingContactId: project.billingContactId,
     recurrenceEvery: project.recurrenceEvery,
@@ -209,6 +251,20 @@ export function ProjectFormSheet({
   const [viewingClient, setViewingClient] = useState(false);
   // Only when creating: an existing project already has its lines.
   const { data: templates } = useProjectTemplatesQuery(open && !isEditing);
+  // New project only: its tasks, typed above the description that they fill.
+  const [tasks, setTasks] = useState<TaskLine[]>(() => [blankTask()]);
+  const autoDescription = useRef("");
+
+  function changeTasks(next: TaskLine[]) {
+    setTasks(next);
+    // The description follows the tasks as long as nobody has written over it.
+    const current = form.getValues("description") ?? "";
+    if (current === autoDescription.current || !current.trim()) {
+      const text = taskText(next);
+      form.setValue("description", text, { shouldDirty: true });
+      autoDescription.current = text;
+    }
+  }
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -239,6 +295,12 @@ export function ProjectFormSheet({
       wageClassificationId: values.wageClassificationId || null,
       priorityId: values.priorityId || null,
       responsibleEmployeeId: values.responsibleEmployeeId || null,
+      estimatedHours: estimatedHours(values),
+      tasks: isEditing
+        ? undefined
+        : tasks
+            .filter((line) => line.description.trim())
+            .map((line) => ({ description: line.description.trim(), employeeId: line.employeeId || null })),
       contactId: values.contactId || null,
       billingContactId: values.billingContactId || null,
       recurrenceEvery: values.recurring ? Number(values.recurrenceEvery) : null,
@@ -309,6 +371,7 @@ export function ProjectFormSheet({
   // would quietly change the tax on a job that has already been invoiced.
   const pickedClient = isEditing ? undefined : clientRecord;
   const recurring = useWatch({ control: form.control, name: "recurring" });
+  const estimate = useWatch({ control: form.control, name: "estimate" });
 
   useEffect(() => {
     if (isEditing || exemptTouched || !pickedClient) return;
@@ -348,6 +411,8 @@ export function ProjectFormSheet({
       onOpenChange={(next) => {
         if (!next) {
           setExemptTouched(false);
+          setTasks([blankTask()]);
+          autoDescription.current = "";
           filledFor.current = project?.clientId ?? null;
         }
         onOpenChange(next);
@@ -563,6 +628,8 @@ export function ProjectFormSheet({
                 )}
               />
             )}
+            {!isEditing && <TaskLines lines={tasks} onChange={changeTasks} />}
+
             <Controller
               name="description"
               control={form.control}
@@ -573,6 +640,53 @@ export function ProjectFormSheet({
                 </Field>
               )}
             />
+
+            <Controller
+              name="estimate"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="project-estimate">Temps estimé</FieldLabel>
+                  <Select
+                    value={field.value || NO_ESTIMATE}
+                    onValueChange={(value: string | null) => field.onChange(!value || value === NO_ESTIMATE ? "" : value)}
+                  >
+                    <SelectTrigger id="project-estimate" className="w-full">
+                      <SelectValue>
+                        {(value: string) =>
+                          !value || value === NO_ESTIMATE
+                            ? "Non estimé"
+                            : value === MANUAL_ESTIMATE
+                              ? "Choisir manuellement"
+                              : (ESTIMATES.find((item) => item.value === value)?.label ?? value)
+                        }
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_ESTIMATE}>Non estimé</SelectItem>
+                      {ESTIMATES.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value={MANUAL_ESTIMATE}>Choisir manuellement</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )}
+            />
+            {estimate === MANUAL_ESTIMATE && (
+              <Controller
+                name="estimateManual"
+                control={form.control}
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel htmlFor="project-estimate-hours">Heures estimées</FieldLabel>
+                    <Input {...field} id="project-estimate-hours" type="number" inputMode="decimal" min="0" step="0.25" />
+                  </Field>
+                )}
+              />
+            )}
 
             <ProjectCategoryFields
               categoryId={categoryId}
@@ -796,7 +910,7 @@ export function ProjectFormSheet({
                       <SelectItem value={NO_POLICY}>Politique par défaut</SelectItem>
                       {(policies ?? []).map((policy) => (
                         <SelectItem key={policy.id} value={policy.id}>
-                          {policy.name} — {policy.marginPercent} %
+                          {policy.name} — {policy.kind === "Produit" ? "prix du produit" : `${policy.marginPercent} %`}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -935,5 +1049,58 @@ export function ProjectFormSheet({
         </SheetFooter>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** The tasks of a new project: what to do, and who does it. */
+function TaskLines({ lines, onChange }: { lines: TaskLine[]; onChange: (lines: TaskLine[]) => void }) {
+  function update(key: number, patch: Partial<TaskLine>) {
+    onChange(lines.map((line) => (line.key === key ? { ...line, ...patch } : line)));
+  }
+
+  return (
+    <Field>
+      <FieldLabel>Tâches</FieldLabel>
+      <div className="space-y-3">
+        {lines.map((line, index) => (
+          <div key={line.key} className="space-y-2 rounded-lg border border-border p-3">
+            <div className="flex items-start gap-2">
+              <Textarea
+                aria-label={`Description de la tâche ${index + 1}`}
+                placeholder="Ce qu'il y a à faire"
+                rows={2}
+                value={line.description}
+                onChange={(event) => update(line.key, { description: event.target.value })}
+              />
+              {lines.length > 1 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Retirer la tâche ${index + 1}`}
+                  onClick={() => onChange(lines.filter((item) => item.key !== line.key))}
+                >
+                  <Trash2 />
+                </Button>
+              )}
+            </div>
+            <EmployeeSelect
+              id={`project-task-employee-${line.key}`}
+              label="Attitré à"
+              value={line.employeeId}
+              onChange={(employeeId) => update(line.key, { employeeId })}
+              emptyLabel="Personne"
+            />
+          </div>
+        ))}
+      </div>
+      <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => onChange([...lines, blankTask()])}>
+        <Plus />
+        Ajouter une tâche
+      </Button>
+      <FieldDescription>
+        Les tâches remplissent la description, et la personne attitrée est ajoutée aux assignations du projet.
+      </FieldDescription>
+    </Field>
   );
 }

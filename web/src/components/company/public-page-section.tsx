@@ -32,6 +32,9 @@ const formSchema = z.object({
   showForms: z.boolean(),
   acceptsOrders: z.boolean(),
   requiresOnlinePayment: z.boolean(),
+  orderPickup: z.boolean(),
+  orderLocalDelivery: z.boolean(),
+  orderShipping: z.boolean(),
   style: z.enum(["Classique", "Chantier", "Epure", "Vitrine", "Journal", "Panneau", "Affiche"]),
 });
 
@@ -46,6 +49,9 @@ function toFormValues(settings?: PublicPageSettings): FormValues {
     showForms: settings?.showForms ?? false,
     acceptsOrders: settings?.acceptsOrders ?? false,
     requiresOnlinePayment: settings?.requiresOnlinePayment ?? false,
+    orderPickup: settings?.orderPickup ?? true,
+    orderLocalDelivery: settings?.orderLocalDelivery ?? false,
+    orderShipping: settings?.orderShipping ?? false,
     style: settings?.style ?? "Classique",
   };
 }
@@ -177,6 +183,9 @@ function ContentCard({ settings }: { settings: PublicPageSettings }) {
         showForms: values.showForms,
         acceptsOrders: values.acceptsOrders,
         requiresOnlinePayment: values.requiresOnlinePayment,
+        orderPickup: values.orderPickup,
+        orderLocalDelivery: values.orderLocalDelivery,
+        orderShipping: values.orderShipping,
         style: values.style,
       });
       toast.success("Page publique mise à jour.");
@@ -301,6 +310,37 @@ function ContentCard({ settings }: { settings: PublicPageSettings }) {
                   </Field>
                 )}
               />
+
+              {acceptsOrders && (
+                <Field className="pl-7">
+                  <FieldLabel>Comment vos commandes se rendent au client</FieldLabel>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2">
+                    {(
+                      [
+                        { name: "orderPickup", label: "Ramassage en magasin" },
+                        { name: "orderLocalDelivery", label: "Livraison locale" },
+                        { name: "orderShipping", label: "Expédition" },
+                      ] as const
+                    ).map((option) => (
+                      <Controller
+                        key={option.name}
+                        name={option.name}
+                        control={form.control}
+                        render={({ field }) => (
+                          <label className="flex items-center gap-2 text-sm text-foreground">
+                            <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                            {option.label}
+                          </label>
+                        )}
+                      />
+                    ))}
+                  </div>
+                  <FieldDescription>
+                    Le client choisit parmi celles-ci en commandant. Chaque produit peut en retirer une dans sa fiche
+                    (Inventaire › Produits).
+                  </FieldDescription>
+                </Field>
+              )}
 
               {acceptsOrders && (
                 <Controller

@@ -48,6 +48,12 @@ public class Employee : IInvitable
     /// the account and clears this, which frees the seat; the employee record stays untouched.
     /// </summary>
     public Guid? UserId { get; set; }
+
+    /// <summary>
+    /// The code typed on a time clock, hashed with the company's id. Set by an administrator in
+    /// the employee's file; unique within the company, so a code names one person.
+    /// </summary>
+    public string? ClockPinHash { get; set; }
     public ApplicationUser? User { get; set; }
 
     /// <summary>

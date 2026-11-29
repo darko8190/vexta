@@ -76,7 +76,10 @@ public record PublicPageSettingsDto(
     string? FooterText,
     bool FooterShowAddress,
     bool FooterShowPhone,
-    bool FooterShowEmail);
+    bool FooterShowEmail,
+    bool OrderPickup = true,
+    bool OrderLocalDelivery = false,
+    bool OrderShipping = false);
 
 public record SavePublicPageRequest(
     bool IsPublished,
@@ -98,7 +101,10 @@ public record SavePublicPageRequest(
     string? FooterText = null,
     bool? FooterShowAddress = null,
     bool? FooterShowPhone = null,
-    bool? FooterShowEmail = null);
+    bool? FooterShowEmail = null,
+    bool? OrderPickup = null,
+    bool? OrderLocalDelivery = null,
+    bool? OrderShipping = null);
 
 /// <summary>
 /// A position on the shop window. Deliberately not the row the company reads: a posting also

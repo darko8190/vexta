@@ -23,13 +23,17 @@ import { ex } from "@/lib/placeholders";
 /** "85", "85,50" and "85.50" all, because a rate is written with a comma here. */
 const AMOUNT = /^\d+([.,]\d{1,2})?$/;
 
+const amount = z
+  .string()
+  .trim()
+  .refine((value) => value === "" || AMOUNT.test(value.replace(/\s/g, "")), {
+    message: "Écrivez un montant, par exemple 85 ou 85,50.",
+  });
+
 const formSchema = z.object({
-  hourlyRate: z
-    .string()
-    .trim()
-    .refine((value) => value === "" || AMOUNT.test(value.replace(/\s/g, "")), {
-      message: "Écrivez un montant, par exemple 85 ou 85,50.",
-    }),
+  mode: z.enum(["Fixe", "Classement"]),
+  hourlyRate: amount,
+  hourlyCost: amount,
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -38,11 +42,22 @@ function money(amount: number): string {
   return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" }).format(amount);
 }
 
-function toFormValues(settings?: BillingSettings): FormValues {
-  const rate = settings?.defaultHourlyRate;
-  if (rate == null) return { hourlyRate: "" };
+function amountText(value: number | null | undefined) {
+  if (value == null) return "";
+  return value % 1 === 0 ? String(value) : value.toFixed(2).replace(".", ",");
+}
 
-  return { hourlyRate: rate % 1 === 0 ? String(rate) : rate.toFixed(2).replace(".", ",") };
+function toFormValues(settings?: BillingSettings): FormValues {
+  return {
+    mode: settings?.hourlyRateMode ?? "Fixe",
+    hourlyRate: amountText(settings?.defaultHourlyRate),
+    hourlyCost: amountText(settings?.defaultHourlyCost),
+  };
+}
+
+function parseAmount(value: string) {
+  const typed = value.replace(/\s/g, "").replace(",", ".");
+  return typed === "" ? null : Number(typed);
 }
 
 /**
@@ -66,11 +81,12 @@ export function HourlyRateCard() {
   }, [settings, form]);
 
   async function onSubmit(values: FormValues) {
-    const typed = values.hourlyRate.replace(/\s/g, "").replace(",", ".");
-
     try {
       await save.mutateAsync({
-        defaultHourlyRate: typed === "" ? null : Number(typed),
+        defaultHourlyRate: parseAmount(values.hourlyRate),
+        defaultHourlyCost: parseAmount(values.hourlyCost),
+        setHourlyCost: true,
+        hourlyRateMode: values.mode,
         marginMode: settings?.marginMode ?? "Multiplication",
         defaultPricePolicyId: settings?.defaultPricePolicyId ?? null,
       });
@@ -100,11 +116,46 @@ export function HourlyRateCard() {
         <CardContent>
           <FieldGroup>
             <Controller
+              name="mode"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel>Comment chargez-vous vos heures ?</FieldLabel>
+                  <div role="radiogroup" className="grid gap-2 sm:grid-cols-2">
+                    {[
+                      { value: "Fixe" as const, title: "Un taux fixe", text: "Le même prix de l'heure pour tout le monde." },
+                      { value: "Classement" as const, title: "Selon les classements", text: "Le prix de l'échelon de chaque employé : apprenti, compagnon…" },
+                    ].map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={field.value === option.value}
+                        onClick={() => field.onChange(option.value)}
+                        className={`rounded-lg border p-3 text-left text-sm transition-colors ${
+                          field.value === option.value ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"
+                        }`}
+                      >
+                        <span className="block font-medium text-foreground">{option.title}</span>
+                        <span className="text-muted-foreground">{option.text}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {field.value === "Classement" && (
+                    <FieldDescription>
+                      Le prix vient de l&apos;échelon du salaire de l&apos;employé (Paramètres › Taux › Classements). Le
+                      taux ci-dessous sert quand un employé n&apos;a pas d&apos;échelon.
+                    </FieldDescription>
+                  )}
+                </Field>
+              )}
+            />
+            <Controller
               name="hourlyRate"
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid} className="max-w-xs">
-                  <FieldLabel htmlFor="default-hourly-rate">Taux horaire par défaut</FieldLabel>
+                  <FieldLabel htmlFor="default-hourly-rate">Taux vendant par défaut</FieldLabel>
                   <InputGroup>
                     <InputGroupInput
                       {...field}
@@ -123,6 +174,34 @@ export function HourlyRateCard() {
                     <FieldDescription>
                       C&apos;est le prix de départ d&apos;une ligne Main-d&apos;œuvre sur une
                       facture. Chaque ligne reste modifiable.
+                    </FieldDescription>
+                  )}
+                </Field>
+              )}
+            />
+            <Controller
+              name="hourlyCost"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid} className="max-w-xs">
+                  <FieldLabel htmlFor="default-hourly-cost">Taux coûtant</FieldLabel>
+                  <InputGroup>
+                    <InputGroupInput
+                      {...field}
+                      id="default-hourly-cost"
+                      inputMode="decimal"
+                      placeholder={ex("45,00")}
+                      aria-invalid={fieldState.invalid}
+                    />
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupText>$ / h</InputGroupText>
+                    </InputGroupAddon>
+                  </InputGroup>
+                  {fieldState.invalid ? (
+                    <FieldError errors={[fieldState.error]} />
+                  ) : (
+                    <FieldDescription>
+                      Ce qu&apos;une heure vous coûte. Sert à calculer le coût et le profit de vos projets.
                     </FieldDescription>
                   )}
                 </Field>

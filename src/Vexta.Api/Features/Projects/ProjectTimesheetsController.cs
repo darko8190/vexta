@@ -68,7 +68,8 @@ public class ProjectTimesheetsController(VextaDbContext db, ICurrentUserService 
             ProjectTaskId = request.ProjectTaskId,
             HourlyRate = Crew ? null : request.HourlyRate
         };
-        entry.HourlyRate ??= await ProjectRateAsync(projectId, ct);
+        entry.HourlyRate ??= await LabourRates.ClassificationRateAsync(db, tenantId, entry.EmployeeId, entry.StartDate, ct)
+            ?? await ProjectRateAsync(projectId, ct);
 
         db.TimesheetEntries.Add(entry);
         await db.SaveChangesAsync(ct);
@@ -218,7 +219,8 @@ public class ProjectTimesheetsController(VextaDbContext db, ICurrentUserService 
             EndTime = time,
             Hours = 0m,
             Note = Clean(request.Note),
-            HourlyRate = await ProjectRateAsync(projectId, ct),
+            HourlyRate = await LabourRates.ClassificationRateAsync(db, tenantId, me, date, ct)
+                ?? await ProjectRateAsync(projectId, ct),
             PunchState = PunchState.EnCours,
             PunchStartedAt = DateTimeOffset.UtcNow
         };

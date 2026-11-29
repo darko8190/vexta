@@ -9,7 +9,7 @@
  * money, prices, personal information, third parties or messages sent on a company's behalf may
  * need a section here.
  */
-export const TERMS_VERSION = "2026-11-29";
+export const TERMS_VERSION = "2026-11-29.2";
 
 export const TERMS_UPDATED = "29 novembre 2026";
 
@@ -40,6 +40,7 @@ export const termsSections: TermsSection[] = [
     paragraphs: [
       "Le Client fournit des renseignements exacts et à jour lors de l'inscription et les maintient à jour.",
       "Le Client est seul responsable de la confidentialité des identifiants de ses Utilisateurs, des accès qu'il accorde, des rôles qu'il attribue et de toutes les actions faites avec ses comptes, autorisées ou non. Il retire sans délai l'accès d'une personne qui ne doit plus l'avoir.",
+      "Le Client est seul responsable des horodateurs qu'il installe et des codes qu'il attribue à ses employés : de la garde des appareils, de la confidentialité des codes, du délai de déconnexion choisi et de toutes les actions faites dans une session ouverte sur un horodateur. Il est aussi responsable de l'exactitude des heures enregistrées.",
       "Le Client avise Vexta sans délai de toute utilisation non autorisée ou de tout incident de sécurité dont il a connaissance.",
     ],
   },
@@ -86,7 +87,7 @@ export const termsSections: TermsSection[] = [
     title: "9. Relations avec les Clients finaux et entre entreprises",
     paragraphs: [
       "Vexta n'est pas partie aux contrats, ventes, commandes, soumissions, travaux, garanties ou ententes de prix entre le Client et ses Clients finaux, ni entre entreprises utilisant le Service. Vexta n'agit pas comme vendeur, acheteur, mandataire, courtier, fiduciaire ni garant.",
-      "Le Client est seul responsable des produits et des services qu'il offre, de leur prix, de leur disponibilité, de leur livraison, de leur qualité, de ses catalogues et prix négociés, de sa page publique, de ses formulaires et du traitement des commandes, des demandes et des plaintes. Tout litige entre le Client et un Client final ou une autre entreprise se règle entre eux, sans recours contre Vexta.",
+      "Le Client est seul responsable des produits et des services qu'il offre, de leur prix, de leur disponibilité, de leur ramassage, livraison ou expédition (y compris les frais de transport, les délais, les pertes et les dommages en transit), de leur qualité, de ses catalogues et prix négociés, de sa page publique, de ses formulaires et du traitement des commandes, des demandes et des plaintes. Tout litige entre le Client et un Client final ou une autre entreprise se règle entre eux, sans recours contre Vexta.",
       "Les renseignements affichés au sujet d'autres entreprises (notamment répertoire, liens de fournisseurs, catalogues et prix) proviennent de ces entreprises; Vexta n'en garantit ni l'exactitude ni la disponibilité.",
     ],
   },

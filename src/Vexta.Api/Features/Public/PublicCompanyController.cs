@@ -93,7 +93,9 @@ public record PublicCompanyDto(
     /// <summary>The heading over the way to reach the company. Null says « Nous joindre ».</summary>
     string? FooterTitle = null,
     /// <summary>A last line under everything: a licence number, a copyright, the hours.</summary>
-    string? FooterText = null);
+    string? FooterText = null,
+    /// <summary>How an order can reach the customer: pickup, local delivery, shipping.</summary>
+    List<OrderFulfillment>? Fulfillments = null);
 
 /// <summary>One band of a built page: a heading over one to twelve columns.</summary>
 public record PublicSectionDto(
@@ -139,7 +141,11 @@ public record PublicProductDto(
     /// For a parent: the sizes or versions a visitor chooses between. What goes in the basket is
     /// the variant, at the variant's price.
     /// </summary>
-    List<PublicVariantDto> Variants);
+    List<PublicVariantDto> Variants,
+    /// <summary>This product's own say on how it reaches the customer; null follows the company.</summary>
+    bool? AllowsPickup = null,
+    bool? AllowsLocalDelivery = null,
+    bool? AllowsShipping = null);
 
 public record PublicProductImageDto(string Url, string? Name);
 

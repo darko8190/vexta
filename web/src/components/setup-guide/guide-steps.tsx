@@ -9,9 +9,11 @@ import { LocationsSection } from "@/components/hr/locations-section";
 import { AiAssistantCard } from "@/components/settings/ai-assistant-card";
 import { BillingSettingsCard } from "@/components/settings/billing-settings-card";
 import { BrandColorCard } from "@/components/settings/brand-color-card";
-import { EmailTemplateCard } from "@/components/settings/email-template-card";
+import { DefaultEmailPreview, EmailTemplateCard } from "@/components/settings/email-template-card";
 import { HourlyRateCard } from "@/components/settings/hourly-rate-card";
 import { InvoiceAutoFeesCard } from "@/components/settings/invoice-auto-fees-card";
+import { SendCopiesCard } from "@/components/settings/send-copies-card";
+import { TimeClocksCard } from "@/components/settings/time-clocks-card";
 import { MarginModeCard } from "@/components/settings/margin-mode-card";
 import { McpKeysCard } from "@/components/settings/mcp-keys-card";
 import { OnlinePaymentsCard } from "@/components/settings/online-payments-card";
@@ -222,7 +224,7 @@ export const guideSteps: GuideStep[] = [
     group: "Facturation",
     title: "Frais automatiques",
     question: "Ajoutez-vous des frais sur toutes vos factures ?",
-    explain: "Par exemple des frais d'administration ou de déplacement. Vexta peut les ajouter tout seul sur chaque facture.",
+    explain: "Par exemple des frais d'administration ou de déplacement. Vexta peut les ajouter tout seul sur chaque facture, ou seulement sur les factures de projet.",
     ask: { yes: "Oui", no: "Non" },
     render: () => <InvoiceAutoFeesCard />,
   },
@@ -261,12 +263,35 @@ export const guideSteps: GuideStep[] = [
     group: "Courriels",
     title: "Vos messages",
     question: "Voulez-vous écrire vos propres messages d'envoi ?",
-    explain: "Quand vous envoyez une facture ou une soumission, un court message l'accompagne. Vexta en a un déjà prêt.",
+    explain: (
+      <div className="space-y-3">
+        <p>Quand vous envoyez une facture ou une soumission, un court message l&apos;accompagne. Vexta en a un déjà prêt. Voici à quoi il ressemble :</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <DefaultEmailPreview kind="facture" />
+          <DefaultEmailPreview kind="soumission" />
+        </div>
+      </div>
+    ),
     ask: { yes: "Oui, je les écris", no: "Non, celui de Vexta me va", noNote: "Vexta utilisera son message déjà prêt." },
     render: () => (
       <div className="space-y-4">
         <EmailTemplateCard kind="facture" />
         <EmailTemplateCard kind="soumission" />
+      </div>
+    ),
+  },
+
+  {
+    key: "courriels-copies",
+    group: "Courriels",
+    title: "En copie",
+    question: "Voulez-vous qu'un employé reçoive une copie des factures et des soumissions envoyées ?",
+    explain: "Par exemple votre comptable ou la personne qui fait le suivi. Elle reçoit aussi une copie des relances. Vous pourrez toujours la décocher au moment d'envoyer.",
+    ask: { yes: "Oui", no: "Non" },
+    render: () => (
+      <div className="space-y-4">
+        <SendCopiesCard kind="facture" />
+        <SendCopiesCard kind="soumission" />
       </div>
     ),
   },
@@ -297,7 +322,7 @@ export const guideSteps: GuideStep[] = [
     group: "Taux et prix",
     title: "Taux horaire",
     question: "Combien chargez-vous de l'heure ?",
-    explain: "Ce montant est proposé chaque fois que vous facturez des heures de travail. Vous pourrez toujours le changer sur une facture.",
+    explain: "Choisissez un taux fixe, ou le prix de chaque classement (apprenti, compagnon…). Le montant est proposé chaque fois que vous facturez des heures, et le coûtant sert à calculer le profit de vos projets.",
     render: () => <HourlyRateCard />,
   },
   {
@@ -348,6 +373,16 @@ export const guideSteps: GuideStep[] = [
     render: () => <AssignmentSettingsCard />,
   },
   {
+    key: "projets-horodateurs",
+    group: "Projets",
+    title: "Horodateurs",
+    question: "Voulez-vous un horodateur où vos employés entrent leur code ?",
+    explain:
+      "Une tablette ou un ordinateur installé à l'atelier ou au chantier. L'employé tape son code, qui se choisit dans sa fiche, et arrive dans son espace sans mot de passe. Il se déconnecte d'un bouton, ou tout seul après quelques minutes sans activité.",
+    ask: { yes: "Oui", no: "Non", noNote: "Vous pourrez en ajouter un plus tard dans Paramètres › Projets › Horodateurs." },
+    render: () => <TimeClocksCard />,
+  },
+  {
     key: "projets-types",
     group: "Projets",
     title: "Types de tâche",
@@ -372,7 +407,7 @@ export const guideSteps: GuideStep[] = [
     title: "Lignes automatiques",
     question: "Ajoutez-vous toujours la même ligne à vos projets ?",
     explain:
-      "Par exemple des frais de déplacement à chaque nouveau projet, ou une heure de main-d'œuvre à chaque inspection. Choisissez quand la ligne est ajoutée et dans quelle section du projet.",
+      "Par exemple des frais de déplacement à chaque nouveau projet, ou une heure de main-d'œuvre à chaque inspection. Choisissez quand la ligne est ajoutée, pour quelle catégorie de projet et dans quelle section du projet.",
     ask: { yes: "Oui", no: "Non" },
     render: () => <AutoLinesCard />,
   },

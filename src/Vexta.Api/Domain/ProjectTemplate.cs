@@ -72,6 +72,8 @@ public class InvoiceAutoFee
     public decimal UnitPrice { get; set; }
     public bool IsTaxable { get; set; } = true;
     public bool IsActive { get; set; } = true;
+    /// <summary>Only on invoices of a project; off puts it on every invoice.</summary>
+    public bool ProjectInvoicesOnly { get; set; }
     public int SortOrder { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

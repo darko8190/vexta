@@ -4,6 +4,7 @@ import type { PricePolicy, PricePolicyTier } from "@/lib/types";
 
 export interface SavePricePolicyValues {
   name: string;
+  kind?: import("@/lib/types").PricePolicyKind;
   marginPercent: number;
   description: string | null;
   isDefault: boolean;

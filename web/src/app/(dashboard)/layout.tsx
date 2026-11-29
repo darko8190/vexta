@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { AppShell } from "@/components/layout/app-shell";
 import { TermsGate } from "@/components/terms/terms-gate";
+import { TimeClockSessionBar } from "@/components/time-clock/time-clock-session-bar";
+import { timeClockKey } from "@/lib/time-clock";
 import { BrandTheme } from "@/components/layout/brand-theme";
 import { ClientRouteGuard } from "@/components/layout/client-route-guard";
 import { EmptyState } from "@/components/layout/empty-state";
@@ -27,7 +29,8 @@ export default function DashboardGroupLayout({ children }: { children: React.Rea
       // session that ends without a word is one nobody can report, and it costs a deploy just
       // to learn which refusal was behind it.
       const reason = lastSignOutStatus ? `?session=${lastSignOutStatus}` : "?session=1";
-      router.replace(`/connexion${reason}`);
+      // A time clock has its code screen instead of a sign-in page.
+      router.replace(timeClockKey() ? "/horodateur" : `/connexion${reason}`);
     }
   }, [loading, user, unreachable, router]);
 
@@ -67,6 +70,7 @@ export default function DashboardGroupLayout({ children }: { children: React.Rea
       {/* Before the shell, so the company's colour is in place for the first frame it draws. */}
       <BrandTheme color={user.tenantBrandColor} />
       <AppShell>
+        <TimeClockSessionBar />
         <TermsGate />
         <SubscriptionGate>
           <ClientRouteGuard>{children}</ClientRouteGuard>

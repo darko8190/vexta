@@ -10,8 +10,18 @@ namespace Vexta.Api.Domain;
 /// The product's own margin is the fallback, not the rule: a policy says what this customer
 /// pays, the product says what it is normally worth.
 /// </summary>
+/// <summary>How a policy prices: one margin, a margin per cost band, or the product's own price.</summary>
+public enum PricePolicyKind
+{
+    Marge = 0,
+    Paliers = 1,
+    Produit = 2
+}
+
 public class PricePolicy
 {
+    public PricePolicyKind Kind { get; set; } = PricePolicyKind.Marge;
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
 

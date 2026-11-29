@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { ArrowDown, ArrowUp, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, ImageOff, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -260,6 +260,7 @@ export function RecordCards<T>({
   onOpen,
   actions,
   selection,
+  image,
   empty = "Aucune ligne ne correspond à ces filtres.",
 }: {
   /** Names the stored choice of fields. */
@@ -273,6 +274,8 @@ export function RecordCards<T>({
   actions?: (row: T) => React.ReactNode;
   /** Tick boxes, when the list has bulk actions. */
   selection?: { isSelected: (row: T) => boolean; toggle: (row: T, on: boolean) => void };
+  /** A picture across the top of each card; a card without one shows a placeholder. */
+  image?: (row: T) => string | null | undefined;
   empty?: string;
 }) {
   const { shown } = useCardFields(id, fields);
@@ -308,6 +311,7 @@ export function RecordCards<T>({
                 "cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             )}
           >
+            {image && <CardImage src={image(row)} />}
             <div className="flex items-start gap-2">
               {selection && (
                 // Its own target, with room around it: a thumb that lands near the box ticks it
@@ -342,5 +346,19 @@ export function RecordCards<T>({
         );
       })}
     </ul>
+  );
+}
+
+function CardImage({ src }: { src: string | null | undefined }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="-mx-3 -mt-3 mb-1 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-t-lg border-b border-border bg-muted/40">
+      {src && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="size-full object-contain" />
+      ) : (
+        <ImageOff className="size-6 text-muted-foreground/60" />
+      )}
+    </div>
   );
 }

@@ -10,7 +10,7 @@ namespace Vexta.Api.Domain;
 public static class TermsOfService
 {
     /// <summary>The version in force. Bump it whenever the text changes in substance.</summary>
-    public const string CurrentVersion = "2026-11-29";
+    public const string CurrentVersion = "2026-11-29.2";
 }
 
 /// <summary>

@@ -41,6 +41,7 @@ export function ProjectExtraChargesSection({
   projectId,
   locked,
   taskId,
+  defaultTaskId,
 }: {
   projectId: string;
   locked?: boolean;
@@ -49,6 +50,8 @@ export function ProjectExtraChargesSection({
    * as on the project, opened from the task's own page.
    */
   taskId?: string;
+  /** On the whole project: the task new lines start on — my punch's, or the one I am assigned. */
+  defaultTaskId?: string | null;
 }) {
   // A failed read is not a project without charges: `data` is undefined either way, so asking
   // only `length === 0` would say there are none when the request merely did not come back.
@@ -231,7 +234,7 @@ export function ProjectExtraChargesSection({
           onOpenChange={setFormOpen}
           projectId={projectId}
           charge={editing}
-          defaultTaskId={taskId}
+          defaultTaskId={taskId ?? defaultTaskId ?? undefined}
         />
       )}
 

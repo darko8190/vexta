@@ -84,6 +84,7 @@ export function ProjectMaterialsSection({
   projectId,
   locked,
   taskId,
+  defaultTaskId,
 }: {
   projectId: string;
   locked?: boolean;
@@ -92,6 +93,8 @@ export function ProjectMaterialsSection({
    * as on the project, opened from the task's own page.
    */
   taskId?: string;
+  /** On the whole project: the task new lines start on — my punch's, or the one I am assigned. */
+  defaultTaskId?: string | null;
 }) {
   const { data, isLoading } = useProjectMaterialsQuery(projectId);
   const { data: settings } = useBillingSettingsQuery();
@@ -180,7 +183,7 @@ export function ProjectMaterialsSection({
 
   function addDraft() {
     nextUid.current += 1;
-    setDrafts((previous) => [...previous, { uid: `draft-${nextUid.current}`, values: blankValues(taskId) }]);
+    setDrafts((previous) => [...previous, { uid: `draft-${nextUid.current}`, values: blankValues(taskId ?? defaultTaskId ?? undefined) }]);
   }
 
   async function confirmDelete() {

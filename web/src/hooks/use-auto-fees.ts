@@ -9,6 +9,8 @@ export interface InvoiceAutoFee {
   unitPrice: number;
   isTaxable: boolean;
   isActive: boolean;
+  /** Only on invoices of a project; off puts it on every invoice. */
+  projectInvoicesOnly: boolean;
   sortOrder: number;
 }
 

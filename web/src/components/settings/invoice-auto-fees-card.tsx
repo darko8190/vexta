@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
@@ -19,9 +20,9 @@ import {
 import { ApiError } from "@/lib/api";
 import { formatAmount } from "@/lib/money";
 
-const GRID = "sm:grid-cols-[minmax(0,1fr)_80px_110px_80px_70px_40px]";
+const GRID = "sm:grid-cols-[minmax(0,1fr)_80px_110px_80px_70px_170px_40px]";
 
-const blank: InvoiceAutoFeeValues = { description: "", quantity: 1, unitPrice: 0, isTaxable: true, isActive: true };
+const blank: InvoiceAutoFeeValues = { description: "", quantity: 1, unitPrice: 0, isTaxable: true, isActive: true, projectInvoicesOnly: false };
 
 /**
  * The lines every new invoice starts with — an administration fee, an environmental charge.
@@ -85,6 +86,7 @@ export function InvoiceAutoFeesCard() {
                 <span className="text-right">Prix</span>
                 <span />
                 <span />
+                <span>S&apos;applique à</span>
                 <span />
               </div>
             )}
@@ -115,7 +117,7 @@ export function InvoiceAutoFeesCard() {
               </Button>
               {fees.some((fee) => fee.isActive) && (
                 <p className="text-sm text-muted-foreground">
-                  Ajouté à chaque facture :{" "}
+                  Ajouté à chaque facture visée :{" "}
                   <span className="font-medium tabular-nums text-foreground">
                     {formatAmount(
                       fees.filter((fee) => fee.isActive).reduce((sum, fee) => sum + fee.quantity * fee.unitPrice, 0),
@@ -197,6 +199,22 @@ function Row({ values, onChange, onCommit, onRemove }: {
         />
         Actif
       </label>
+      <Select
+        value={values.projectInvoicesOnly ? "projets" : "toutes"}
+        onValueChange={(value) => {
+          const next = { ...values, projectInvoicesOnly: value === "projets" };
+          onChange(next);
+          onCommit(next);
+        }}
+      >
+        <SelectTrigger aria-label="S'applique à" className="w-full">
+          <SelectValue>{(value: string) => (value === "projets" ? "Factures de projet" : "Toutes les factures")}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="toutes">Toutes les factures</SelectItem>
+          <SelectItem value="projets">Factures de projet seulement</SelectItem>
+        </SelectContent>
+      </Select>
       <Button variant="ghost" size="icon" aria-label="Retirer ce frais" onClick={onRemove}>
         <Trash2 />
       </Button>

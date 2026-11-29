@@ -62,6 +62,18 @@ public class BillingSettings
     /// </summary>
     public decimal? DefaultHourlyRate { get; set; }
 
+    /// <summary>What an hour of labour costs the company, for the projects' costs and profit.</summary>
+    public decimal? DefaultHourlyCost { get; set; }
+
+    /// <summary>A fixed rate, or the selling rate of each employee's classification step.</summary>
+    public HourlyRateMode HourlyRateMode { get; set; } = HourlyRateMode.Fixe;
+
+    /// <summary>Employees copied on every invoice sent, and on its reminders.</summary>
+    public List<Guid> InvoiceCcEmployeeIds { get; set; } = [];
+
+    /// <summary>Employees copied on every quote sent, and on its reminders.</summary>
+    public List<Guid> QuoteCcEmployeeIds { get; set; } = [];
+
     /// <summary>How the crew records its hours on a job: typed in, or punched. Paramètres › Projets.</summary>
     public LabourEntryMode LabourMode { get; set; } = LabourEntryMode.Manuel;
 

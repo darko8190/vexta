@@ -1,5 +1,7 @@
 "use client";
 
+import { orderFulfillmentLabels } from "@/lib/types";
+
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -175,6 +177,7 @@ function OrderRow({ order }: { order: MyOrder }) {
         <p className="text-xs text-muted-foreground">
           {formatMoment(order.createdAt)}
           {order.paidAt && ` · payée le ${formatMoment(order.paidAt)}`}
+          {order.fulfillment && ` · ${orderFulfillmentLabels[order.fulfillment]}`}
         </p>
       </div>
 

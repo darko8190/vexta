@@ -559,6 +559,9 @@ namespace Vexta.Api.Data.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<decimal?>("DefaultHourlyCost")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("DefaultHourlyRate")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)");
@@ -577,6 +580,13 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<decimal>("GstRate")
                         .HasPrecision(6, 3)
                         .HasColumnType("numeric(6,3)");
+
+                    b.Property<int>("HourlyRateMode")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<List<Guid>>("InvoiceCcEmployeeIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
 
                     b.Property<string>("InvoiceEmailBody")
                         .HasMaxLength(8000)
@@ -625,6 +635,10 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<decimal>("QstRate")
                         .HasPrecision(6, 3)
                         .HasColumnType("numeric(6,3)");
+
+                    b.PrimitiveCollection<List<Guid>>("QuoteCcEmployeeIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
 
                     b.Property<string>("QuoteEmailBody")
                         .HasMaxLength(8000)
@@ -1269,6 +1283,12 @@ namespace Vexta.Api.Data.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<string>("DeliveryAddress")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("Fulfillment")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("GstRate")
                         .HasPrecision(6, 3)
                         .HasColumnType("numeric(6,3)");
@@ -1436,6 +1456,10 @@ namespace Vexta.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ClockPinHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1494,6 +1518,10 @@ namespace Vexta.Api.Data.Migrations
                     b.HasIndex("InvitationTokenHash");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "ClockPinHash")
+                        .IsUnique()
+                        .HasFilter("\"ClockPinHash\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "Email")
                         .IsUnique();
@@ -2541,6 +2569,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<bool>("IsTaxable")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("ProjectInvoicesOnly")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal>("Quantity")
                         .HasPrecision(14, 3)
                         .HasColumnType("numeric(14,3)");
@@ -3322,6 +3353,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<bool>("IsDefault")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("MarginPercent")
                         .HasPrecision(6, 3)
                         .HasColumnType("numeric(6,3)");
@@ -3384,6 +3418,15 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<bool?>("AllowsLocalDelivery")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("AllowsPickup")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("AllowsShipping")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Barcode")
                         .HasMaxLength(64)
@@ -3708,6 +3751,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<DateOnly?>("EndDate")
                         .HasColumnType("date");
 
+                    b.Property<decimal?>("EstimatedHours")
+                        .HasColumnType("numeric");
+
                     b.Property<bool>("IsTaxExempt")
                         .HasColumnType("boolean");
 
@@ -3910,6 +3956,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("ProjectCategoryId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal>("Quantity")
                         .HasPrecision(14, 3)
                         .HasColumnType("numeric(14,3)");
@@ -3935,6 +3984,8 @@ namespace Vexta.Api.Data.Migrations
                         .HasColumnType("numeric(14,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProjectCategoryId");
 
                     b.HasIndex("TaskTypeId");
 
@@ -4584,6 +4635,15 @@ namespace Vexta.Api.Data.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("OrderLocalDelivery")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("OrderPickup")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("OrderShipping")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("RequiresOnlinePayment")
@@ -5876,6 +5936,60 @@ namespace Vexta.Api.Data.Migrations
                     b.HasIndex("TenantId", "Version");
 
                     b.ToTable("TermsAcceptances");
+                });
+
+            modelBuilder.Entity("Vexta.Api.Domain.TimeClockDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("InactivityMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("TimeClockDevices");
                 });
 
             modelBuilder.Entity("Vexta.Api.Domain.TimesheetEntry", b =>
@@ -7177,10 +7291,17 @@ namespace Vexta.Api.Data.Migrations
 
             modelBuilder.Entity("Vexta.Api.Domain.ProjectAutoLine", b =>
                 {
+                    b.HasOne("Vexta.Api.Domain.ProjectCategory", "ProjectCategory")
+                        .WithMany()
+                        .HasForeignKey("ProjectCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Vexta.Api.Domain.TaskType", "TaskType")
                         .WithMany()
                         .HasForeignKey("TaskTypeId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ProjectCategory");
 
                     b.Navigation("TaskType");
                 });

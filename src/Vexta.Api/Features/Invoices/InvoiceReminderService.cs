@@ -113,6 +113,7 @@ public class InvoiceReminderService(
             if (candidates.Count == 0) return 0;
 
             var settings = await db.BillingSettings.AsNoTracking().FirstOrDefaultAsync(b => b.TenantId == tenantId, ct);
+            var cc = await SendCopies.EmailsAsync(db, tenantId, settings?.InvoiceCcEmployeeIds, ct);
             var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
                 .Where(t => t.Id == tenantId)
                 .Select(t => new { t.Name, t.StripeAccountId, t.StripeChargesEnabled })
@@ -159,7 +160,7 @@ public class InvoiceReminderService(
                 try
                 {
                     await mailgun.SendWithAttachmentsAsync(
-                        to, name, $"Rappel : facture {invoice.Number} — {tenant.Name}", body, [],
+                        to, name, $"Rappel : facture {invoice.Number} — {tenant.Name}", body, cc,
                         [new EmailAttachment($"Facture-{invoice.Number}.pdf", "application/pdf", bytes)],
                         ct, tenant.Name);
                 }
@@ -171,7 +172,7 @@ public class InvoiceReminderService(
                 }
 
                 SendHistory.Add(db, invoice.TenantId, "facture", invoice.Id, "Relance",
-                    to, $"Rappel : facture {invoice.Number} — {tenant.Name}");
+                    to, $"Rappel : facture {invoice.Number} — {tenant.Name}", cc);
 
                 invoice.ReminderSentAt = DateTimeOffset.UtcNow;
                 invoice.ReminderCount++;

@@ -48,7 +48,11 @@ public record PlaceOrderRequest(
     List<PlaceOrderLine>? Lines,
     string? Note,
     /// <summary>Overrides the telephone number on file for this order only. Null keeps it.</summary>
-    string? ContactPhone = null);
+    string? ContactPhone = null,
+    /// <summary>Pickup, local delivery or shipping. Null takes the only way offered, or pickup.</summary>
+    OrderFulfillment? Fulfillment = null,
+    /// <summary>Where to deliver or ship. Required for those two.</summary>
+    string? DeliveryAddress = null);
 
 /// <summary>What to say back once an order is down: its number, so it can be quoted.</summary>
 /// <param name="PaymentUrl">
@@ -101,7 +105,10 @@ public record OrderDto(
     /// </summary>
     DateTimeOffset? PaidAt,
     decimal AmountPaid,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    /// <summary>Picked up, delivered or shipped, and where to.</summary>
+    OrderFulfillment? Fulfillment = null,
+    string? DeliveryAddress = null);
 
 public record OrderDetailDto(OrderDto Order, string? Note, IReadOnlyList<OrderLineDto> Lines);
 
@@ -129,4 +136,5 @@ public record MyOrderDto(
     string Summary,
     /// <summary>When it was paid by card, or null — including for an order still at the till.</summary>
     DateTimeOffset? PaidAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    OrderFulfillment? Fulfillment = null);

@@ -21,6 +21,9 @@ export interface PublicPageValues {
   footerShowAddress: boolean;
   footerShowPhone: boolean;
   footerShowEmail: boolean;
+  orderPickup?: boolean;
+  orderLocalDelivery?: boolean;
+  orderShipping?: boolean;
 }
 
 /**
@@ -47,6 +50,9 @@ export function pageValues(settings: PublicPageSettings): PublicPageValues {
     footerShowAddress: settings.footerShowAddress,
     footerShowPhone: settings.footerShowPhone,
     footerShowEmail: settings.footerShowEmail,
+    orderPickup: settings.orderPickup ?? true,
+    orderLocalDelivery: settings.orderLocalDelivery ?? false,
+    orderShipping: settings.orderShipping ?? false,
   };
 }
 

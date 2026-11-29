@@ -160,7 +160,7 @@ async function CompanyPageContent({ params }: Pick<PageProps<"/e/[slug]">, "para
             {/* ml-auto keeps the account bar on the right when there is no way back to show. */}
             <div className="ml-auto flex items-center gap-2">
               <PublicAccountBar slug={company.slug} />
-              {company.acceptsOrders && <BasketPanel slug={company.slug} companyName={company.name} />}
+              {company.acceptsOrders && <BasketPanel slug={company.slug} companyName={company.name} fulfillments={company.fulfillments} products={company.products} />}
             </div>
           </div>
         </div>

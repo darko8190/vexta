@@ -23,6 +23,7 @@ import { useOrderEligibilityQuery, usePlaceOrder } from "@/hooks/use-orders";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api";
 import { ex } from "@/lib/placeholders";
+import { orderFulfillmentLabels, type OrderFulfillment, type PublicProduct } from "@/lib/types";
 
 const money = new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" });
 
@@ -120,10 +121,42 @@ export function AddToBasketButton({
  * Ordering needs an account — the dialog says so plainly to a visitor who has none, and offers
  * the same sign-in as applying for a job rather than a second one of its own.
  */
-export function BasketPanel({ slug, companyName }: { slug: string; companyName: string }) {
+const ALL_WAYS: OrderFulfillment[] = ["Ramassage", "Livraison", "Expedition"];
+
+/** Whether a product (or the parent of a variant) lets an order go out that way. */
+function productAllows(product: PublicProduct | undefined, way: OrderFulfillment) {
+  if (!product) return true;
+  const flag =
+    way === "Ramassage" ? product.allowsPickup : way === "Livraison" ? product.allowsLocalDelivery : product.allowsShipping;
+  return flag !== false;
+}
+
+export function BasketPanel({
+  slug,
+  companyName,
+  fulfillments,
+  products,
+}: {
+  slug: string;
+  companyName: string;
+  /** How the company sends its orders out. */
+  fulfillments?: OrderFulfillment[] | null;
+  /** The shop window, to know what each product in the basket allows. */
+  products?: PublicProduct[];
+}) {
   const { user } = useAuth();
   const basket = useBasket(slug);
   const place = usePlaceOrder();
+
+  // What every product in the basket allows, among what the company offers.
+  const owner = (productId: string) =>
+    (products ?? []).find((product) => product.id === productId || product.variants.some((variant) => variant.id === productId));
+  const ways = (fulfillments && fulfillments.length > 0 ? fulfillments : ["Ramassage" as const]).filter((way) =>
+    basket.items.every((item) => productAllows(owner(item.productId), way)),
+  );
+  const [pickedWay, setPickedWay] = useState<OrderFulfillment | null>(null);
+  const way = pickedWay && ways.includes(pickedWay) ? pickedWay : (ways[0] ?? null);
+  const [address, setAddress] = useState("");
 
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -149,6 +182,14 @@ export function BasketPanel({ slug, companyName }: { slug: string; companyName: 
 
   async function send() {
     setError(null);
+    if (!way) {
+      setError("Ces articles ne peuvent pas partir de la même façon. Passez-les en deux commandes.");
+      return;
+    }
+    if (way !== "Ramassage" && !address.trim()) {
+      setError("Indiquez l'adresse de livraison.");
+      return;
+    }
 
     try {
       const result = await place.mutateAsync({
@@ -159,6 +200,8 @@ export function BasketPanel({ slug, companyName }: { slug: string; companyName: 
         })),
         note: note.trim() || null,
         contactPhone: phoneValue.trim() || null,
+        fulfillment: way,
+        deliveryAddress: way && way !== "Ramassage" ? address.trim() || null : null,
       });
 
       // Emptied only once the API has the order. A network failure that cleared the basket
@@ -306,6 +349,45 @@ export function BasketPanel({ slug, companyName }: { slug: string; companyName: 
                       : "Les taxes et la livraison s'ajoutent sur la facture."}
                   </span>
                 </p>
+
+                <Field>
+                  <FieldLabel>Comment recevoir votre commande</FieldLabel>
+                  {ways.length === 0 ? (
+                    <FieldDescription>
+                      Ces articles ne peuvent pas partir de la même façon. Passez-les en deux commandes.
+                    </FieldDescription>
+                  ) : (
+                    <div role="radiogroup" className="grid gap-2 sm:grid-cols-3">
+                      {ALL_WAYS.filter((item) => ways.includes(item)).map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          role="radio"
+                          aria-checked={way === item}
+                          onClick={() => setPickedWay(item)}
+                          className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                            way === item ? "border-primary bg-primary/5 font-medium" : "border-border hover:bg-muted/40"
+                          }`}
+                        >
+                          {orderFulfillmentLabels[item]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </Field>
+
+                {way && way !== "Ramassage" && (
+                  <Field>
+                    <FieldLabel htmlFor="order-address">Adresse de livraison</FieldLabel>
+                    <Textarea
+                      id="order-address"
+                      rows={2}
+                      value={address}
+                      onChange={(event) => setAddress(event.target.value)}
+                      placeholder={ex("123, rue Principale, Québec (Québec) G1A 1A1")}
+                    />
+                  </Field>
+                )}
 
                 <Field>
                   <FieldLabel htmlFor="order-phone">Téléphone</FieldLabel>

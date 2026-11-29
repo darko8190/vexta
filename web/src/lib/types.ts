@@ -392,6 +392,8 @@ export interface ProjectRecord {
   /** The employee in charge of the job. */
   responsibleEmployeeId?: string | null;
   responsibleName?: string | null;
+  /** What the job should take, in hours. */
+  estimatedHours?: number | null;
 }
 
 /** One of the company's own categories for its jobs, separate from the catalogue's. */
@@ -1125,9 +1127,12 @@ export interface ProjectAutoLine {
   unitPrice: number;
   isActive: boolean;
   sortOrder: number;
+  /** Only projects of this category get the line. Null means every project. */
+  projectCategoryId: string | null;
+  projectCategoryName?: string | null;
 }
 
-export type ProjectAutoLineValues = Omit<ProjectAutoLine, "id" | "taskTypeName" | "sortOrder">;
+export type ProjectAutoLineValues = Omit<ProjectAutoLine, "id" | "taskTypeName" | "sortOrder" | "projectCategoryName">;
 
 /** Paramètres › Projets. */
 export interface ProjectSettings {
@@ -1436,7 +1441,11 @@ export interface PricePolicy {
   tiers: PricePolicyTier[];
   createdAt: string;
   updatedAt: string;
+  /** One margin, a margin per cost band, or the product's own price. */
+  kind?: PricePolicyKind;
 }
+
+export type PricePolicyKind = "Marge" | "Paliers" | "Produit";
 
 export interface ProductCategory {
   id: string;
@@ -1497,6 +1506,12 @@ export interface ProductRecord {
   warehouseId?: string | null;
   warehouseName?: string | null;
   binLocation?: string | null;
+  /** The main photograph, on the paged list only. */
+  imageUrl?: string | null;
+  /** Null follows the company's page; false takes the way away for this product. */
+  allowsPickup?: boolean | null;
+  allowsLocalDelivery?: boolean | null;
+  allowsShipping?: boolean | null;
 }
 
 export interface ProductImage {
@@ -1810,9 +1825,22 @@ export interface PublicPageSettings {
   footerShowAddress: boolean;
   footerShowPhone: boolean;
   footerShowEmail: boolean;
+  /** How an order can reach the customer. */
+  orderPickup?: boolean;
+  orderLocalDelivery?: boolean;
+  orderShipping?: boolean;
 }
 
 /** The same page as a visitor reads it, with nothing private on it. */
+/** How an order reaches the customer. */
+export type OrderFulfillment = "Ramassage" | "Livraison" | "Expedition";
+
+export const orderFulfillmentLabels: Record<OrderFulfillment, string> = {
+  Ramassage: "Ramassage en magasin",
+  Livraison: "Livraison locale",
+  Expedition: "Expédition",
+};
+
 export interface PublicCompany {
   name: string;
   slug: string;
@@ -1828,6 +1856,8 @@ export interface PublicCompany {
   style: PublicPageStyle;
   /** Whether the basket is offered. Products shown and orders accepted are two switches. */
   acceptsOrders: boolean;
+  /** How an order can reach the customer. */
+  fulfillments?: OrderFulfillment[] | null;
   /** Whether ordering here means paying for it on the spot. */
   requiresPayment: boolean;
   address: CompanyAddress | null;
@@ -2063,6 +2093,8 @@ export interface CustomerOrder {
   paidAt: string | null;
   amountPaid: number;
   createdAt: string;
+  fulfillment?: OrderFulfillment | null;
+  deliveryAddress?: string | null;
 }
 
 export interface CustomerOrderDetail {
@@ -2087,6 +2119,7 @@ export interface MyOrder {
   /** When it was paid by card, or null — including while it is still at the till. */
   paidAt: string | null;
   createdAt: string;
+  fulfillment?: OrderFulfillment | null;
 }
 
 /** One of the company's forms, with its questions, as a visitor fills it. */
@@ -2129,6 +2162,10 @@ export interface PublicProduct {
   images: PublicProductImage[];
   /** For a parent: the choices a visitor picks from. The basket takes the variant. */
   variants: PublicVariant[];
+  /** This product's own say on how it reaches the customer; null follows the company. */
+  allowsPickup?: boolean | null;
+  allowsLocalDelivery?: boolean | null;
+  allowsShipping?: boolean | null;
 }
 
 export interface PublicProductImage {

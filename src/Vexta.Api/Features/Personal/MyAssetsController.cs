@@ -30,6 +30,13 @@ public record MyAssetDto(
     List<MyAssetMaintenanceDto> Maintenances,
     List<MyAssetProjectDto> Projects);
 
+/// <summary>A company this person is a client of: where a new asset can be filed.</summary>
+public record MyAssetCompanyDto(Guid TenantId, string CompanyName);
+
+/// <summary>What the person types to add something they own to a company's file.</summary>
+public record CreateMyAssetRequest(
+    Guid TenantId, string Label, string? Make, string? Model, int? Year, string? SerialNumber, string? Notes);
+
 /// <summary>
 /// What this person owns that companies work on — their car at the garage, their house at the
 /// contractor — gathered from every company that keeps it on their customer file. Reading only:
@@ -100,5 +107,60 @@ public class MyAssetsController(VextaDbContext db, ICurrentUserService currentUs
             .ToList();
 
         return Ok(items);
+    }
+
+    /// <summary>The companies whose client file a new asset can go on.</summary>
+    [HttpGet("entreprises")]
+    public async Task<ActionResult<List<MyAssetCompanyDto>>> Companies(CancellationToken ct)
+    {
+        if (currentUser.UserId is not { } userId) return Forbid();
+        var mine = await PersonalDeskController.MyClientIdsAsync(db, userId, ct);
+        if (mine.Count == 0) return Ok(new List<MyAssetCompanyDto>());
+
+        var rows = await db.Clients.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => mine.Contains(c.Id))
+            .Join(db.Tenants.IgnoreQueryFilters().AsNoTracking(), c => c.TenantId, t => t.Id, (c, t) => new { t.Id, t.Name })
+            .Distinct()
+            .OrderBy(t => t.Name)
+            .ToListAsync(ct);
+        return Ok(rows.Select(r => new MyAssetCompanyDto(r.Id, r.Name)).ToList());
+    }
+
+    /// <summary>
+    /// Adds something the person owns to their file at one company, so that company sees it and
+    /// can work on it. The record is the company's from then on, like the ones it adds itself.
+    /// </summary>
+    [HttpPost]
+    public async Task<ActionResult> Create(CreateMyAssetRequest request, CancellationToken ct)
+    {
+        if (currentUser.UserId is not { } userId) return Forbid();
+        var label = request.Label?.Trim();
+        if (string.IsNullOrEmpty(label)) return BadRequest(new { message = "Donnez un nom à cet actif." });
+        if (label.Length > 200) return BadRequest(new { message = "Le nom est trop long." });
+        if (request.Year is < 1900 or > 2100) return BadRequest(new { message = "L'année n'est pas valide." });
+
+        var mine = await PersonalDeskController.MyClientIdsAsync(db, userId, ct);
+        var clientId = await db.Clients.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => mine.Contains(c.Id) && c.TenantId == request.TenantId)
+            .Select(c => (Guid?)c.Id)
+            .FirstOrDefaultAsync(ct);
+        if (clientId is null) return BadRequest(new { message = "Vous n'êtes pas client de cette entreprise." });
+
+        static string? Clean(string? value, int max) =>
+            string.IsNullOrWhiteSpace(value) ? null : value.Trim() is { } v && v.Length > max ? v[..max] : value.Trim();
+
+        db.ClientAssets.Add(new ClientAsset
+        {
+            TenantId = request.TenantId,
+            ClientId = clientId.Value,
+            Label = label,
+            Make = Clean(request.Make, 100),
+            Model = Clean(request.Model, 100),
+            Year = request.Year,
+            SerialNumber = Clean(request.SerialNumber, 100),
+            Notes = Clean(request.Notes, 2000)
+        });
+        await db.SaveChangesAsync(ct);
+        return NoContent();
     }
 }

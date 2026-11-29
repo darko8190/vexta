@@ -122,6 +122,7 @@ public class QuoteReminderService(
             if (due.Count == 0) return 0;
 
             var settings = await db.BillingSettings.AsNoTracking().FirstOrDefaultAsync(b => b.TenantId == tenantId, ct);
+            var cc = await Sends.SendCopies.EmailsAsync(db, tenantId, settings?.QuoteCcEmployeeIds, ct);
             var company = await QuoteMail.CompanyNameAsync(db, tenantId, ct);
             var frontendUrl = configuration["Frontend:BaseUrl"]?.TrimEnd('/') ?? "http://localhost:3000";
 
@@ -140,7 +141,7 @@ public class QuoteReminderService(
                 try
                 {
                     await mailgun.SendWithAttachmentsAsync(
-                        to, name, subject, body, [],
+                        to, name, subject, body, cc,
                         [new EmailAttachment(QuoteMail.AttachmentName(quote), "application/pdf", document.Bytes)],
                         ct, company);
                 }
@@ -151,7 +152,7 @@ public class QuoteReminderService(
                     continue;
                 }
 
-                SendHistory.Add(db, quote.TenantId, "soumission", quote.Id, "Relance", to, subject);
+                SendHistory.Add(db, quote.TenantId, "soumission", quote.Id, "Relance", to, subject, cc);
 
                 quote.ReminderSentAt = DateTimeOffset.UtcNow;
                 quote.ReminderCount++;

@@ -49,6 +49,7 @@ export function ProjectExpensesSection({
   projectId,
   locked,
   taskId,
+  defaultTaskId,
 }: {
   projectId: string;
   locked?: boolean;
@@ -57,6 +58,8 @@ export function ProjectExpensesSection({
    * as on the project, opened from the task's own page.
    */
   taskId?: string;
+  /** On the whole project: the task new lines start on — my punch's, or the one I am assigned. */
+  defaultTaskId?: string | null;
 }) {
   // The crew sees what it paid, never what the client is charged for it.
   const crew = useIsCrewView();
@@ -253,7 +256,7 @@ export function ProjectExpensesSection({
         onOpenChange={setFormOpen}
         projectId={projectId}
         expense={editing}
-        defaultTaskId={taskId}
+        defaultTaskId={taskId ?? defaultTaskId ?? undefined}
       />
 
       <ConfirmDeleteDialog

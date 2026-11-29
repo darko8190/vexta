@@ -57,7 +57,8 @@ public class PublicPageController(VextaDbContext db, ICurrentUserService current
                 page.RequiresOnlinePayment, company.CanCharge,
                 page.Style, slug, page.UpdatedAt,
                 page.ShowAbout, page.ShowLogo, page.ShowHeadline, page.FooterTitle, page.FooterText,
-                page.FooterShowAddress, page.FooterShowPhone, page.FooterShowEmail));
+                page.FooterShowAddress, page.FooterShowPhone, page.FooterShowEmail,
+                page.OrderPickup, page.OrderLocalDelivery, page.OrderShipping));
     }
 
     [HttpPut("public-page")]
@@ -106,6 +107,11 @@ public class PublicPageController(VextaDbContext db, ICurrentUserService current
         page.FooterShowAddress = request.FooterShowAddress ?? page.FooterShowAddress;
         page.FooterShowPhone = request.FooterShowPhone ?? page.FooterShowPhone;
         page.FooterShowEmail = request.FooterShowEmail ?? page.FooterShowEmail;
+        page.OrderPickup = request.OrderPickup ?? page.OrderPickup;
+        page.OrderLocalDelivery = request.OrderLocalDelivery ?? page.OrderLocalDelivery;
+        page.OrderShipping = request.OrderShipping ?? page.OrderShipping;
+        // An order has to reach the customer somehow: none ticked keeps pickup.
+        if (!page.OrderPickup && !page.OrderLocalDelivery && !page.OrderShipping) page.OrderPickup = true;
         page.FooterTitle = Clean(request.FooterTitle);
         page.FooterText = Clean(request.FooterText);
         page.ShowProducts = request.ShowProducts;

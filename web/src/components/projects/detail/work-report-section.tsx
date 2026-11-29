@@ -13,6 +13,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ProductPicker } from "@/components/invoices/product-picker";
 import { PunchPanel } from "@/components/projects/detail/project-timesheets-section";
+import { TaskPickerField } from "@/components/projects/detail/task-picker-field";
+import { useWorkTask } from "@/hooks/use-work-task";
 import { equipmentUnitLabels, useEquipmentListQuery } from "@/hooks/use-equipment";
 import { useExpenseTypesQuery } from "@/hooks/use-expenses";
 import { useProjectSettingsQuery } from "@/hooks/use-project-settings";
@@ -100,6 +102,10 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
   const { data: equipmentPage } = useEquipmentListQuery(1, "", 200);
   const { data: expenseTypes } = useExpenseTypesQuery();
   const questions = (settings?.questions ?? []).filter((question) => question.isActive);
+  // On the whole project, the task comes first: everything below goes on it.
+  const work = useWorkTask(projectId);
+  const [pickedTask, setPickedTask] = useState<string | null | undefined>(undefined);
+  const reportTask = taskId ?? (pickedTask === undefined ? work.defaultTaskId : pickedTask);
 
   const [date, setDate] = useState(today);
   const [start, setStart] = useState("");
@@ -127,7 +133,7 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
 
   const punchOpen = punchMode && Boolean(myPunch);
   const punchedHere = (timesheets ?? []).some(
-    (entry) => (entry.punchState ?? "Aucun") === "Aucun" && entry.startDate === date && (!taskId || entry.projectTaskId === taskId),
+    (entry) => (entry.punchState ?? "Aucun") === "Aucun" && entry.startDate === date && (!reportTask || entry.projectTaskId === reportTask),
   );
   const equipmentList = equipmentPage?.items ?? [];
 
@@ -178,7 +184,7 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
 
     try {
       const result = await submit.mutateAsync({
-        projectTaskId: taskId ?? null,
+        projectTaskId: reportTask ?? null,
         date,
         startTime: punchMode ? null : start,
         endTime: punchMode ? null : end,
@@ -209,8 +215,19 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
         </p>
       </div>
 
+      {!taskId && work.hasTasks && (
+        <div className="rounded-lg border border-border bg-card p-4">
+          <TaskPickerField
+            id="report-task"
+            projectId={projectId}
+            value={reportTask ?? null}
+            onChange={(next) => setPickedTask(next)}
+          />
+        </div>
+      )}
+
       {punchMode && (
-        <PunchPanel projectId={projectId} taskId={taskId} entries={timesheets ?? []} />
+        <PunchPanel projectId={projectId} taskId={reportTask ?? null} entries={timesheets ?? []} />
       )}
 
       {punchOpen ? (

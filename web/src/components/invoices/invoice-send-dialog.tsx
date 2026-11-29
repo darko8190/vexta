@@ -28,6 +28,7 @@ import { useSaveClientContact } from "@/hooks/use-clients";
 import { useInvoiceSendDefaultsQuery, useSendInvoice, type SendBase } from "@/hooks/use-invoices";
 import { MAX_UPLOAD_BYTES, useUploadMedia } from "@/hooks/use-media";
 import { ApiError } from "@/lib/api";
+import { useBillingSettingsQuery } from "@/hooks/use-billing-settings";
 import { formatQuoteNumber, type InvoiceRecord, type QuoteRecord } from "@/lib/types";
 import { ex } from "@/lib/placeholders";
 
@@ -114,7 +115,10 @@ export function InvoiceSendDialog({
   const [to, setTo] = useState<string | null>(null);
   const [subject, setSubject] = useState<string | null>(null);
   const [body, setBody] = useState<string | null>(null);
-  const [ccIds, setCcIds] = useState<string[]>([]);
+  // Null until touched: the company's default copies, from Paramètres.
+  const [ccTouched, setCcIds] = useState<string[] | null>(null);
+  const { data: billing } = useBillingSettingsQuery(open);
+  const ccIds = ccTouched ?? (quote ? billing?.quoteCcEmployeeIds : billing?.invoiceCcEmployeeIds) ?? [];
   const [documentIds, setDocumentIds] = useState<string[]>([]);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [addingContact, setAddingContact] = useState(false);
@@ -137,7 +141,7 @@ export function InvoiceSendDialog({
     setTo(null);
     setSubject(null);
     setBody(null);
-    setCcIds([]);
+    setCcIds(null);
     setDocumentIds([]);
     setUploads([]);
     setAddingContact(false);
@@ -442,7 +446,7 @@ export function InvoiceSendDialog({
                           <Checkbox
                             checked={ccIds.includes(employee.id ?? "")}
                             onCheckedChange={() =>
-                              setCcIds((current) => toggle(current, employee.id ?? ""))
+                              setCcIds(toggle(ccIds, employee.id ?? ""))
                             }
                           />
                           <span className="min-w-0 flex-1 truncate text-foreground">

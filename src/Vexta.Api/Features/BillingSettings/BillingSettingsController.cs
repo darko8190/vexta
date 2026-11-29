@@ -82,7 +82,15 @@ public record BillingSettingsDto(
     bool QuoteEmailCanRequestChange = true,
     bool QuoteEmailCanRefuse = true,
     /// <summary>False until the company picks a margin convention itself; the default still prices meanwhile.</summary>
-    bool MarginModeChosen = false);
+    bool MarginModeChosen = false,
+    decimal? DefaultHourlyCost = null,
+    HourlyRateMode HourlyRateMode = HourlyRateMode.Fixe,
+    /// <summary>Employees copied on every invoice and quote sent, and on their reminders.</summary>
+    IReadOnlyList<Guid>? InvoiceCcEmployeeIds = null,
+    IReadOnlyList<Guid>? QuoteCcEmployeeIds = null);
+
+/// <summary>The employees copied by default; unknown ids are dropped.</summary>
+public record SaveSendCopiesRequest(IReadOnlyList<Guid>? InvoiceCcEmployeeIds, IReadOnlyList<Guid>? QuoteCcEmployeeIds);
 
 /// <summary>One field a template may drop in, and what it stands for.</summary>
 public record InvoiceEmailFieldDto(string Field, string Description);
@@ -197,6 +205,7 @@ public class BillingSettingsController(VextaDbContext db, ICurrentUserService cu
 
         if (request.DefaultHourlyRate is < 0) return BadRequest(new { message = "Le taux horaire ne peut pas être négatif." });
         if (request.DefaultHourlyRate is > 100_000m) return BadRequest(new { message = "Le taux horaire est trop élevé." });
+        if (request.DefaultHourlyCost is < 0 or > 100_000m) return BadRequest(new { message = "Le taux coûtant n'est pas valide." });
 
         if (request.DefaultPricePolicyId is { } policyId
             && !await db.PricePolicies.AnyAsync(p => p.Id == policyId, ct))
@@ -212,6 +221,8 @@ public class BillingSettingsController(VextaDbContext db, ICurrentUserService cu
         }
 
         settings.DefaultHourlyRate = request.DefaultHourlyRate;
+        if (request.SetHourlyCost) settings.DefaultHourlyCost = request.DefaultHourlyCost;
+        if (request.HourlyRateMode is { } rateMode && Enum.IsDefined(rateMode)) settings.HourlyRateMode = rateMode;
         settings.MarginMode = request.MarginMode;
         settings.DefaultPricePolicyId = request.DefaultPricePolicyId;
         if (request.MarginModeChosen) settings.MarginModeChosenAt ??= DateTimeOffset.UtcNow;
@@ -302,6 +313,29 @@ public class BillingSettingsController(VextaDbContext db, ICurrentUserService cu
     /// When an unanswered quote is reminded by itself. Its own endpoint for the same reason as
     /// the conditions: it is not the company declaring its taxes.
     /// </summary>
+    /// <summary>The employees copied on every invoice and quote sent, and on their reminders.</summary>
+    [HttpPut("copies")]
+    [Authorize(Roles = Roles.Owner)]
+    public async Task<ActionResult<BillingSettingsDto>> SaveCopies(SaveSendCopiesRequest request, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+        var wanted = (request.InvoiceCcEmployeeIds ?? []).Concat(request.QuoteCcEmployeeIds ?? []).Distinct().ToList();
+        var known = await db.Employees.Where(e => wanted.Contains(e.Id)).Select(e => e.Id).ToListAsync(ct);
+
+        var settings = await db.BillingSettings.FirstOrDefaultAsync(b => b.TenantId == tenantId, ct);
+        if (settings is null)
+        {
+            settings = new Domain.BillingSettings { TenantId = tenantId, DefaultPricePolicyId = await DefaultPolicyIdAsync(null, ct) };
+            db.BillingSettings.Add(settings);
+        }
+
+        settings.InvoiceCcEmployeeIds = [.. (request.InvoiceCcEmployeeIds ?? []).Distinct().Where(known.Contains)];
+        settings.QuoteCcEmployeeIds = [.. (request.QuoteCcEmployeeIds ?? []).Distinct().Where(known.Contains)];
+        settings.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return Ok(ToDto(settings, settings.DefaultPricePolicyId));
+    }
+
     [HttpPut("soumission-relance")]
     [Authorize(Roles = Roles.Owner)]
     public async Task<ActionResult<BillingSettingsDto>> SaveQuoteReminder(SaveQuoteReminderRequest request, CancellationToken ct)
@@ -650,7 +684,11 @@ public class BillingSettingsController(VextaDbContext db, ICurrentUserService cu
             model.QuoteEmailCanApprove,
             model.QuoteEmailCanRequestChange,
             model.QuoteEmailCanRefuse,
-            model.MarginModeChosenAt is not null);
+            model.MarginModeChosenAt is not null,
+            model.DefaultHourlyCost,
+            model.HourlyRateMode,
+            model.InvoiceCcEmployeeIds,
+            model.QuoteCcEmployeeIds);
     }
 }
 
@@ -681,7 +719,11 @@ public record SavePricingRequest(
     MarginMode MarginMode,
     Guid? DefaultPricePolicyId,
     /// <summary>True from the Marge card: the company has picked a convention, not left the default.</summary>
-    bool MarginModeChosen = false);
+    bool MarginModeChosen = false,
+    /// <summary>Null leaves each as it is, for the cards that do not show them.</summary>
+    decimal? DefaultHourlyCost = null,
+    HourlyRateMode? HourlyRateMode = null,
+    bool SetHourlyCost = false);
 
 /// <summary>Shared so the invoice that is created and the preview that is shown agree.</summary>
 public static class InvoiceNumbering

@@ -1,5 +1,7 @@
 "use client";
 
+import { orderFulfillmentLabels } from "@/lib/types";
+
 import { ClientContactLinks } from "@/components/clients/client-contact-links";
 import Link from "next/link";
 import { CreditCard, FileText } from "lucide-react";
@@ -123,6 +125,16 @@ export function OrderSheet({
                     )}
                   </dd>
                 </div>
+
+                {order.fulfillment && (
+                  <div className="min-w-0 sm:col-span-2">
+                    <dt className="text-xs text-muted-foreground">Remise</dt>
+                    <dd className="mt-0.5 text-sm whitespace-pre-line text-foreground">
+                      {orderFulfillmentLabels[order.fulfillment]}
+                      {order.deliveryAddress && ` — ${order.deliveryAddress}`}
+                    </dd>
+                  </div>
+                )}
 
                 {order.paidAt && (
                   <div className="min-w-0 sm:col-span-2">

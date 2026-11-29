@@ -388,6 +388,7 @@ export function ProductsSection() {
                 onOpen={(product) => router.push(`/inventaire/produits/${product.id}`)}
                 actions={rowMenu}
                 selection={selection}
+                image={(product) => product.imageUrl}
               />
             </div>
           ) : (

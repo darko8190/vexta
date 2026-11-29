@@ -56,6 +56,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<TenantAiSettings> TenantAiSettings => Set<TenantAiSettings>();
     public DbSet<BrandingAsset> BrandingAssets => Set<BrandingAsset>();
     public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<TimeClockDevice> TimeClockDevices => Set<TimeClockDevice>();
     public DbSet<ClientContact> ClientContacts => Set<ClientContact>();
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<CompanyLocation> CompanyLocations => Set<CompanyLocation>();
@@ -1519,6 +1520,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.Property(l => l.UnitCost).HasPrecision(14, 2);
             e.Property(l => l.UnitPrice).HasPrecision(14, 2);
             e.HasOne(l => l.TaskType).WithMany().HasForeignKey(l => l.TaskTypeId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(l => l.ProjectCategory).WithMany().HasForeignKey(l => l.ProjectCategoryId).OnDelete(DeleteBehavior.SetNull);
             e.HasIndex(l => new { l.TenantId, l.SortOrder });
             e.HasQueryFilter(l => l.TenantId == CurrentTenantId);
         });
@@ -1874,8 +1876,20 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.HasKey(s => s.Key);
         });
 
+        builder.Entity<TimeClockDevice>(e =>
+        {
+            e.Property(d => d.Name).HasMaxLength(100);
+            e.Property(d => d.Location).HasMaxLength(200);
+            e.Property(d => d.KeyHash).HasMaxLength(64);
+            e.HasIndex(d => d.KeyHash).IsUnique();
+            e.HasIndex(d => d.TenantId);
+            e.HasQueryFilter(d => d.TenantId == CurrentTenantId);
+        });
+
         builder.Entity<Employee>(e =>
         {
+            e.Property(x => x.ClockPinHash).HasMaxLength(64);
+            e.HasIndex(x => new { x.TenantId, x.ClockPinHash }).IsUnique().HasFilter("\"ClockPinHash\" IS NOT NULL");
             e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
 
             // SetNull, not Cascade: deleting the sign-in account is how access is revoked, and it

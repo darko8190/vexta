@@ -1,5 +1,7 @@
 "use client";
 
+import { orderFulfillmentLabels, type OrderFulfillment } from "@/lib/types";
+
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { BookOpen, ShoppingCart } from "lucide-react";
@@ -32,7 +34,20 @@ export interface ClientPrice {
  * A catalogue at the reader's prices, with quantities and an order button when a shop slug is
  * given. Shared with a client company's Fournisseurs, which reads without ordering.
  */
-export function CatalogPriceList({ items, slug }: { items: ClientPrice[]; slug: string | null }) {
+export function CatalogPriceList({
+  items,
+  slug,
+  fulfillments,
+}: {
+  items: ClientPrice[];
+  slug: string | null;
+  /** How the company sends its orders out. */
+  fulfillments?: OrderFulfillment[] | null;
+}) {
+  const ways: OrderFulfillment[] = fulfillments && fulfillments.length > 0 ? fulfillments : ["Ramassage"];
+  const [pickedWay, setPickedWay] = useState<OrderFulfillment | null>(null);
+  const way = pickedWay && ways.includes(pickedWay) ? pickedWay : ways[0];
+  const [address, setAddress] = useState("");
   const [search, setSearch] = useState("");
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
@@ -56,10 +71,16 @@ export function CatalogPriceList({ items, slug }: { items: ClientPrice[]; slug: 
         slug,
         lines: lines.map((line) => ({ productId: line.item.productId, quantity: line.quantity })),
         note: note.trim() || null,
+        fulfillment: way,
+        deliveryAddress: way !== "Ramassage" ? address.trim() || null : null,
       }),
   });
 
   async function order() {
+    if (way !== "Ramassage" && !address.trim()) {
+      toast.error("Indiquez l'adresse de livraison.");
+      return;
+    }
     try {
       const result = await place.mutateAsync();
       if (result.paymentUrl) {
@@ -118,6 +139,36 @@ export function CatalogPriceList({ items, slug }: { items: ClientPrice[]; slug: 
             {lines.length} produit{lines.length > 1 ? "s" : ""} · <span className="font-semibold tabular-nums">{formatAmount(total)}</span>{" "}
             avant taxes
           </p>
+          {ways.length > 1 && (
+            <Field>
+              <FieldLabel>Comment recevoir votre commande</FieldLabel>
+              <div role="radiogroup" className="grid gap-2 sm:grid-cols-3">
+                {ways.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    role="radio"
+                    aria-checked={way === item}
+                    onClick={() => setPickedWay(item)}
+                    className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                      way === item ? "border-primary bg-primary/5 font-medium" : "border-border hover:bg-muted/40"
+                    }`}
+                  >
+                    {orderFulfillmentLabels[item]}
+                  </button>
+                ))}
+              </div>
+            </Field>
+          )}
+          {ways.length === 1 && (
+            <p className="text-sm text-muted-foreground">{orderFulfillmentLabels[way]}</p>
+          )}
+          {way !== "Ramassage" && (
+            <Field>
+              <FieldLabel htmlFor="catalog-address">Adresse de livraison</FieldLabel>
+              <Textarea id="catalog-address" rows={2} value={address} onChange={(event) => setAddress(event.target.value)} />
+            </Field>
+          )}
           <Field>
             <FieldLabel htmlFor="catalog-note">Note pour l&apos;entreprise</FieldLabel>
             <Textarea id="catalog-note" rows={2} value={note} onChange={(event) => setNote(event.target.value)} />

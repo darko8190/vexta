@@ -60,6 +60,7 @@ import { ProjectInvoicesSection } from "@/components/projects/detail/project-inv
 import { ProjectAssembliesSection } from "@/components/projects/detail/project-assemblies-section";
 import { useCanManage, useIsClientUser, useIsCrewView } from "@/hooks/use-can-create";
 import { useProjectQuery, useProjectSummaryQuery } from "@/hooks/use-projects";
+import { useWorkTask } from "@/hooks/use-work-task";
 import { projectStatusBadgeVariant, projectStatusLabels } from "@/lib/labels";
 import { formatProjectNumber, type ProjectAddress } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -118,6 +119,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const [viewingClient, setViewingClient] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const { data: project, isLoading, isError } = useProjectQuery(id);
+  // What I add on the whole project starts on my task: my punch's, or the one I am assigned.
+  const { defaultTaskId } = useWorkTask(id);
 
   // The summary carries what a job cost and what it makes, so it is staff only — asking for it
   // as a customer would be a 403 on every page load.
@@ -402,6 +405,12 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                     </dd>
                   </div>
                 )}
+                {project.estimatedHours != null && (
+                  <div>
+                    <dt className="text-muted-foreground">Temps estimé</dt>
+                    <dd className="text-foreground">{project.estimatedHours.toLocaleString("fr-CA")} h</dd>
+                  </div>
+                )}
                 {project.wageClassificationName && (
                   <div>
                     <dt className="text-muted-foreground">Classement</dt>
@@ -439,20 +448,20 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           {section === "rapport" && formMode && <WorkReportSection projectId={project.id} />}
           {section === "assignations" && !crew && !isClient && <ProjectAssignmentsSection projectId={project.id} />}
 
-          {section === "materiaux" && <ProjectMaterialsSection projectId={project.id} locked={locked} />}
+          {section === "materiaux" && <ProjectMaterialsSection projectId={project.id} locked={locked} defaultTaskId={defaultTaskId} />}
 
-          {section === "equipements" && <ProjectEquipmentSection projectId={project.id} locked={locked} />}
+          {section === "equipements" && <ProjectEquipmentSection projectId={project.id} locked={locked} defaultTaskId={defaultTaskId} />}
 
-          {section === "assemblages" && <ProjectAssembliesSection projectId={project.id} locked={locked} />}
+          {section === "assemblages" && <ProjectAssembliesSection projectId={project.id} locked={locked} defaultTaskId={defaultTaskId} />}
 
           {section === "feuilles-de-temps" && (
-            <ProjectTimesheetsSection projectId={project.id} locked={locked} />
+            <ProjectTimesheetsSection projectId={project.id} locked={locked} defaultTaskId={defaultTaskId} />
           )}
 
-          {section === "depenses" && <ProjectExpensesSection projectId={project.id} locked={locked} />}
+          {section === "depenses" && <ProjectExpensesSection projectId={project.id} locked={locked} defaultTaskId={defaultTaskId} />}
 
           {section === "frais" && (
-            <ProjectExtraChargesSection projectId={project.id} locked={locked} />
+            <ProjectExtraChargesSection projectId={project.id} locked={locked} defaultTaskId={defaultTaskId} />
           )}
 
           {section === "documents" && <ProjectDocumentsSection projectId={project.id} />}

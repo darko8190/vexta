@@ -41,6 +41,9 @@ export interface ProductFormValues {
   /** Which warehouse it is kept in, and where inside it. */
   warehouseId?: string | null;
   binLocation?: string | null;
+  allowsPickup?: boolean | null;
+  allowsLocalDelivery?: boolean | null;
+  allowsShipping?: boolean | null;
 }
 
 export interface ProductListFilters {

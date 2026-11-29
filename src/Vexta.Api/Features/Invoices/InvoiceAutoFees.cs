@@ -9,9 +9,11 @@ using Vexta.Api.Domain;
 namespace Vexta.Api.Features.Invoices;
 
 public record InvoiceAutoFeeDto(
-    Guid Id, string Description, decimal Quantity, decimal UnitPrice, bool IsTaxable, bool IsActive, int SortOrder);
+    Guid Id, string Description, decimal Quantity, decimal UnitPrice, bool IsTaxable, bool IsActive, int SortOrder,
+    bool ProjectInvoicesOnly = false);
 
-public record SaveInvoiceAutoFeeRequest(string Description, decimal Quantity, decimal UnitPrice, bool IsTaxable, bool IsActive);
+public record SaveInvoiceAutoFeeRequest(
+    string Description, decimal Quantity, decimal UnitPrice, bool IsTaxable, bool IsActive, bool ProjectInvoicesOnly = false);
 
 /// <summary>The lines every new invoice starts with, from Paramètres → Facturation → Frais automatiques.</summary>
 public static class InvoiceAutoFees
@@ -24,6 +26,7 @@ public static class InvoiceAutoFees
     {
         var fees = await db.InvoiceAutoFees.AsNoTracking()
             .Where(f => f.TenantId == invoice.TenantId && f.IsActive)
+            .Where(f => !f.ProjectInvoicesOnly || invoice.ProjectId != null)
             .OrderBy(f => f.SortOrder).ThenBy(f => f.CreatedAt)
             .ToListAsync(ct);
         var order = invoice.Lines.Count == 0 ? 0 : invoice.Lines.Max(l => l.SortOrder) + 1;
@@ -53,7 +56,7 @@ public class InvoiceAutoFeesController(VextaDbContext db, ICurrentUserService cu
     public async Task<ActionResult<List<InvoiceAutoFeeDto>>> List(CancellationToken ct) =>
         Ok(await db.InvoiceAutoFees.AsNoTracking()
             .OrderBy(f => f.SortOrder).ThenBy(f => f.CreatedAt)
-            .Select(f => new InvoiceAutoFeeDto(f.Id, f.Description, f.Quantity, f.UnitPrice, f.IsTaxable, f.IsActive, f.SortOrder))
+            .Select(f => new InvoiceAutoFeeDto(f.Id, f.Description, f.Quantity, f.UnitPrice, f.IsTaxable, f.IsActive, f.SortOrder, f.ProjectInvoicesOnly))
             .ToListAsync(ct));
 
     [HttpPost]
@@ -109,8 +112,9 @@ public class InvoiceAutoFeesController(VextaDbContext db, ICurrentUserService cu
         fee.UnitPrice = Math.Round(r.UnitPrice, 2);
         fee.IsTaxable = r.IsTaxable;
         fee.IsActive = r.IsActive;
+        fee.ProjectInvoicesOnly = r.ProjectInvoicesOnly;
     }
 
     private static InvoiceAutoFeeDto ToDto(InvoiceAutoFee f) =>
-        new(f.Id, f.Description, f.Quantity, f.UnitPrice, f.IsTaxable, f.IsActive, f.SortOrder);
+        new(f.Id, f.Description, f.Quantity, f.UnitPrice, f.IsTaxable, f.IsActive, f.SortOrder, f.ProjectInvoicesOnly);
 }

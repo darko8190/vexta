@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Vexta.Api.Data;
 using Vexta.Api.Domain;
 using Vexta.Api.Features.Company;
+using Vexta.Api.Features.Orders;
 using Vexta.Api.Services;
 
 namespace Vexta.Api.Features.Public;
@@ -88,7 +89,8 @@ public class PublicPageContent(VextaDbContext db, IR2StorageService storage)
             forms,
             await SectionsAsync(tenant.Id, sections, ct),
             page.FooterTitle,
-            page.FooterText);
+            page.FooterText,
+            OrderFulfillments.Of(page));
     }
 
     /// <summary>The visible bands, in order, as they were saved.</summary>
@@ -218,6 +220,9 @@ public class PublicPageContent(VextaDbContext db, IR2StorageService storage)
                 SubCategoryName = p.SubCategory == null ? null : p.SubCategory.Name,
                 p.SellingPrice,
                 p.IsParent,
+                p.AllowsPickup,
+                p.AllowsLocalDelivery,
+                p.AllowsShipping,
                 Images = p.Images
                     .OrderByDescending(i => i.IsPrimary).ThenBy(i => i.SortOrder)
                     .Take(MaxProductImages)
@@ -253,7 +258,8 @@ public class PublicPageContent(VextaDbContext db, IR2StorageService storage)
 
             products.Add(new PublicProductDto(
                 row.Id, row.Number, row.Title, row.Description, row.Unit, row.CategoryName,
-                price, images.FirstOrDefault()?.Url, row.SubCategoryName, images, variants));
+                price, images.FirstOrDefault()?.Url, row.SubCategoryName, images, variants,
+                row.AllowsPickup, row.AllowsLocalDelivery, row.AllowsShipping));
         }
 
         return products;

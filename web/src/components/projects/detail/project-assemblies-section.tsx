@@ -77,10 +77,13 @@ export function ProjectAssembliesSection({
   projectId,
   locked,
   taskId,
+  defaultTaskId,
 }: {
   projectId: string;
   locked?: boolean;
   taskId?: string;
+  /** On the whole project: the task new lines start on — my punch's, or the one I am assigned. */
+  defaultTaskId?: string | null;
 }) {
   const crew = useIsCrewView();
   // The crew never sees the prices, so it never sends any: the API keeps the office's.
@@ -157,7 +160,7 @@ export function ProjectAssembliesSection({
     <Button
       onClick={() => {
         nextUid.current += 1;
-        setDrafts((previous) => [...previous, { uid: `draft-${nextUid.current}`, values: blankValues(taskId) }]);
+        setDrafts((previous) => [...previous, { uid: `draft-${nextUid.current}`, values: blankValues(taskId ?? defaultTaskId ?? undefined) }]);
       }}
     >
       <Plus />

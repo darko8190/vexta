@@ -459,7 +459,7 @@ export function InvoiceLineRows({
             purchasePrice: null,
             // The flat margin: a blank line has no cost yet, so no band can be read. It
             // follows the cost as soon as one is typed.
-            marginPercent: policy?.marginPercent ?? null,
+            marginPercent: policy && policy.kind !== "Produit" ? policy.marginPercent : null,
             unitPrice: 0,
             isTaxable: !isTaxExempt,
           })

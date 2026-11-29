@@ -32,6 +32,9 @@ public class Project : ISoftDeletable
     public DateOnly? EndDate { get; set; }
     public decimal? Budget { get; set; }
 
+    /// <summary>What the job should take, in hours: 1, 2, 4, 8 or any figure typed in.</summary>
+    public decimal? EstimatedHours { get; set; }
+
     /// <summary>
     /// No tax on this job. Taken from the client when the project is created and then owned by
     /// the project: the same client can have one job that qualifies and one that does not.

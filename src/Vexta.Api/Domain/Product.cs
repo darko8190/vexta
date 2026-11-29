@@ -103,6 +103,14 @@ public class Product : ISoftDeletable
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public List<ProductImage> Images { get; set; } = [];
+
+    /// <summary>
+    /// How this product can reach a customer who orders it. Null follows the company's page;
+    /// false takes the option away for this product (a sofa is not shipped).
+    /// </summary>
+    public bool? AllowsPickup { get; set; }
+    public bool? AllowsLocalDelivery { get; set; }
+    public bool? AllowsShipping { get; set; }
     public List<ProductPriceEntry> PriceHistory { get; set; } = [];
     public List<ProductStockEntry> StockHistory { get; set; } = [];
 }

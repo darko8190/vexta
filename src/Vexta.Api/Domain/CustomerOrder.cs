@@ -60,8 +60,22 @@ public enum CustomerOrderStatus
 /// catalogue at the moment of ordering, like an invoice line, because the catalogue moves and
 /// what was agreed must not move with it.
 /// </summary>
+/// <summary>How an order reaches the customer.</summary>
+public enum OrderFulfillment
+{
+    Ramassage = 0,
+    Livraison = 1,
+    Expedition = 2
+}
+
 public class CustomerOrder
 {
+    /// <summary>Picked up, delivered locally or shipped. Null on orders placed before the choice existed.</summary>
+    public OrderFulfillment? Fulfillment { get; set; }
+
+    /// <summary>Where to deliver or ship, as the customer wrote it.</summary>
+    public string? DeliveryAddress { get; set; }
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
 

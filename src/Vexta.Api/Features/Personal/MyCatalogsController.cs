@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Vexta.Api.Common;
 using Vexta.Api.Data;
+using Vexta.Api.Domain;
 using Vexta.Api.Features.Clients;
 using Vexta.Api.Features.Orders;
 
@@ -67,10 +68,14 @@ public class MyCatalogsController(VextaDbContext db, ICurrentUserService current
         var canOrder = await ShopGate.ResolveAsync(db, tenant.Slug, ct, forCatalog: true) is not null;
         var items = await ClientCatalogs.PricesAsync(db, catalog, ct);
 
-        return Ok(new MyCatalogDto(tenantId, tenant.Name, tenant.Slug, canOrder, items));
+        var page = await db.PublicPages.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(p => p.TenantId == tenantId, ct);
+        var fulfillments = page is null ? [OrderFulfillment.Ramassage] : OrderFulfillments.Of(page);
+
+        return Ok(new MyCatalogDto(tenantId, tenant.Name, tenant.Slug, canOrder, items, fulfillments));
     }
 }
 
 public record MyCatalogSummaryDto(Guid TenantId, string CompanyName, string Slug, bool CanOrder, int ProductCount);
 
-public record MyCatalogDto(Guid TenantId, string CompanyName, string Slug, bool CanOrder, List<ClientPriceDto> Items);
+public record MyCatalogDto(Guid TenantId, string CompanyName, string Slug, bool CanOrder, List<ClientPriceDto> Items,
+    List<OrderFulfillment>? Fulfillments = null);

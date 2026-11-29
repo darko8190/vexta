@@ -58,7 +58,8 @@ public class PricePoliciesController(VextaDbContext db, ICurrentUserService curr
         {
             TenantId = tenantId,
             Name = name!,
-            MarginPercent = request.MarginPercent,
+            Kind = request.ResolvedKind,
+            MarginPercent = request.ResolvedKind == PricePolicyKind.Produit ? 0m : request.MarginPercent,
             Description = Clean(request.Description),
             IsDefault = request.IsDefault
         };
@@ -92,7 +93,8 @@ public class PricePoliciesController(VextaDbContext db, ICurrentUserService curr
         }
 
         policy.Name = name!;
-        policy.MarginPercent = request.MarginPercent;
+        policy.Kind = request.ResolvedKind;
+        policy.MarginPercent = request.ResolvedKind == PricePolicyKind.Produit ? 0m : request.MarginPercent;
         policy.Description = Clean(request.Description);
         policy.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -223,7 +225,9 @@ public class PricePoliciesController(VextaDbContext db, ICurrentUserService curr
             return "En mode Division, la marge doit rester sous 100 %.";
         }
 
-        if (TiersProblem(request, mode) is { } tiersProblem) return tiersProblem;
+        if (request.ResolvedKind == PricePolicyKind.Paliers && TiersProblem(request, mode) is { } tiersProblem) return tiersProblem;
+        if (request.ResolvedKind == PricePolicyKind.Paliers && request.Tiers is not { Count: > 0 })
+            return "Ajoutez au moins un palier.";
 
         var lowered = name.ToLower();
         if (await db.PricePolicies.AnyAsync(p => p.Id != id && p.Name.ToLower() == lowered, ct))
@@ -310,7 +314,7 @@ public class PricePoliciesController(VextaDbContext db, ICurrentUserService curr
 
     private static List<PricePolicyTier> TiersOf(
         SavePricePolicyRequest request, Guid tenantId, Guid policyId) =>
-        (request.Tiers ?? [])
+        (request.ResolvedKind == PricePolicyKind.Paliers ? request.Tiers ?? [] : [])
             .OrderBy(t => t.FromAmount)
             .Select(t => new PricePolicyTier
             {
@@ -336,5 +340,6 @@ public class PricePoliciesController(VextaDbContext db, ICurrentUserService curr
                 .Select(t => new PricePolicyTierDto(t.FromAmount, t.ToAmount, t.MarginPercent))
                 .ToList(),
             policy.CreatedAt,
-            policy.UpdatedAt);
+            policy.UpdatedAt,
+            policy.Kind);
 }

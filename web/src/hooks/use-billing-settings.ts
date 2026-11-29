@@ -59,7 +59,16 @@ export interface BillingSettings {
   quoteEmailCanRefuse?: boolean;
   /** False until the company picks a margin convention itself. */
   marginModeChosen?: boolean;
+  /** What an hour of labour costs the company, for the projects' costs. */
+  defaultHourlyCost?: number | null;
+  /** A fixed selling rate, or each employee's classification step. */
+  hourlyRateMode?: HourlyRateMode;
+  /** Employees copied on every invoice and quote sent, and on their reminders. */
+  invoiceCcEmployeeIds?: string[];
+  quoteCcEmployeeIds?: string[];
 }
+
+export type HourlyRateMode = "Fixe" | "Classement";
 
 /** Which document's email a template card edits. */
 export type EmailTemplateKind = "facture" | "soumission";
@@ -97,6 +106,10 @@ export type SaveBillingSettingsValues = Omit<
   | "quoteEmailCanRequestChange"
   | "quoteEmailCanRefuse"
   | "marginModeChosen"
+  | "defaultHourlyCost"
+  | "hourlyRateMode"
+  | "invoiceCcEmployeeIds"
+  | "quoteCcEmployeeIds"
 >;
 
 /**
@@ -140,6 +153,20 @@ export interface SavePricingValues {
   defaultPricePolicyId: string | null;
   /** Sent by the Marge card only: the company has picked a convention. */
   marginModeChosen?: boolean;
+  /** Only with setHourlyCost: the cards that do not show it leave it alone. */
+  defaultHourlyCost?: number | null;
+  setHourlyCost?: boolean;
+  hourlyRateMode?: HourlyRateMode;
+}
+
+/** The employees copied by default on invoices and quotes, and on their reminders. */
+export function useSaveSendCopies() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (values: { invoiceCcEmployeeIds: string[]; quoteCcEmployeeIds: string[] }) =>
+      api.put<BillingSettings>("billing-settings/copies", values),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["billing-settings"] }),
+  });
 }
 
 /**

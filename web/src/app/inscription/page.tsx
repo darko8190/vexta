@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PasswordInput } from "@/components/auth/password-input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { SocialButtons } from "@/components/auth/social-buttons";
 import { VextaLogo } from "@/components/brand/vexta-logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -37,6 +38,7 @@ const formSchema = z
     lastName: z.string().min(1, "Nom requis."),
     email: z.string().min(1, "Le courriel est requis.").email("Courriel invalide."),
     password: passwordSchema,
+    phone: z.string().trim().max(30, "30 caractères maximum."),
     line1: z.string(),
     line2: z.string(),
     city: z.string(),
@@ -57,6 +59,18 @@ const formSchema = z
   .superRefine(checkCompanyAddress);
 
 type FormValues = z.infer<typeof formSchema>;
+
+/** The address, and for a person their phone, which opens a profile even without an address. */
+function profileFor(values: FormValues) {
+  const personal = values.accountType === "personal";
+  const profile = companyProfileFrom(values, personal);
+  const phone = values.phone.trim() || null;
+  if (!personal) return profile;
+  if (profile) return { ...profile, phone };
+  return phone
+    ? { line1: "", line2: null, city: "", province: null, postalCode: "", country: values.country.trim(), businessNumber: null, phone }
+    : null;
+}
 
 /** Both kinds get the same isolated space — only what it is named differs. */
 function spaceNameFor(values: FormValues) {
@@ -113,6 +127,7 @@ function RegisterForm({
       lastName: "",
       email: "",
       password: "",
+      phone: "",
       ...emptyCompanyAddress(defaultCountryName),
     },
   });
@@ -169,7 +184,7 @@ function RegisterForm({
         password: values.password,
         kind: values.accountType === "personal" ? "Personal" : "Business",
         planId: values.accountType === "personal" ? null : values.planId,
-        profile: companyProfileFrom(values, values.accountType === "personal"),
+        profile: profileFor(values),
         acceptedTermsVersion: values.accountType === "personal" ? null : termsAccepted ? TERMS_VERSION : null,
       });
 
@@ -310,24 +325,15 @@ function RegisterForm({
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="reg-company">Nom de l&apos;entreprise</FieldLabel>
+                    <FieldLabel htmlFor="reg-company">
+                      Nom de l&apos;entreprise
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="reg-company" placeholder={ex("Acme inc.")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
                 )}
               />
-            )}
-
-            {isPersonal ? (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  Votre adresse (optionnelle) : elle s&apos;ajoute à votre CV et remplit pour vous les formulaires des
-                  entreprises.
-                </p>
-                <CompanyAddressFields form={form} idPrefix="reg" personal />
-              </>
-            ) : (
-              <CompanyAddressFields form={form} idPrefix="reg" />
             )}
 
             <div className="grid grid-cols-2 gap-3">
@@ -336,7 +342,10 @@ function RegisterForm({
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="reg-firstname">Prénom</FieldLabel>
+                    <FieldLabel htmlFor="reg-firstname">
+                      Prénom
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="reg-firstname" autoComplete="given-name" aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -347,7 +356,10 @@ function RegisterForm({
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="reg-lastname">Nom</FieldLabel>
+                    <FieldLabel htmlFor="reg-lastname">
+                      Nom
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="reg-lastname" autoComplete="family-name" aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -355,12 +367,29 @@ function RegisterForm({
               />
             </div>
 
+            {isPersonal && (
+              <Controller
+                name="phone"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="reg-phone">Téléphone</FieldLabel>
+                    <Input {...field} id="reg-phone" type="tel" autoComplete="tel" placeholder={ex("514 555-0123")} aria-invalid={fieldState.invalid} />
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+            )}
+
             <Controller
               name="email"
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="reg-email">Courriel</FieldLabel>
+                  <FieldLabel htmlFor="reg-email">
+                    Courriel
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     {...field}
                     id="reg-email"
@@ -379,7 +408,10 @@ function RegisterForm({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="reg-password">Mot de passe</FieldLabel>
+                  <FieldLabel htmlFor="reg-password">
+                    Mot de passe
+                    <RequiredMark />
+                  </FieldLabel>
                   <PasswordInput
                     {...field}
                     id="reg-password"
@@ -391,6 +423,18 @@ function RegisterForm({
                 </Field>
               )}
             />
+
+            {isPersonal ? (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Votre adresse (optionnelle) : elle s&apos;ajoute à votre CV et remplit pour vous les formulaires des
+                  entreprises.
+                </p>
+                <CompanyAddressFields form={form} idPrefix="reg" personal />
+              </>
+            ) : (
+              <CompanyAddressFields form={form} idPrefix="reg" />
+            )}
 
             {serverError && (
               <p className="text-sm font-medium text-destructive" role="alert">

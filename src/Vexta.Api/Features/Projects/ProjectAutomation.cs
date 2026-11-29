@@ -25,6 +25,16 @@ public static class ProjectAutomation
             .ToListAsync(ct);
         if (rules.Count == 0) return;
 
+        // A rule kept to one category of project answers only those. A project being created is
+        // not saved yet, so its category is read from what is being added.
+        if (rules.Any(r => r.ProjectCategoryId != null))
+        {
+            var categoryId = db.Projects.Local.FirstOrDefault(p => p.Id == projectId)?.CategoryId
+                ?? await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => p.CategoryId).FirstOrDefaultAsync(ct);
+            rules = rules.Where(r => r.ProjectCategoryId == null || r.ProjectCategoryId == categoryId).ToList();
+            if (rules.Count == 0) return;
+        }
+
         var defaultRate = await db.BillingSettings.AsNoTracking()
             .Where(b => b.TenantId == tenantId)
             .Select(b => b.DefaultHourlyRate)

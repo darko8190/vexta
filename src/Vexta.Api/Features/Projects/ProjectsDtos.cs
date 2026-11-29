@@ -59,7 +59,8 @@ public record ProjectDto(
     string? PriorityName = null,
     /// <summary>The employee in charge of the job.</summary>
     Guid? ResponsibleEmployeeId = null,
-    string? ResponsibleName = null);
+    string? ResponsibleName = null,
+    decimal? EstimatedHours = null);
 
 public record UpsertProjectRequest(
     Guid ClientId,
@@ -93,7 +94,13 @@ public record UpsertProjectRequest(
     /// <summary>On creation only: the project template whose lines the new job starts with.</summary>
     Guid? TemplateId = null,
     Guid? PriorityId = null,
-    Guid? ResponsibleEmployeeId = null);
+    Guid? ResponsibleEmployeeId = null,
+    decimal? EstimatedHours = null,
+    /// <summary>On creation only: the job's tasks, each with the one person it goes to.</summary>
+    IReadOnlyList<NewProjectTaskLine>? Tasks = null);
+
+/// <summary>A task typed in the new project form: what to do, and who does it.</summary>
+public record NewProjectTaskLine(string Description, Guid? EmployeeId);
 
 // ---- What the project's own page needs beyond the record itself ----
 

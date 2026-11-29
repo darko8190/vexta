@@ -64,6 +64,9 @@ const formSchema = z.object({
   isPublic: z.boolean(),
   warehouseId: z.string(),
   binLocation: z.string().trim().max(100, "100 caractères maximum."),
+  pickup: z.boolean(),
+  delivery: z.boolean(),
+  shipping: z.boolean(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -92,6 +95,9 @@ function emptyValues(): FormValues {
     installationMinutes: "",
     note: "",
     isPublic: false,
+    pickup: true,
+    delivery: true,
+    shipping: true,
   };
 }
 
@@ -213,6 +219,9 @@ export function ProductFormSheet({
             installationMinutes: source.installationMinutes == null ? "" : String(source.installationMinutes),
             note: source.note ?? "",
             isPublic: source.isPublic,
+            pickup: source.allowsPickup !== false,
+            delivery: source.allowsLocalDelivery !== false,
+            shipping: source.allowsShipping !== false,
           }
         : emptyValues(),
     );
@@ -343,6 +352,10 @@ export function ProductFormSheet({
           binLocation: values.binLocation || null,
           parentProductId: product?.parentProductId ?? parentProductId ?? null,
           isPublic: values.isPublic,
+          // Ticked follows the company's page; unticked takes the way away for this product.
+          allowsPickup: values.pickup ? null : false,
+          allowsLocalDelivery: values.delivery ? null : false,
+          allowsShipping: values.shipping ? null : false,
         },
       });
 
@@ -1025,6 +1038,35 @@ export function ProductFormSheet({
                 </Field>
               )}
             />
+
+            <Field>
+              <FieldLabel>Quand il est commandé en ligne</FieldLabel>
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                {(
+                  [
+                    { name: "pickup", label: "Ramassage en magasin" },
+                    { name: "delivery", label: "Livraison locale" },
+                    { name: "shipping", label: "Expédition" },
+                  ] as const
+                ).map((option) => (
+                  <Controller
+                    key={option.name}
+                    name={option.name}
+                    control={form.control}
+                    render={({ field }) => (
+                      <label className="flex items-center gap-2 text-sm text-foreground">
+                        <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                        {option.label}
+                      </label>
+                    )}
+                  />
+                ))}
+              </div>
+              <FieldDescription>
+                Décochez ce qui ne convient pas à ce produit. Seules les façons offertes sur votre page publique sont
+                proposées au client.
+              </FieldDescription>
+            </Field>
           </FieldGroup>
         </form>
 

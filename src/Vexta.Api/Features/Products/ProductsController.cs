@@ -96,7 +96,7 @@ public class ProductsController(
 
         return Ok(new PagedResult<ProductDto>
         {
-            Items = await WithReservedAsync(items, ct),
+            Items = await WithImagesAsync(await WithReservedAsync(items, ct), ct),
             Page = query.Page,
             PageSize = query.PageSize,
             TotalCount = totalCount
@@ -322,7 +322,10 @@ public class ProductsController(
             ParentProductId = request.ParentProductId,
             IsPublic = request.IsPublic,
             WarehouseId = request.WarehouseId,
-            BinLocation = Clean(request.BinLocation)
+            BinLocation = Clean(request.BinLocation),
+            AllowsPickup = request.AllowsPickup,
+            AllowsLocalDelivery = request.AllowsLocalDelivery,
+            AllowsShipping = request.AllowsShipping
         };
 
         db.Products.Add(product);
@@ -382,6 +385,9 @@ public class ProductsController(
         product.ParentProductId = request.ParentProductId;
         product.WarehouseId = request.WarehouseId;
         product.BinLocation = Clean(request.BinLocation);
+        product.AllowsPickup = request.AllowsPickup;
+        product.AllowsLocalDelivery = request.AllowsLocalDelivery;
+        product.AllowsShipping = request.AllowsShipping;
         product.IsPublic = request.IsPublic;
         product.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -853,6 +859,31 @@ public class ProductsController(
     /// than failing the request: the product and its prices are still worth showing when the
     /// file storage is unreachable or has never been configured.
     /// </summary>
+    private async Task<List<ProductDto>> WithImagesAsync(List<ProductDto> items, CancellationToken ct)
+    {
+        var ids = items.Select(p => p.Id).ToList();
+        var primaries = await db.ProductImages.AsNoTracking()
+            .Where(i => ids.Contains(i.ProductId))
+            .OrderByDescending(i => i.IsPrimary).ThenBy(i => i.SortOrder)
+            .Select(i => new { i.ProductId, i.MediaAsset!.ObjectKey, i.MediaAsset!.FileName })
+            .ToListAsync(ct);
+        var first = primaries.GroupBy(i => i.ProductId).ToDictionary(g => g.Key, g => g.First());
+        if (first.Count == 0) return items;
+
+        var result = new List<ProductDto>(items.Count);
+        foreach (var item in items)
+        {
+            string? url = null;
+            if (first.TryGetValue(item.Id, out var image))
+            {
+                try { url = await storage.CreateDownloadUrlAsync(image.ObjectKey, image.FileName, ct); }
+                catch (InvalidOperationException) { }
+            }
+            result.Add(url is null ? item : item with { ImageUrl = url });
+        }
+        return result;
+    }
+
     private async Task<List<ProductImageDto>> ImagesAsync(Guid productId, CancellationToken ct)
     {
         var rows = await db.ProductImages.AsNoTracking()
@@ -931,5 +962,9 @@ public class ProductsController(
         p.IsParent,
         p.WarehouseId,
         p.Warehouse == null ? null : p.Warehouse.Name,
-        p.BinLocation);
+        p.BinLocation,
+        null,
+        p.AllowsPickup,
+        p.AllowsLocalDelivery,
+        p.AllowsShipping);
 }

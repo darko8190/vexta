@@ -104,7 +104,7 @@ function toFormValues(
   // A new invoice starts with the company's automatic fees, which it can still remove.
   const fees = !invoice
     ? (autoFees ?? [])
-        .filter((fee) => fee.isActive)
+        .filter((fee) => fee.isActive && (!fee.projectInvoicesOnly || Boolean(defaultProjectId ?? draft)))
         .map((fee) => ({
           kind: "FraisSupplementaires" as const,
           productId: null,
@@ -469,7 +469,7 @@ export function InvoiceForm({
                       <SelectItem value={NO_POLICY}>Marge du produit</SelectItem>
                       {(policies ?? []).map((policy) => (
                         <SelectItem key={policy.id} value={policy.id}>
-                          {policy.name} — {policy.marginPercent} %
+                          {policy.name} — {policy.kind === "Produit" ? "prix du produit" : `${policy.marginPercent} %`}
                         </SelectItem>
                       ))}
                     </SelectContent>

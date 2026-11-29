@@ -46,10 +46,11 @@ export function sellingPriceFrom(
  * margin — which is why this returns null rather than zero.
  */
 export function policyMarginFor(
-  policy: { marginPercent: number; tiers: PricePolicyTier[] } | null | undefined,
+  policy: { marginPercent: number; tiers: PricePolicyTier[]; kind?: string } | null | undefined,
   purchasePrice: number | null | undefined,
 ): number | null {
-  if (!policy) return null;
+  // « Prix de la fiche du produit »: no margin of its own, the product's answers.
+  if (!policy || policy.kind === "Produit") return null;
   if (purchasePrice == null || Number.isNaN(purchasePrice)) return policy.marginPercent;
 
   const match = [...policy.tiers]

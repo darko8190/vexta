@@ -1,5 +1,7 @@
 "use client";
 
+import { setTimeClockSession, timeClockKey } from "@/lib/time-clock";
+
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,6 +16,8 @@ export interface CompanySignupProfile {
   postalCode: string;
   country: string;
   businessNumber: string | null;
+  /** A personal account's phone, kept on its profile. */
+  phone?: string | null;
 }
 
 interface RegisterTenantInput {
@@ -148,6 +152,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!response.ok) {
       throw new Error(data?.message ?? "Courriel ou mot de passe invalide.");
     }
+    // A sign-in by password is not a time clock session, even on the device.
+    setTimeClockSession(null);
     setUser(data.user);
   }, []);
 
@@ -170,7 +176,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     queryClient.clear();
-    router.push("/connexion");
+    // A time clock goes back to its code screen, for the next employee.
+    const onTimeClock = timeClockKey() !== null;
+    setTimeClockSession(null);
+    router.push(onTimeClock ? "/horodateur" : "/connexion");
   }, [queryClient, router]);
 
   // Entering or leaving a tenant swaps the token, so every cached query belongs to the old

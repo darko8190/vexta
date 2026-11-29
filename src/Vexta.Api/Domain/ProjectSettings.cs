@@ -73,6 +73,10 @@ public class ProjectAutoLine
     public Guid? TaskTypeId { get; set; }
     public TaskType? TaskType { get; set; }
 
+    /// <summary>Only projects of this category get the line. Null means every project.</summary>
+    public Guid? ProjectCategoryId { get; set; }
+    public ProjectCategory? ProjectCategory { get; set; }
+
     public AutoLineSection Section { get; set; }
 
     public required string Description { get; set; }

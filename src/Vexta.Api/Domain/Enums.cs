@@ -154,6 +154,13 @@ public enum MarginMode
     Division = 1
 }
 
+/// <summary>How an hour of labour is priced: one fixed rate, or the employee's classification step.</summary>
+public enum HourlyRateMode
+{
+    Fixe = 0,
+    Classement = 1
+}
+
 /// <summary>What a job posting offers. Shown on the company's public page.</summary>
 public enum EmploymentType
 {

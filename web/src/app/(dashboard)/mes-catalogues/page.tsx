@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { api } from "@/lib/api";
+import type { OrderFulfillment } from "@/lib/types";
 import { CatalogPriceList, type ClientPrice } from "@/components/catalog/catalog-price-list";
 
 interface CatalogSummary {
@@ -26,6 +27,7 @@ interface Catalog {
   slug: string;
   canOrder: boolean;
   items: ClientPrice[];
+  fulfillments?: OrderFulfillment[] | null;
 }
 
 /**
@@ -127,7 +129,7 @@ function CatalogView({ tenantId, onBack }: { tenantId: string; onBack: () => voi
                 : "Vos prix. Cette entreprise ne prend pas de commandes en ligne : appelez-la ou écrivez-lui."
             }
           />
-          <CatalogPriceList items={data.items} slug={data.canOrder ? data.slug : null} />
+          <CatalogPriceList items={data.items} slug={data.canOrder ? data.slug : null} fulfillments={data.fulfillments} />
         </>
       )}
     </div>

@@ -106,7 +106,7 @@ public class WorkReportsController(VextaDbContext db, ICurrentUserService curren
                 StartTime = start,
                 EndTime = end,
                 Hours = hours,
-                HourlyRate = rate,
+                HourlyRate = await LabourRates.ClassificationRateAsync(db, tenantId, me.Id, request.Date, ct) ?? rate,
                 Note = "Rapport de travail"
             });
             lines++;

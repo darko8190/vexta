@@ -147,7 +147,7 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
 
         var labour = await db.TimesheetEntries.AsNoTracking()
             .Where(t => t.ProjectId == id)
-            .Select(t => new { t.Hours, t.HourlyRate })
+            .Select(t => new { t.Hours, t.HourlyRate, t.EmployeeId })
             .ToListAsync();
 
         var rateSettings = await db.BillingSettings.AsNoTracking()
@@ -188,15 +188,24 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
         var settings = await db.BillingSettings.AsNoTracking()
             .FirstOrDefaultAsync(b => b.TenantId == currentUser.TenantId);
 
-        // Hours are revenue and no cost: what the company charges for an hour is settled, what
-        // an hour of that person's time costs it is payroll, which this application does not
-        // know. A guessed wage here would turn the profit column into fiction.
+        // Hours are revenue at the rate charged, and cost at the cost rate the company gave.
         var defaultRate = settings?.DefaultHourlyRate ?? 0m;
         var labourRevenue = labour.Sum(t => t.Hours * (t.HourlyRate ?? defaultRate));
         // The rate shown beside the labour line: the one every entry shares, the company's when
         // there are none, and null when the entries disagree.
         var rates = labour.Select(t => t.HourlyRate ?? defaultRate).Distinct().ToList();
         decimal? labourRate = rates.Count == 0 ? defaultRate : rates.Count == 1 ? rates[0] : null;
+
+        // The cost of an hour: the employee's classification step when the company prices that
+        // way, else the company's cost rate. Nothing set leaves the cost at zero, as before.
+        var defaultCost = settings?.DefaultHourlyCost ?? 0m;
+        var stepCosts = settings?.HourlyRateMode == HourlyRateMode.Classement
+            ? await LabourRates.ClassificationCostsAsync(db,
+                labour.Where(t => t.EmployeeId != null).Select(t => t.EmployeeId!.Value).Distinct().ToList(),
+                BusinessDay.Today, HttpContext.RequestAborted)
+            : [];
+        var labourCost = labour.Sum(t =>
+            t.Hours * (t.EmployeeId is { } employeeId && stepCosts.TryGetValue(employeeId, out var cost) ? cost : defaultCost));
 
         var lines = new List<ProjectCostLineDto>
         {
@@ -209,7 +218,7 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
             new("assemblages", "Assemblages",
                 assemblies.Sum(x => x.Quantity * x.UnitCost),
                 assemblies.Sum(x => x.Quantity * x.UnitPrice)),
-            new("feuilles-de-temps", "Main-d'œuvre", 0m, labourRevenue),
+            new("feuilles-de-temps", "Main-d'œuvre", labourCost, labourRevenue),
             new("depenses", "Dépenses",
                 expenses.Sum(x => x.Cost ?? 0m),
                 expenses.Sum(x => x.SellingPrice ?? 0m)),
@@ -332,6 +341,8 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
             && await ProjectTemplatesController.ApplyAsync(db, project, templateId, HttpContext.RequestAborted) is { } templateError)
             return BadRequest(new { message = templateError });
         db.Projects.Add(project);
+        if (await AddTasksAsync(project, request.Tasks, HttpContext.RequestAborted) is { } taskError)
+            return BadRequest(new { message = taskError });
         await ProjectAutomation.AddLinesAsync(db, tenantId, project.Id, AutoLineEvent.ProjetCree, null, null, HttpContext.RequestAborted);
         await db.SaveChangesAsync();
 
@@ -547,6 +558,49 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
         project.BillingContactId = request.BillingContactId;
     }
 
+    /// <summary>
+    /// The tasks typed in the new project form. Each one goes to its person, and that person is
+    /// put on the job's assignments once, so the project shows up in their list.
+    /// </summary>
+    private async Task<string?> AddTasksAsync(Project project, IReadOnlyList<NewProjectTaskLine>? lines, CancellationToken ct)
+    {
+        var tasks = (lines ?? []).Where(l => !string.IsNullOrWhiteSpace(l.Description)).ToList();
+        if (tasks.Count == 0) return null;
+
+        var employeeIds = tasks.Where(t => t.EmployeeId != null).Select(t => t.EmployeeId!.Value).Distinct().ToList();
+        var employees = await db.Employees.Where(e => employeeIds.Contains(e.Id)).ToListAsync(ct);
+        if (employees.Count != employeeIds.Count) return "Un des employés choisis est introuvable.";
+
+        // After whatever the template brought in.
+        var order = project.Tasks.Count == 0 ? 0 : project.Tasks.Max(t => t.SortOrder) + 1;
+        foreach (var line in tasks)
+        {
+            var text = line.Description.Trim();
+            var task = new ProjectTask
+            {
+                TenantId = project.TenantId,
+                ProjectId = project.Id,
+                Title = text.Length > 200 ? text[..200] : text,
+                Description = text.Length > 200 ? text : null,
+                SortOrder = order++
+            };
+            if (line.EmployeeId is { } employeeId) task.Assignees.Add(employees.First(e => e.Id == employeeId));
+            project.Tasks.Add(task);
+        }
+
+        foreach (var employee in employees)
+        {
+            db.ProjectAssignments.Add(new ProjectAssignment
+            {
+                TenantId = project.TenantId,
+                ProjectId = project.Id,
+                EmployeeId = employee.Id
+            });
+        }
+
+        return null;
+    }
+
     /// <summary>A sub-category without its category is dropped rather than kept dangling.</summary>
     private static void ApplyFiling(Project project, UpsertProjectRequest request)
     {
@@ -555,6 +609,7 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
         project.CategoryId = request.CategoryId;
         project.SubCategoryId = request.CategoryId is null ? null : request.SubCategoryId;
         project.WageClassificationId = request.WageClassificationId;
+        project.EstimatedHours = request.EstimatedHours is > 0 ? request.EstimatedHours : null;
     }
 
     /// <summary>
@@ -620,5 +675,6 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
         p.PriorityId,
         p.Priority == null ? null : p.Priority.Name,
         p.ResponsibleEmployeeId,
-        p.ResponsibleEmployee == null ? null : (p.ResponsibleEmployee.FirstName + " " + p.ResponsibleEmployee.LastName).Trim());
+        p.ResponsibleEmployee == null ? null : (p.ResponsibleEmployee.FirstName + " " + p.ResponsibleEmployee.LastName).Trim(),
+        p.EstimatedHours);
 }

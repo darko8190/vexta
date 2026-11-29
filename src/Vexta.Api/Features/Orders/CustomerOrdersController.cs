@@ -201,7 +201,10 @@ public class CustomerOrdersController(VextaDbContext db, ICurrentUserService cur
             });
         }
 
-        var invoice = OrderInvoicing.Build(order, client, settings, InvoiceStatus.Brouillon);
+        // Issued, not drafted: the order already holds the prices both sides agreed to, and the
+        // customer expects to find its invoice in « Mes factures » as soon as it is made. A
+        // draft is kept from the customer, so it would never show there.
+        var invoice = OrderInvoicing.Build(order, client, settings, InvoiceStatus.Envoyee);
 
         db.Invoices.Add(invoice);
 
@@ -242,7 +245,9 @@ public class CustomerOrdersController(VextaDbContext db, ICurrentUserService cur
         DateTimeOffset? PaidAt,
         decimal AmountPaid,
         DateTimeOffset CreatedAt,
-        List<LineAmount> Lines);
+        List<LineAmount> Lines,
+        OrderFulfillment? Fulfillment,
+        string? DeliveryAddress);
 
     private record LineAmount(decimal Quantity, decimal UnitPrice, bool IsTaxable);
 
@@ -266,7 +271,9 @@ public class CustomerOrdersController(VextaDbContext db, ICurrentUserService cur
             o.PaidAt,
             o.AmountPaid,
             o.CreatedAt,
-            o.Lines.Select(l => new LineAmount(l.Quantity, l.UnitPrice, l.IsTaxable)).ToList());
+            o.Lines.Select(l => new LineAmount(l.Quantity, l.UnitPrice, l.IsTaxable)).ToList(),
+            o.Fulfillment,
+            o.DeliveryAddress);
 
     /// <summary>
     /// The figures, worked out with the invoice arithmetic and the rates stored on the order.
@@ -300,6 +307,8 @@ public class CustomerOrdersController(VextaDbContext db, ICurrentUserService cur
             row.InvoiceNumber,
             row.PaidAt,
             row.AmountPaid,
-            row.CreatedAt);
+            row.CreatedAt,
+            row.Fulfillment,
+            row.DeliveryAddress);
     }
 }

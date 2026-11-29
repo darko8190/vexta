@@ -39,7 +39,9 @@ public record CompanySignupProfile(
     string? Province,
     string PostalCode,
     string Country,
-    string? BusinessNumber);
+    string? BusinessNumber,
+    /// <summary>A personal account's phone, kept on its profile.</summary>
+    string? Phone = null);
 
 /// <summary>
 /// A company opened by somebody who already has an account. Carries the new company so the
@@ -374,12 +376,13 @@ public class TenantSignupService(
         {
             // The address given at sign-up starts the person's CV, and is what « utiliser mes
             // informations » fills a company's form with.
-            if (profile is not null && !string.IsNullOrWhiteSpace(profile.Line1))
+            if (profile is not null && (!string.IsNullOrWhiteSpace(profile.Line1) || !string.IsNullOrWhiteSpace(profile.Phone)))
             {
                 db.PersonalProfiles.Add(new PersonalProfile
                 {
                     UserId = user.Id,
-                    Line1 = profile.Line1.Trim(),
+                    Phone = Trimmed(profile.Phone),
+                    Line1 = Trimmed(profile.Line1),
                     Line2 = Trimmed(profile.Line2),
                     City = Trimmed(profile.City),
                     Province = Trimmed(profile.Province),

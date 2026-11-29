@@ -42,6 +42,7 @@ import { LeavesSection } from "@/components/hr/employee/leaves-section";
 import { ScheduleSection } from "@/components/hr/employee/schedule-section";
 import { WagesSection } from "@/components/hr/employee/wages-section";
 import { InvitationLinkDialog } from "@/components/team/invitation-link-dialog";
+import { ClockPinCard } from "@/components/hr/clock-pin-card";
 import { useEmployeeFileCountsQuery } from "@/hooks/use-employee-file";
 import { useIsOwner } from "@/hooks/use-can-create";
 import {
@@ -213,13 +214,21 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
                   Retirer l&apos;accès
                 </Button>
               ) : (
-                <Button variant="ghost" size="sm" disabled={busy} onClick={onGrant}>
-                  Donner l&apos;accès
+                <Button size="sm" disabled={busy || !employee.email} onClick={onGrant} title={employee.email ? `Invitation envoyée à ${employee.email}` : "Ajoutez un courriel à la fiche d'abord"}>
+                  <Send />
+                  Inviter à l&apos;application
                 </Button>
               ))}
           </div>
         </div>
 
+        {!employee.hasAccess && !employee.isOwner && (
+          <p className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
+            {employee.email
+              ? `« Inviter à l'application » envoie un lien à ${employee.email}. L'employé crée son mot de passe, retrouve l'entreprise dans « Mes emplois » de son espace personnel et accède à son espace employé.`
+              : "Ajoutez un courriel à la fiche pour inviter cet employé à l'application."}
+          </p>
+        )}
         {employee.isOwner && (
           <p className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
             C&apos;est le compte auquel l&apos;espace appartient : son accès ne peut pas être
@@ -239,7 +248,12 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
         />
 
         <div className="min-w-0 flex-1">
-          {section === "details" && <EmployeeDetailsSection employee={employee} />}
+          {section === "details" && (
+            <>
+              <EmployeeDetailsSection employee={employee} />
+              {isOwner && <ClockPinCard employeeId={employee.id} hasAccess={employee.hasAccess} />}
+            </>
+          )}
 
           {section === "equipes" && <TeamsSection teams={teams} />}
 

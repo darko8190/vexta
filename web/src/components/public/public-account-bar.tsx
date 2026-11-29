@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FileUser, LogIn, UserPlus } from "lucide-react";
+import { FileUser, LayoutDashboard, LogIn, UserPlus } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
@@ -29,9 +29,9 @@ export function PublicAccountBar({ slug }: { slug: string }) {
         <span className="hidden text-sm text-muted-foreground sm:inline">
           {user.firstName} {user.lastName}
         </span>
-        <Link href="/mon-cv" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-          <FileUser className="size-4" />
-          Mon CV
+        <Link href="/tableau-de-bord" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+          <LayoutDashboard className="size-4" />
+          Mon espace
         </Link>
       </div>
     );

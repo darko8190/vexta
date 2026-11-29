@@ -24,6 +24,7 @@ import { formatDateOnly } from "@/lib/dates";
  */
 export default function MyJobsPage() {
   const { data: applications } = useMyApplicationsQuery();
+  const { data: jobs } = useMyJobsQuery();
   const [section, setSection] = useState("emplois");
 
   const pending = (applications ?? []).filter(
@@ -31,7 +32,7 @@ export default function MyJobsPage() {
   ).length;
 
   const sections: NavSection[] = [
-    { key: "emplois", label: "Mes emplois", icon: Briefcase },
+    { key: "emplois", label: "Mes emplois", count: jobs?.length, icon: Briefcase },
     { key: "candidatures", label: "Candidatures en attente", count: pending, icon: Clock },
   ];
 

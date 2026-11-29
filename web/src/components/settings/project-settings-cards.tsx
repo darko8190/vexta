@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
+import { useProjectCategoriesQuery } from "@/hooks/use-project-categories";
 import {
   useDeleteAutoLine,
   useDeleteNamedItem,
@@ -260,6 +261,7 @@ const blankLine: ProjectAutoLineValues = {
   unitCost: null,
   unitPrice: 0,
   isActive: true,
+  projectCategoryId: null,
 };
 
 const valuesOfLine = (line: ProjectAutoLine): ProjectAutoLineValues => ({
@@ -271,6 +273,7 @@ const valuesOfLine = (line: ProjectAutoLine): ProjectAutoLineValues => ({
   unitCost: line.unitCost,
   unitPrice: line.unitPrice,
   isActive: line.isActive,
+  projectCategoryId: line.projectCategoryId ?? null,
 });
 
 /**
@@ -391,6 +394,7 @@ function AutoLineRow({
   onRemove: () => void;
 }) {
   const labour = values.section === "MainDoeuvre";
+  const { data: categories } = useProjectCategoriesQuery();
   const change = (next: ProjectAutoLineValues) => {
     onChange(next);
     onCommit(next);
@@ -398,7 +402,7 @@ function AutoLineRow({
 
   return (
     <div className="grid gap-3 rounded-lg border border-border p-3">
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <label className="space-y-1">
           <span className="text-xs font-medium text-muted-foreground">Événement</span>
           <Select
@@ -445,8 +449,34 @@ function AutoLineRow({
             </Select>
           </label>
         ) : (
-          <div className="hidden sm:block" />
+          <div className="hidden lg:block" />
         )}
+
+        <label className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Catégorie de projet</span>
+          <Select
+            value={values.projectCategoryId ?? ANY_TYPE}
+            onValueChange={(value) => change({ ...values, projectCategoryId: !value || value === ANY_TYPE ? null : value })}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue>
+                {(value: string) =>
+                  value === ANY_TYPE
+                    ? "Toutes les catégories"
+                    : ((categories ?? []).find((category) => category.id === value)?.name ?? "Toutes les catégories")
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ANY_TYPE}>Toutes les catégories</SelectItem>
+              {(categories ?? []).map((category) => (
+                <SelectItem key={category.id} value={category.id}>
+                  {category.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </label>
 
         <label className="space-y-1">
           <span className="text-xs font-medium text-muted-foreground">Section</span>

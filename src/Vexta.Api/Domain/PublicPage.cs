@@ -109,6 +109,11 @@ public class PublicPage
     /// </summary>
     public bool AcceptsOrders { get; set; }
 
+    /// <summary>How an order can reach the customer. Each product may narrow these.</summary>
+    public bool OrderPickup { get; set; } = true;
+    public bool OrderLocalDelivery { get; set; }
+    public bool OrderShipping { get; set; }
+
     /// <summary>
     /// Whether an order has to be paid by card before it counts as placed.
     ///

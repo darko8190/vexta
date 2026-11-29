@@ -60,7 +60,12 @@ public record ProductDto(
     bool IsParent = false,
     Guid? WarehouseId = null,
     string? WarehouseName = null,
-    string? BinLocation = null);
+    string? BinLocation = null,
+    /// <summary>The main photograph, signed for the list's cards. Only the paged list fills it.</summary>
+    string? ImageUrl = null,
+    bool? AllowsPickup = null,
+    bool? AllowsLocalDelivery = null,
+    bool? AllowsShipping = null);
 
 /// <summary>
 /// A photograph of the product, with a link that works right now. The URL is signed on the way
@@ -160,7 +165,11 @@ public record SaveProductRequest(
     bool IsManufactured = false,
     bool IsParent = false,
     Guid? WarehouseId = null,
-    string? BinLocation = null);
+    string? BinLocation = null,
+    /// <summary>Null follows the company's page; false takes the way away for this product.</summary>
+    bool? AllowsPickup = null,
+    bool? AllowsLocalDelivery = null,
+    bool? AllowsShipping = null);
 
 /// <param name="MediaAssetIds">
 /// The photographs, in the order they should appear. It is the whole set every time: what is

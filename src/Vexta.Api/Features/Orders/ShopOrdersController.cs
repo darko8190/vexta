@@ -128,9 +128,37 @@ public class ShopOrdersController(
                 p.Title,
                 ParentTitle = p.ParentProduct == null ? null : p.ParentProduct.Title,
                 p.Unit,
-                p.SellingPrice
+                p.SellingPrice,
+                p.AllowsPickup,
+                p.AllowsLocalDelivery,
+                p.AllowsShipping,
+                ParentPickup = p.ParentProduct == null ? null : p.ParentProduct.AllowsPickup,
+                ParentDelivery = p.ParentProduct == null ? null : p.ParentProduct.AllowsLocalDelivery,
+                ParentShipping = p.ParentProduct == null ? null : p.ParentProduct.AllowsShipping
             })
             .ToListAsync(ct);
+
+        // How the order reaches the customer: one the company offers, and every product allows.
+        var page = await db.PublicPages.IgnoreQueryFilters().AsNoTracking()
+            .FirstOrDefaultAsync(p => p.TenantId == shop.TenantId, ct);
+        var offered = page is null ? [OrderFulfillment.Ramassage] : OrderFulfillments.Of(page);
+        var possible = offered.Where(way => found.All(p => OrderFulfillments.Allows(way,
+            new Domain.Product { Title = "", AllowsPickup = p.AllowsPickup, AllowsLocalDelivery = p.AllowsLocalDelivery, AllowsShipping = p.AllowsShipping },
+            new Domain.Product { Title = "", AllowsPickup = p.ParentPickup, AllowsLocalDelivery = p.ParentDelivery, AllowsShipping = p.ParentShipping }))).ToList();
+        if (possible.Count == 0)
+        {
+            return BadRequest(new { message = "Ces articles ne peuvent pas partir de la même façon. Passez-les en deux commandes." });
+        }
+        var fulfillment = request.Fulfillment ?? possible[0];
+        if (!possible.Contains(fulfillment))
+        {
+            return BadRequest(new { message = $"La {OrderFulfillments.Label(fulfillment)} n'est pas offerte pour ces articles." });
+        }
+        var deliveryAddress = Cap(Clean(request.DeliveryAddress), 500);
+        if (fulfillment != OrderFulfillment.Ramassage && deliveryAddress is null)
+        {
+            return BadRequest(new { message = "Indiquez l'adresse de livraison." });
+        }
 
         // A variant is written on the order with its parent's name, so "Grand" on an invoice
         // still says grand what.
@@ -188,6 +216,8 @@ public class ShopOrdersController(
             ContactEmail = client.Email ?? account.Email,
             ContactPhone = Clean(request.ContactPhone) ?? client.Phone,
             Note = Cap(Clean(request.Note), 2000),
+            Fulfillment = fulfillment,
+            DeliveryAddress = fulfillment == OrderFulfillment.Ramassage ? null : deliveryAddress,
             // Not an order yet when the company asks to be paid at its counter: the row has to
             // exist for the payment page to name something and for the prices to be fixed here
             // rather than in a browser, but nobody at the company sees it until the card clears.

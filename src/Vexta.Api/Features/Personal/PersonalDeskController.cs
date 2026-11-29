@@ -111,8 +111,17 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
     {
         if (currentUser.UserId is not { } userId) return Forbid();
 
+        // Also the employee files that carry this person's address, once they have proved the
+        // address is theirs: a company that put somebody on its team who already had a Vexta
+        // account employs them before it gives them a login.
+        var account = await db.Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new { u.Email, u.EmailConfirmed })
+            .FirstOrDefaultAsync(ct);
+        var email = account is { EmailConfirmed: true, Email: { Length: > 0 } confirmed } ? confirmed.Trim().ToLower() : null;
+
         var rows = await db.Employees.IgnoreQueryFilters().AsNoTracking()
-            .Where(e => e.UserId == userId)
+            .Where(e => e.UserId == userId || (email != null && e.UserId == null && e.Email.Trim().ToLower() == email))
             .Join(
                 db.Tenants.IgnoreQueryFilters().AsNoTracking(),
                 e => e.TenantId,
@@ -438,6 +447,7 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
                 o.TenantId,
                 o.Status,
                 o.PaidAt,
+                o.Fulfillment,
                 o.Currency,
                 o.IsTaxExempt,
                 o.GstRate,
@@ -493,7 +503,8 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
                     r.Lines.Count,
                     summary,
                     r.PaidAt,
-                    r.CreatedAt);
+                    r.CreatedAt,
+                    r.Fulfillment);
             })
             .ToList();
 

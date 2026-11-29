@@ -287,3 +287,32 @@ export function EmailTemplateCard({ kind }: { kind: EmailTemplateKind }) {
     </Card>
   );
 }
+
+/**
+ * Vexta's ready-made message as the client receives it, filled with sample values. Shown before
+ * the guide asks whether to write one's own, so the answer is made looking at it.
+ */
+export function DefaultEmailPreview({ kind }: { kind: EmailTemplateKind }) {
+  const { data: preview } = useEmailPreviewQuery(kind, "", "");
+
+  return (
+    <div className="min-w-0 rounded-lg border border-border bg-card text-left">
+      <div className="border-b border-border px-3 py-2">
+        <p className="text-xs text-muted-foreground">{kind === "facture" ? "Facture" : "Soumission"} · Sujet</p>
+        <p className="text-sm font-medium break-words text-foreground">{preview ? preview.subject : "…"}</p>
+      </div>
+      {preview ? (
+        // From our own API, which escapes the template text: see the preview above.
+        <div
+          className="px-3 py-2 text-sm break-words text-foreground [&_a]:underline [&_p]:my-2 [&_strong]:font-medium"
+          dangerouslySetInnerHTML={{ __html: preview.body }}
+        />
+      ) : (
+        <div className="space-y-2 px-3 py-3">
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-4 w-full" />
+        </div>
+      )}
+    </div>
+  );
+}

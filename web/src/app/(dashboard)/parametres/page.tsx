@@ -15,6 +15,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { PageHeader } from "@/components/layout/page-header";
 import { InvoiceAutoFeesCard } from "@/components/settings/invoice-auto-fees-card";
+import { SendCopiesCard } from "@/components/settings/send-copies-card";
+import { TimeClocksCard } from "@/components/settings/time-clocks-card";
 import { QuoteResponsesCard } from "@/components/settings/quote-responses-card";
 import { SectionNav, type NavSection } from "@/components/layout/section-nav";
 import { AiAssistantCard } from "@/components/settings/ai-assistant-card";
@@ -541,6 +543,16 @@ export default function SettingsPage() {
                     status: quoteEmailStatus,
                     content: <EmailTemplateCard kind="soumission" />,
                   },
+                  {
+                    value: "copies",
+                    label: "En copie",
+                    content: (
+                      <div className="space-y-4">
+                        <SendCopiesCard kind="facture" />
+                        <SendCopiesCard kind="soumission" />
+                      </div>
+                    ),
+                  },
                 ]}
               />
             )}
@@ -570,6 +582,7 @@ export default function SettingsPage() {
                 tabs={[
                   { value: "main-doeuvre", label: "Main-d'œuvre", content: <LabourModeCard /> },
                   { value: "assignations", label: "Assignations", content: <AssignmentSettingsCard /> },
+                  { value: "horodateurs", label: "Horodateurs", content: <TimeClocksCard /> },
                   {
                     value: "lignes-automatiques",
                     label: "Lignes automatiques",

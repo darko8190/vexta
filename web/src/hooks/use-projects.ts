@@ -41,6 +41,9 @@ export interface ProjectFormValues {
   templateId?: string | null;
   priorityId?: string | null;
   responsibleEmployeeId?: string | null;
+  estimatedHours?: number | null;
+  /** On creation only: the job's tasks, each with the one person it goes to. */
+  tasks?: { description: string; employeeId: string | null }[];
 }
 
 export function useProjectsQuery(

@@ -24,6 +24,8 @@ import {
   type PunchStep,
 } from "@/hooks/use-timesheets";
 import { useProjectSettingsQuery } from "@/hooks/use-project-settings";
+import { useWorkTask } from "@/hooks/use-work-task";
+import { TaskPickerField } from "@/components/projects/detail/task-picker-field";
 import { ApiError } from "@/lib/api";
 import { formatDateOnly, todayIso } from "@/lib/dates";
 import { matchesSearch } from "@/lib/text-match";
@@ -105,11 +107,14 @@ export function ProjectTimesheetsSection({
   projectId,
   locked,
   taskId,
+  defaultTaskId,
 }: {
   projectId: string;
   locked?: boolean;
   /** Shows only what is attached to this task, and files new rows against it. */
   taskId?: string;
+  /** On the whole project: the task new lines start on — my punch's, or the one I am assigned. */
+  defaultTaskId?: string | null;
 }) {
   const { data, isLoading, isError, isPlaceholderData, error: loadError, refetch } = useTimesheetsQuery(projectId);
   const save = useSaveTimesheet(projectId);
@@ -180,7 +185,7 @@ export function ProjectTimesheetsSection({
 
   function addDraft() {
     nextUid.current += 1;
-    setDrafts((previous) => [...previous, { uid: `draft-${nextUid.current}`, values: blankValues(taskId, crew) }]);
+    setDrafts((previous) => [...previous, { uid: `draft-${nextUid.current}`, values: blankValues(taskId ?? defaultTaskId ?? undefined, crew) }]);
   }
 
   async function confirmDelete() {
@@ -505,13 +510,22 @@ export function PunchPanel({
   onFinished,
 }: {
   projectId: string;
-  taskId?: string;
+  /**
+   * The task the punch goes on, chosen by the page. Left out on the whole project: the panel
+   * then asks which task, when the project has any, starting on mine.
+   */
+  taskId?: string | null;
   entries: TimesheetEntry[];
   /** Called once the punch is ended: the work form opens on it. */
   onFinished?: () => void;
 }) {
   const { data: mine, isLoading } = useMyPunchQuery(projectId);
   const punch = usePunch(projectId);
+  const work = useWorkTask(projectId);
+  // Undefined until somebody picks: the default follows my assignment as it loads.
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const askTask = taskId === undefined && work.hasTasks;
+  const chosenTask = taskId !== undefined ? taskId : picked === undefined ? work.defaultTaskId : picked;
   const [now, setNow] = useState(() => Date.now());
   const running = mine?.punchState === "EnCours";
 
@@ -525,7 +539,7 @@ export function PunchPanel({
 
   async function step(next: PunchStep) {
     try {
-      await punch.mutateAsync({ step: next, id: mine?.id, projectTaskId: taskId ?? null });
+      await punch.mutateAsync({ step: next, id: mine?.id, projectTaskId: chosenTask ?? null });
       setNow(Date.now());
       if (next === "terminer") {
         toast.success("Punch terminé.");
@@ -556,6 +570,16 @@ export function PunchPanel({
           </p>
         )}
       </div>
+      {!elsewhere && !mine && askTask && (
+        <div className="w-full sm:order-last">
+          <TaskPickerField
+            id="punch-task"
+            projectId={projectId}
+            value={chosenTask ?? null}
+            onChange={(next) => setPicked(next)}
+          />
+        </div>
+      )}
       {!elsewhere && (
         <div className="flex flex-wrap gap-2">
           {!mine && (

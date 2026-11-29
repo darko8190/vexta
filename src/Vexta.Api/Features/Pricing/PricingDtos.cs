@@ -1,3 +1,4 @@
+using Vexta.Api.Domain;
 // Named after the policies and not after the folder on purpose: a namespace called
 // Features.Pricing shadows Common.Pricing inside every other Features.* file, which is where
 // the margin formulas are called from.
@@ -17,7 +18,8 @@ public record PricePolicyDto(
     /// <summary>In ascending order of where they start, which is the order they are read in.</summary>
     List<PricePolicyTierDto> Tiers,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    PricePolicyKind Kind = PricePolicyKind.Marge);
 
 /// <summary>
 /// One band: from this purchase price to that one, this margin. <see cref="ToAmount"/> is null
@@ -39,4 +41,10 @@ public record SavePricePolicyRequest(
     decimal MarginPercent,
     string? Description,
     bool IsDefault,
-    List<PricePolicyTierDto>? Tiers);
+    List<PricePolicyTierDto>? Tiers,
+    /// <summary>Null reads it from the bands: some is Paliers, none is Marge.</summary>
+    PricePolicyKind? Kind = null)
+{
+    public PricePolicyKind ResolvedKind =>
+        Kind is { } kind && Enum.IsDefined(kind) ? kind : Tiers is { Count: > 0 } ? PricePolicyKind.Paliers : PricePolicyKind.Marge;
+}

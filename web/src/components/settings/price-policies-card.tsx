@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useFieldArray, useForm, type UseFormReturn } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch, type UseFormReturn } from "react-hook-form";
 import * as z from "zod";
 import { toast } from "sonner";
 import { MoreHorizontal, Pencil, Plus, Star, Tags, Trash2 } from "lucide-react";
@@ -53,6 +53,12 @@ const PERCENT = /^\d+([.,]\d{1,3})?$/;
 const AMOUNT = /^\d+([.,]\d{1,2})?$/;
 
 /** "35" or "35,5" to a number. The form speaks with a comma; the API speaks with a dot. */
+const KINDS = [
+  { value: "Marge" as const, title: "Une marge", text: "Le même pourcentage sur tout." },
+  { value: "Paliers" as const, title: "Des paliers de marge", text: "Un pourcentage selon le coûtant : 60 % sous 5 $, 20 % au-dessus de 500 $." },
+  { value: "Produit" as const, title: "Le prix de la fiche du produit", text: "Chaque produit garde sa propre marge et son prix de vente." },
+];
+
 function toNumber(value: string): number {
   return Number(value.replace(/\s/g, "").replace(",", "."));
 }
@@ -60,13 +66,8 @@ function toNumber(value: string): number {
 const formSchema = z
   .object({
     name: z.string().trim().min(1, "Le nom est requis.").max(100, "100 caractères maximum."),
-    marginPercent: z
-      .string()
-      .trim()
-      .min(1, "La marge est requise.")
-      .refine((value) => PERCENT.test(value.replace(/\s/g, "")), {
-        message: "Écrivez un pourcentage, par exemple 35 ou 35,5.",
-      }),
+    kind: z.enum(["Marge", "Paliers", "Produit"]),
+    marginPercent: z.string().trim(),
     description: z.string().trim().max(500, "500 caractères maximum."),
     isDefault: z.boolean(),
     tiers: z.array(
@@ -81,6 +82,17 @@ const formSchema = z
   // Checked across the rows rather than one field at a time: a band is only right or wrong
   // next to its neighbours, and per-field rules cannot see the row above.
   .superRefine((values, context) => {
+    if (values.kind !== "Produit" && !PERCENT.test(values.marginPercent.replace(/\s/g, ""))) {
+      context.addIssue({
+        code: "custom",
+        path: ["marginPercent"],
+        message: values.marginPercent ? "Écrivez un pourcentage, par exemple 35 ou 35,5." : "La marge est requise.",
+      });
+    }
+    if (values.kind !== "Paliers") return;
+    if (values.tiers.length === 0) {
+      context.addIssue({ code: "custom", path: ["kind"], message: "Ajoutez au moins un palier." });
+    }
     const rows = values.tiers;
 
     rows.forEach((row, index) => {
@@ -158,6 +170,7 @@ function money(value: number): string {
 function toFormValues(policy?: PricePolicy): FormValues {
   return {
     name: policy?.name ?? "",
+    kind: policy?.kind ?? (policy && policy.tiers.length > 0 ? "Paliers" : "Marge"),
     marginPercent: policy ? percent(policy.marginPercent) : "",
     description: policy?.description ?? "",
     isDefault: policy?.isDefault ?? false,
@@ -340,6 +353,7 @@ function PolicyFormSheet({
   useEffect(() => {
     if (open) form.reset(toFormValues(policy));
   }, [open, policy, form]);
+  const kind = useWatch({ control: form.control, name: "kind" });
 
   async function onSubmit(values: FormValues) {
     try {
@@ -347,10 +361,11 @@ function PolicyFormSheet({
         id: policy?.id,
         values: {
           name: values.name,
-          marginPercent: toNumber(values.marginPercent),
+          kind: values.kind,
+          marginPercent: values.kind === "Produit" ? 0 : toNumber(values.marginPercent),
           description: values.description || null,
           isDefault: values.isDefault,
-          tiers: values.tiers.map((tier) => ({
+          tiers: (values.kind === "Paliers" ? values.tiers : []).map((tier) => ({
             fromAmount: toNumber(tier.from),
             toAmount: tier.to === "" ? null : toNumber(tier.to),
             marginPercent: toNumber(tier.marginPercent),
@@ -404,6 +419,35 @@ function PolicyFormSheet({
             />
 
             <Controller
+              name="kind"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel>Comment cette politique fixe le prix</FieldLabel>
+                  <div role="radiogroup" className="grid gap-2">
+                    {KINDS.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={field.value === option.value}
+                        onClick={() => field.onChange(option.value)}
+                        className={`rounded-lg border p-3 text-left text-sm transition-colors ${
+                          field.value === option.value ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"
+                        }`}
+                      >
+                        <span className="block font-medium text-foreground">{option.title}</span>
+                        <span className="text-muted-foreground">{option.text}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+
+            {kind !== "Produit" && (
+            <Controller
               name="marginPercent"
               control={form.control}
               render={({ field, fieldState }) => (
@@ -429,13 +473,16 @@ function PolicyFormSheet({
                 </Field>
               )}
             />
-            <FieldDescription>
-              Zéro est une politique valable : c&apos;est ainsi qu&apos;on facture au prix
-              coûtant les matériaux d&apos;un client. C&apos;est aussi la marge utilisée hors
-              des paliers ci-dessous.
-            </FieldDescription>
+            )}
+            {kind !== "Produit" && (
+              <FieldDescription>
+                Zéro est une politique valable : c&apos;est ainsi qu&apos;on facture au prix
+                coûtant les matériaux d&apos;un client.
+                {kind === "Paliers" && " C'est aussi la marge utilisée hors des paliers ci-dessous."}
+              </FieldDescription>
+            )}
 
-            <TierEditor form={form} />
+            {kind === "Paliers" && <TierEditor form={form} />}
 
             <Controller
               name="description"
@@ -520,6 +567,7 @@ export function PricePoliciesCard() {
         id: policy.id,
         values: {
           name: policy.name,
+          kind: policy.kind,
           marginPercent: policy.marginPercent,
           description: policy.description,
           isDefault: true,
@@ -623,7 +671,7 @@ export function PricePoliciesCard() {
                     )}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {percent(policy.marginPercent)} %
+                    {policy.kind === "Produit" ? "Prix du produit" : `${percent(policy.marginPercent)} %`}
                     {/* The bands, under the flat margin. A policy with bands whose list shows
                         only one percentage would be lying about what it charges. */}
                     {policy.tiers.length > 0 && (

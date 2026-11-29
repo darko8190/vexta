@@ -197,3 +197,30 @@ export function useMyAssetsQuery() {
     queryFn: () => api.get<MyAsset[]>("mon-espace/actifs"),
   });
 }
+
+/** The companies whose client file a new asset can go on. */
+export function useMyAssetCompaniesQuery(enabled = true) {
+  return useQuery({
+    queryKey: ["mon-espace", "actifs", "entreprises"],
+    queryFn: () => api.get<{ tenantId: string; companyName: string }[]>("mon-espace/actifs/entreprises"),
+    enabled,
+  });
+}
+
+export interface CreateMyAssetValues {
+  tenantId: string;
+  label: string;
+  make: string | null;
+  model: string | null;
+  year: number | null;
+  serialNumber: string | null;
+  notes: string | null;
+}
+
+export function useCreateMyAsset() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (values: CreateMyAssetValues) => api.post("mon-espace/actifs", values),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["mon-espace", "actifs"] }),
+  });
+}

@@ -293,6 +293,9 @@ function PublicContentForm({ settings, onDone }: Done & { settings: PublicPageSe
   const [acceptsOrders, setAcceptsOrders] = useState(settings.acceptsOrders);
   const [showJobs, setShowJobs] = useState(settings.showJobs);
   const [showForms, setShowForms] = useState(settings.showForms);
+  const [orderPickup, setOrderPickup] = useState(settings.orderPickup ?? true);
+  const [orderLocalDelivery, setOrderLocalDelivery] = useState(settings.orderLocalDelivery ?? false);
+  const [orderShipping, setOrderShipping] = useState(settings.orderShipping ?? false);
   const { run, pending } = usePublicPagePart(settings, onDone);
 
   const options = [
@@ -335,7 +338,16 @@ function PublicContentForm({ settings, onDone }: Done & { settings: PublicPageSe
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        void run({ showProducts, acceptsOrders, showJobs, showForms, requiresOnlinePayment: acceptsOrders && settings.requiresOnlinePayment });
+        void run({
+          showProducts,
+          acceptsOrders,
+          showJobs,
+          showForms,
+          requiresOnlinePayment: acceptsOrders && settings.requiresOnlinePayment,
+          orderPickup,
+          orderLocalDelivery,
+          orderShipping,
+        });
       }}
     >
       <FieldGroup>
@@ -353,6 +365,24 @@ function PublicContentForm({ settings, onDone }: Done & { settings: PublicPageSe
             </div>
           </Field>
         ))}
+        {acceptsOrders && (
+          <Field>
+            <FieldLabel>Comment vos commandes se rendent-elles au client ?</FieldLabel>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {[
+                { id: "guide-order-pickup", label: "Ramassage en magasin", checked: orderPickup, set: setOrderPickup },
+                { id: "guide-order-delivery", label: "Livraison locale", checked: orderLocalDelivery, set: setOrderLocalDelivery },
+                { id: "guide-order-shipping", label: "Expédition", checked: orderShipping, set: setOrderShipping },
+              ].map((option) => (
+                <label key={option.id} className="flex items-center gap-2 text-sm text-foreground">
+                  <Checkbox id={option.id} checked={option.checked} onCheckedChange={(value) => option.set(value === true)} />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+            <FieldDescription>Le client choisit parmi celles-ci. Un produit peut en retirer une dans sa fiche.</FieldDescription>
+          </Field>
+        )}
         <div>
           <SaveButton pending={pending} />
         </div>

@@ -63,14 +63,32 @@ function write(key: string, value: string | null) {
   window.dispatchEvent(new Event(EVENT));
 }
 
-/** Rows or cards for one list. */
+/** The phone width, under Tailwind's md breakpoint. */
+const PHONE = "(max-width: 767px)";
+
+function subscribePhone(callback: () => void) {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+}
+
+/**
+ * Rows or cards for one list. Until somebody chooses, a phone gets cards — a table that wide
+ * only scrolls sideways there — and a larger screen gets the list.
+ */
 export function useViewStyle(id: string): [ViewStyle, (value: ViewStyle) => void] {
   const raw = useSyncExternalStore(
     subscribe,
     () => read(`vexta.table-view.${id}`),
     () => null,
   );
-  return [raw === "cartes" ? "cartes" : "liste", (value) => write(`vexta.table-view.${id}`, value)];
+  const phone = useSyncExternalStore(
+    subscribePhone,
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+  const view: ViewStyle = raw === "cartes" || raw === "liste" ? raw : phone ? "cartes" : "liste";
+  return [view, (value) => write(`vexta.table-view.${id}`, value)];
 }
 
 /** Which fields the cards of one list show, in what order. */

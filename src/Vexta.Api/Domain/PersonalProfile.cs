@@ -36,8 +36,12 @@ public class PersonalProfile
 
     // ---- Where they are, which is half of whether a posting is realistic ----
 
+    /// <summary>The street line, given at sign-up or on the CV. Not printed on the CV itself.</summary>
+    public string? Line1 { get; set; }
+    public string? Line2 { get; set; }
     public string? City { get; set; }
     public string? Province { get; set; }
+    public string? PostalCode { get; set; }
     public string? Country { get; set; }
 
     /// <summary>When they could start. Null for "right away", which is what most people mean.</summary>

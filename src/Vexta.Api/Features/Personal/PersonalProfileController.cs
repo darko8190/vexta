@@ -76,6 +76,12 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
         profile.City = Clean(request.City);
         profile.Province = Clean(request.Province);
         profile.Country = Clean(request.Country);
+        if (request.AddressIncluded)
+        {
+            profile.Line1 = Clean(request.Line1);
+            profile.Line2 = Clean(request.Line2);
+            profile.PostalCode = Clean(request.PostalCode)?.ToUpperInvariant();
+        }
         profile.AvailableFrom = request.AvailableFrom;
         profile.Skills = Clean(request.Skills);
         profile.SpokenLanguages = Clean(request.SpokenLanguages);
@@ -276,7 +282,10 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
             profile is not null && CvModel.From(firstName, lastName, email, profile, null).HasContent,
             profile?.UpdatedAt,
             profile?.SpokenLanguages,
-            profile?.WrittenLanguages);
+            profile?.WrittenLanguages,
+            profile?.Line1,
+            profile?.Line2,
+            profile?.PostalCode);
     }
 
     private static string? Problem(SavePersonalProfileRequest r)

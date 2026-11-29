@@ -20,9 +20,12 @@ import { ex } from "@/lib/placeholders";
 export function CompanyAddressFields<T extends FieldValues & CompanyAddressValues>({
   form,
   idPrefix,
+  personal = false,
 }: {
   form: UseFormReturn<T>;
   idPrefix: string;
+  /** A person's own address: no business number to ask for. */
+  personal?: boolean;
 }) {
   // The field names are known to exist by the constraint on T, but react-hook-form resolves
   // FieldPath<T> structurally and cannot see that from inside a generic, so each one is named
@@ -42,7 +45,7 @@ export function CompanyAddressFields<T extends FieldValues & CompanyAddressValue
 
   return (
     <>
-      <Controller
+      {!personal && <Controller
         name={name.businessNumber}
         control={form.control}
         render={({ field }) => (
@@ -51,7 +54,7 @@ export function CompanyAddressFields<T extends FieldValues & CompanyAddressValue
             <Input {...field} value={field.value ?? ""} id={`${idPrefix}-neq`} placeholder={ex("1234567890")} />
           </Field>
         )}
-      />
+      />}
 
       <Controller
         name={name.line1}

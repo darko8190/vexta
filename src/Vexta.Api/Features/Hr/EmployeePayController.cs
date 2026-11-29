@@ -40,7 +40,8 @@ public class EmployeePayController(VextaDbContext db, ICurrentUserService curren
         var currentId = rows.FirstOrDefault(w => w.EffectiveOn <= today)?.Id;
 
         return Ok(rows
-            .Select(w => new EmployeeWageDto(w.Id, w.EffectiveOn, w.Kind, w.Amount, w.Note, w.Id == currentId))
+            .Select(w => new EmployeeWageDto(
+                w.Id, w.EffectiveOn, w.Kind, w.Amount, w.Note, w.Id == currentId, w.ClassificationStepId, w.ClassificationLabel))
             .ToList());
     }
 
@@ -51,8 +52,29 @@ public class EmployeePayController(VextaDbContext db, ICurrentUserService curren
     {
         if (currentUser.TenantId is not { } tenantId) return Forbid();
 
-        if (request.Amount <= 0) return BadRequest(new { message = "Le montant doit être supérieur à zéro." });
-        if (request.Amount > 10_000_000m) return BadRequest(new { message = "Ce montant dépasse ce qu'un salaire peut valoir." });
+        // A classement takes its step's hourly wage unless one is typed over it.
+        var amount = request.Amount;
+        string? classificationLabel = null;
+        if (request.Kind == WageKind.Classement)
+        {
+            var step = request.ClassificationStepId is { } stepId
+                ? await db.WageClassificationSteps.AsNoTracking()
+                    .Where(s => s.Id == stepId)
+                    .Select(s => new { s.Name, s.Wage, Classification = s.Classification!.Name })
+                    .FirstOrDefaultAsync(ct)
+                : null;
+            if (step is null) return BadRequest(new { message = "Choisissez un classement et son échelon." });
+
+            classificationLabel = $"{step.Classification} — {step.Name}";
+            if (amount <= 0) amount = step.Wage ?? 0;
+            if (amount <= 0)
+            {
+                return BadRequest(new { message = "Cet échelon n'a pas de salaire : indiquez le taux horaire, ou ajoutez-le au classement." });
+            }
+        }
+
+        if (amount <= 0) return BadRequest(new { message = "Le montant doit être supérieur à zéro." });
+        if (amount > 10_000_000m) return BadRequest(new { message = "Ce montant dépasse ce qu'un salaire peut valoir." });
         if (!await db.Employees.AnyAsync(e => e.Id == employeeId, ct))
         {
             return NotFound(new { message = "Cet employé n'existe plus." });
@@ -71,7 +93,9 @@ public class EmployeePayController(VextaDbContext db, ICurrentUserService curren
             EmployeeId = employeeId,
             EffectiveOn = request.EffectiveOn,
             Kind = request.Kind,
-            Amount = request.Amount,
+            Amount = amount,
+            ClassificationStepId = request.Kind == WageKind.Classement ? request.ClassificationStepId : null,
+            ClassificationLabel = classificationLabel,
             Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
             CreatedByUserId = currentUser.UserId
         };
@@ -89,7 +113,8 @@ public class EmployeePayController(VextaDbContext db, ICurrentUserService curren
             .FirstOrDefaultAsync(ct);
 
         return Ok(new EmployeeWageDto(
-            wage.Id, wage.EffectiveOn, wage.Kind, wage.Amount, wage.Note, current == wage.Id));
+            wage.Id, wage.EffectiveOn, wage.Kind, wage.Amount, wage.Note, current == wage.Id,
+            wage.ClassificationStepId, wage.ClassificationLabel));
     }
 
     /// <summary>

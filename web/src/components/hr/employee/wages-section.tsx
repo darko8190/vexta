@@ -23,6 +23,7 @@ import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
 import { useAddWage, useDeleteWage, useWagesQuery } from "@/hooks/use-employee-file";
+import { useWageClassificationsQuery } from "@/hooks/use-wage-classifications";
 import { ApiError } from "@/lib/api";
 import { formatDateOnly, todayIso } from "@/lib/dates";
 import { wageKindLabels } from "@/lib/labels";
@@ -47,17 +48,38 @@ function WageSheet({
   const [kind, setKind] = useState<WageKind>("Horaire");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  // A classement: the company's scales from Paramètres, one step chosen.
+  const { data: classifications } = useWageClassificationsQuery(open);
+  const [classificationId, setClassificationId] = useState<string | null>(null);
+  const [stepId, setStepId] = useState<string | null>(null);
+  const classification = classifications?.find((item) => item.id === classificationId);
+  const step = classification?.steps.find((item) => item.id === stepId);
 
   async function onSubmit() {
-    const value = Number(amount.replace(",", "."));
+    const value = amount.trim() ? Number(amount.replace(",", ".")) : 0;
 
-    if (!Number.isFinite(value) || value <= 0) {
+    if (kind === "Classement") {
+      if (!step) {
+        toast.error("Choisissez un classement et son échelon.");
+        return;
+      }
+      if (!Number.isFinite(value) || value < 0 || (value === 0 && !step.wage)) {
+        toast.error("Cet échelon n'a pas de salaire : indiquez le taux horaire.");
+        return;
+      }
+    } else if (!Number.isFinite(value) || value <= 0) {
       toast.error("Entrez un montant supérieur à zéro.");
       return;
     }
 
     try {
-      await add.mutateAsync({ effectiveOn, kind, amount: value, note: note.trim() || null });
+      await add.mutateAsync({
+        effectiveOn,
+        kind,
+        amount: value,
+        note: note.trim() || null,
+        classificationStepId: kind === "Classement" ? (step?.id ?? null) : null,
+      });
       toast.success("Taux enregistré.");
       onOpenChange(false);
     } catch (error) {
@@ -107,17 +129,88 @@ function WageSheet({
               </Select>
             </Field>
 
+            {kind === "Classement" && (
+              <>
+                <Field>
+                  <FieldLabel htmlFor="wage-classification">Classement</FieldLabel>
+                  <Select
+                    value={classificationId}
+                    onValueChange={(value) => {
+                      setClassificationId(value as string | null);
+                      setStepId(null);
+                    }}
+                  >
+                    <SelectTrigger id="wage-classification" className="w-full">
+                      <SelectValue placeholder="Choisir un classement">
+                        {(value: string | null) =>
+                          classifications?.find((item) => item.id === value)?.name ?? "Choisir un classement"
+                        }
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(classifications ?? []).map((item) => (
+                        <SelectItem key={item.id} value={item.id}>
+                          {item.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {classifications && classifications.length === 0 && (
+                    <FieldDescription>
+                      Aucun classement : créez-en dans Paramètres › Taux › Classements.
+                    </FieldDescription>
+                  )}
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="wage-step">Échelon</FieldLabel>
+                  <Select value={stepId} onValueChange={(value) => setStepId(value as string | null)} disabled={!classification}>
+                    <SelectTrigger id="wage-step" className="w-full">
+                      <SelectValue placeholder="Choisir un échelon">
+                        {(value: string | null) => {
+                          const found = classification?.steps.find((item) => item.id === value);
+                          return found
+                            ? `${found.name}${found.wage != null ? ` — ${formatAmount(found.wage)} / h` : ""}`
+                            : "Choisir un échelon";
+                        }}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(classification?.steps ?? []).map((item) => (
+                        <SelectItem key={item.id} value={item.id}>
+                          {item.name}
+                          {item.wage != null ? ` — ${formatAmount(item.wage)} / h` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </>
+            )}
+
             <Field>
               <FieldLabel htmlFor="wage-amount">
-                {kind === "Horaire" ? "Montant par heure" : "Montant par année"}
+                {kind === "Annuel"
+                  ? "Montant par année"
+                  : kind === "Classement"
+                    ? "Montant par heure (optionnel)"
+                    : "Montant par heure"}
               </FieldLabel>
               <Input
                 id="wage-amount"
                 inputMode="decimal"
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
-                placeholder={kind === "Horaire" ? ex("32,50") : ex("68 000")}
+                placeholder={
+                  kind === "Annuel"
+                    ? ex("68 000")
+                    : kind === "Classement" && step?.wage != null
+                      ? String(step.wage).replace(".", ",")
+                      : ex("32,50")
+                }
               />
+              {kind === "Classement" && (
+                <FieldDescription>Laissé vide, c&apos;est le salaire de l&apos;échelon.</FieldDescription>
+              )}
             </Field>
 
             <Field>
@@ -186,7 +279,7 @@ export function WagesSection({ employeeId }: { employeeId: string }) {
           <h2 className="text-base font-semibold text-foreground">Salaires</h2>
           <p className="text-sm text-muted-foreground">
             {current
-              ? `Aujourd'hui : ${formatAmount(current.amount)} ${current.kind === "Horaire" ? "de l'heure" : "par année"}.`
+              ? `Aujourd'hui : ${formatAmount(current.amount)} ${current.kind === "Annuel" ? "par année" : "de l'heure"}${current.classificationLabel ? ` (${current.classificationLabel})` : ""}.`
               : "Aucun taux en vigueur."}
           </p>
         </div>
@@ -226,6 +319,7 @@ export function WagesSection({ employeeId }: { employeeId: string }) {
                     {formatAmount(wage.amount)}
                   </span>
                   <Badge variant="secondary">{wageKindLabels[wage.kind]}</Badge>
+                  {wage.classificationLabel && <Badge variant="outline">{wage.classificationLabel}</Badge>}
                   {wage.isCurrent && <Badge variant="default">En vigueur</Badge>}
                 </div>
                 <p className="mt-0.5 text-sm text-muted-foreground">

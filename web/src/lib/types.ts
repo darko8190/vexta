@@ -1653,6 +1653,10 @@ export interface PersonalProfile {
   /** Languages they speak, and the ones they write — one per line or separated by commas. */
   spokenLanguages: string | null;
   writtenLanguages: string | null;
+  /** The street address, kept off the printed CV. */
+  line1?: string | null;
+  line2?: string | null;
+  postalCode?: string | null;
   resumeMediaAssetId: string | null;
   resumeFileName: string | null;
   experiences: PersonalExperience[];
@@ -1689,6 +1693,11 @@ export interface PersonalEducation {
 
 export interface SavePersonalProfileValues {
   phone: string | null;
+  line1?: string | null;
+  line2?: string | null;
+  postalCode?: string | null;
+  /** Sent with the three above, so a screen that does not show them leaves them alone. */
+  addressIncluded?: boolean;
   headline: string | null;
   summary: string | null;
   city: string | null;
@@ -1752,6 +1761,8 @@ export interface PublicFormField {
   isRequired: boolean;
   /** The offered answers for a Choix or MultiChoix, one per line. */
   options: string | null;
+  /** What the answer fills on a client file ("Prenom", "Courriel", "AdresseRue"…), when anything. */
+  target?: string;
 }
 
 /**
@@ -2532,7 +2543,7 @@ export interface ReceiptScanAvailability {
 
 // ---- La fiche de l'employé ----
 
-export type WageKind = "Horaire" | "Annuel";
+export type WageKind = "Horaire" | "Annuel" | "Classement";
 
 export type LeaveKind = "Vacances" | "Maladie" | "SansSolde" | "Parental" | "BanqueHeures" | "Autre";
 
@@ -2602,13 +2613,18 @@ export interface EmployeeWage {
   amount: number;
   note: string | null;
   isCurrent: boolean;
+  /** For a Classement: the step, and its name as it read when the rate was set. */
+  classificationStepId?: string | null;
+  classificationLabel?: string | null;
 }
 
 export interface SaveEmployeeWageValues {
   effectiveOn: string;
   kind: WageKind;
+  /** For a Classement, 0 takes the step's wage. */
   amount: number;
   note: string | null;
+  classificationStepId?: string | null;
 }
 
 export interface HourBankEntry {

@@ -64,7 +64,8 @@ export function usePublicFormFill<T>(
             .split("\n")
             .map((option) => option.trim())
             .filter(Boolean),
-          target: "Aucun",
+          // Kept so the visitor's own details can be put in (« utiliser mes informations »).
+          target: (field.target ?? "Aucun") as FormField["target"],
           sortOrder: 0,
         })),
       );

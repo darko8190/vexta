@@ -129,7 +129,10 @@ public class ClientCatalogController(VextaDbContext db, ICurrentUserService curr
         if (catalog is null) return NotFound();
 
         var ids = (request.ProductIds ?? []).Distinct().ToList();
-        var known = await db.Products.Where(p => ids.Contains(p.Id) && !p.IsParent).Select(p => p.Id).ToListAsync(ct);
+        // A parent is not sold itself: picking one adds its variants.
+        var known = await db.Products
+            .Where(p => !p.IsParent && (ids.Contains(p.Id) || (p.ParentProductId != null && ids.Contains(p.ParentProductId.Value))))
+            .Select(p => p.Id).ToListAsync(ct);
         var already = await db.ClientCatalogItems.Where(i => i.ClientId == clientId && known.Contains(i.ProductId))
             .Select(i => i.ProductId).ToListAsync(ct);
 
@@ -249,7 +252,12 @@ public static class ClientCatalogs
         if (catalog.Mode == ClientCatalogMode.Categories)
         {
             var categories = catalog.CategoryIds;
-            products = products.Where(p => p.CategoryId != null && categories.Contains(p.CategoryId.Value));
+            // A variant belongs to its parent's category when it has none of its own: variants
+            // made before they copied their parent carry no category at all.
+            products = products.Where(p =>
+                (p.CategoryId != null && categories.Contains(p.CategoryId.Value))
+                || (p.CategoryId == null && p.ParentProduct != null && p.ParentProduct.CategoryId != null
+                    && categories.Contains(p.ParentProduct.CategoryId.Value)));
         }
 
         var wanted = await products.Select(p => p.Id).ToListAsync(ct);

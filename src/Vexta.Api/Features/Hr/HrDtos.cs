@@ -64,9 +64,13 @@ public record EmployeeWageDto(
     WageKind Kind,
     decimal Amount,
     string? Note,
-    bool IsCurrent);
+    bool IsCurrent,
+    Guid? ClassificationStepId = null,
+    string? ClassificationLabel = null);
 
-public record SaveEmployeeWageRequest(DateOnly EffectiveOn, WageKind Kind, decimal Amount, string? Note);
+/// <param name="ClassificationStepId">For a Classement: the step. The amount may then be left at 0 to take the step's wage.</param>
+public record SaveEmployeeWageRequest(
+    DateOnly EffectiveOn, WageKind Kind, decimal Amount, string? Note, Guid? ClassificationStepId = null);
 
 // ---- Banque d'heures ----
 

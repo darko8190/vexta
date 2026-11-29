@@ -233,7 +233,10 @@ public class R2StorageService(IPlatformSettingsService settings) : IR2StorageSer
                 BucketName = config.Bucket,
                 Key = objectKey,
                 InputStream = stream,
-                ContentType = contentType
+                ContentType = contentType,
+                // R2 does not take the streaming SigV4 signature the SDK uses by default.
+                DisablePayloadSigning = true,
+                DisableDefaultChecksumValidation = true
             },
             ct);
     }
@@ -250,7 +253,10 @@ public class R2StorageService(IPlatformSettingsService settings) : IR2StorageSer
             BucketName = config.Bucket,
             Key = objectKey,
             InputStream = stream,
-            ContentType = contentType
+            ContentType = contentType,
+            // R2 does not take the streaming SigV4 signature the SDK uses by default.
+            DisablePayloadSigning = true,
+            DisableDefaultChecksumValidation = true
         };
         if (!string.IsNullOrEmpty(contentEncoding))
         {

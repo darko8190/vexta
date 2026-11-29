@@ -379,6 +379,7 @@ export const employmentTypeLabels: Record<EmploymentType, string> = {
 export const wageKindLabels: Record<WageKind, string> = {
   Horaire: "Taux horaire",
   Annuel: "Salaire annuel",
+  Classement: "Classement de travaux",
 };
 
 export const leaveKindLabels: Record<LeaveKind, string> = {

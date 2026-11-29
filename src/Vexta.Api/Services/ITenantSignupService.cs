@@ -372,6 +372,23 @@ public class TenantSignupService(
 
         if (kind == TenantKind.Personal)
         {
+            // The address given at sign-up starts the person's CV, and is what « utiliser mes
+            // informations » fills a company's form with.
+            if (profile is not null && !string.IsNullOrWhiteSpace(profile.Line1))
+            {
+                db.PersonalProfiles.Add(new PersonalProfile
+                {
+                    UserId = user.Id,
+                    Line1 = profile.Line1.Trim(),
+                    Line2 = Trimmed(profile.Line2),
+                    City = Trimmed(profile.City),
+                    Province = Trimmed(profile.Province),
+                    PostalCode = Trimmed(profile.PostalCode)?.ToUpperInvariant(),
+                    Country = Trimmed(profile.Country)
+                });
+                await db.SaveChangesAsync(ct);
+            }
+
             // Free: no Stripe customer, no checkout, nothing to pay. The caller signs them in.
             user.Tenant = tenant;
             return TenantSignupResult.Free(user);

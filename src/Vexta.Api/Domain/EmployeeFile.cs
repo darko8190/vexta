@@ -79,7 +79,14 @@ public enum WageKind
     Horaire = 0,
 
     /// <summary>Paid a fixed amount per year. The rate is the annual salary.</summary>
-    Annuel = 1
+    Annuel = 1,
+
+    /// <summary>
+    /// Paid by a step of one of the company's work classifications (Paramètres). The step's
+    /// hourly wage is copied into the amount when the rate is set, like any rate: the scale
+    /// changing next year does not rewrite what was paid this year.
+    /// </summary>
+    Classement = 2
 }
 
 /// <summary>
@@ -101,8 +108,15 @@ public class EmployeeWage
 
     public WageKind Kind { get; set; } = WageKind.Horaire;
 
-    /// <summary>Dollars: per hour when Horaire, per year when Annuel.</summary>
+    /// <summary>Dollars: per hour when Horaire or Classement, per year when Annuel.</summary>
     public decimal Amount { get; set; }
+
+    /// <summary>The classification step, for <see cref="WageKind.Classement"/>.</summary>
+    public Guid? ClassificationStepId { get; set; }
+    public WageClassificationStep? ClassificationStep { get; set; }
+
+    /// <summary>"Électricien — Compagnon", copied so the history reads the same if the scale is renamed.</summary>
+    public string? ClassificationLabel { get; set; }
 
     /// <summary>Why it changed — "Révision annuelle", "Promotion contremaître".</summary>
     public string? Note { get; set; }

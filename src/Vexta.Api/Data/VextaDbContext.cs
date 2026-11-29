@@ -605,6 +605,9 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
 
             e.Property(w => w.Amount).HasPrecision(14, 2);
             e.Property(w => w.Note).HasMaxLength(300);
+            e.Property(w => w.ClassificationLabel).HasMaxLength(250);
+            e.HasOne(w => w.ClassificationStep).WithMany()
+                .HasForeignKey(w => w.ClassificationStepId).OnDelete(DeleteBehavior.SetNull);
 
             // Read as "the rate in force on this day", which is a descending scan by date.
             e.HasIndex(w => new { w.TenantId, w.EmployeeId, w.EffectiveOn });
@@ -1802,6 +1805,9 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
         builder.Entity<PersonalProfile>(e =>
         {
             e.HasKey(p => p.UserId);
+            e.Property(p => p.Line1).HasMaxLength(200);
+            e.Property(p => p.Line2).HasMaxLength(200);
+            e.Property(p => p.PostalCode).HasMaxLength(20);
 
             // Cascade from the account: a CV is the person's, and it goes when the account does.
             e.HasOne(p => p.User).WithOne()

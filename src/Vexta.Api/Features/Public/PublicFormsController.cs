@@ -293,7 +293,7 @@ public class PublicFormsController(
             .Where(f => f.FormTemplateId == formId)
             .OrderBy(f => f.SortOrder)
             .Select(f => new PublicFormFieldDto(
-                f.Id, f.Label, f.HelpText, f.Type, f.IsRequired, f.Options))
+                f.Id, f.Label, f.HelpText, f.Type, f.IsRequired, f.Options, f.Target))
             .ToListAsync(ct);
 
     /// <summary>

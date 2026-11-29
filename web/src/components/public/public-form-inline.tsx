@@ -8,6 +8,7 @@ import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { AnswerField } from "@/components/forms/fill-form-sheet";
 import { SignInToFill } from "@/components/public/public-account-bar";
+import { UseMyInfoButton } from "@/components/public/use-my-info-button";
 import { usePublicFormFill } from "@/components/public/use-public-form";
 import { useAuth } from "@/lib/auth-context";
 import type { PublicForm, PublicPageForm } from "@/lib/types";
@@ -70,6 +71,7 @@ export function PublicFormInline({
           <SignInToFill back={`/e/${encodeURIComponent(slug)}`} createsAccount={fill.createsAccount} />
         ) : (
           <FieldGroup>
+            <UseMyInfoButton fields={fields ?? []} onFill={fill.setAnswer} />
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>

@@ -311,7 +311,17 @@ function RegisterForm({
               />
             )}
 
-            {!isPersonal && <CompanyAddressFields form={form} idPrefix="reg" />}
+            {isPersonal ? (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Votre adresse (optionnelle) : elle s&apos;ajoute à votre CV et remplit pour vous les formulaires des
+                  entreprises.
+                </p>
+                <CompanyAddressFields form={form} idPrefix="reg" personal />
+              </>
+            ) : (
+              <CompanyAddressFields form={form} idPrefix="reg" />
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <Controller

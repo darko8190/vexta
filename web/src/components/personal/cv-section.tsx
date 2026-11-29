@@ -30,6 +30,9 @@ const formSchema = z.object({
   phone: z.string().trim().max(40, "40 caractères maximum."),
   headline: z.string().trim().max(200, "200 caractères maximum."),
   summary: z.string().trim().max(4000, "4000 caractères maximum."),
+  line1: z.string().trim().max(200, "200 caractères maximum."),
+  line2: z.string().trim().max(200, "200 caractères maximum."),
+  postalCode: z.string().trim().max(20, "20 caractères maximum."),
   city: z.string().trim().max(100, "100 caractères maximum."),
   province: z.string().trim().max(80, "80 caractères maximum."),
   country: z.string().trim().max(80, "80 caractères maximum."),
@@ -75,6 +78,9 @@ function toFormValues(profile?: PersonalProfile): FormValues {
     phone: profile?.phone ?? "",
     headline: profile?.headline ?? "",
     summary: profile?.summary ?? "",
+    line1: profile?.line1 ?? "",
+    line2: profile?.line2 ?? "",
+    postalCode: profile?.postalCode ?? "",
     city: profile?.city ?? "",
     province: profile?.province ?? "",
     country: profile?.country ?? defaultCountryName,
@@ -137,6 +143,10 @@ export function CvSection() {
         phone: values.phone || null,
         headline: values.headline || null,
         summary: values.summary || null,
+        line1: values.line1 || null,
+        line2: values.line2 || null,
+        postalCode: values.postalCode || null,
+        addressIncluded: true,
         city: values.city || null,
         province: values.province || null,
         country: values.country || null,
@@ -280,6 +290,47 @@ export function CvSection() {
                 </Field>
               )}
             />
+
+            {/* The street address is not printed on the CV: it fills company forms for them. */}
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Controller
+                name="line1"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid} className="sm:col-span-2">
+                    <FieldLabel htmlFor="cv-line1">Adresse</FieldLabel>
+                    <Input {...field} id="cv-line1" placeholder={ex("123 rue Principale")} aria-invalid={fieldState.invalid} />
+                    {fieldState.invalid ? (
+                      <FieldError errors={[fieldState.error]} />
+                    ) : (
+                      <FieldDescription>Pas imprimée sur le CV : elle remplit pour vous les formulaires des entreprises.</FieldDescription>
+                    )}
+                  </Field>
+                )}
+              />
+              <Controller
+                name="postalCode"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="cv-postal">Code postal</FieldLabel>
+                    <Input {...field} id="cv-postal" placeholder={ex("G6V 1A1")} aria-invalid={fieldState.invalid} />
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+              <Controller
+                name="line2"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid} className="sm:col-span-3">
+                    <FieldLabel htmlFor="cv-line2">Appartement, bureau</FieldLabel>
+                    <Input {...field} id="cv-line2" aria-invalid={fieldState.invalid} />
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+            </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
               <Controller

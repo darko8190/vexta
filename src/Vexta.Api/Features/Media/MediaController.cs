@@ -18,7 +18,8 @@ namespace Vexta.Api.Features.Media;
 public partial class MediaController(
     VextaDbContext db,
     ICurrentUserService currentUser,
-    IR2StorageService storage) : ControllerBase
+    IR2StorageService storage,
+    ILogger<MediaController> logger) : ControllerBase
 {
     private const long MaxBytes = 50L * 1024 * 1024;
     private const int MaxFileNameLength = 200;
@@ -163,6 +164,14 @@ public partial class MediaController(
         catch (InvalidOperationException ex)
         {
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = ex.Message });
+        }
+        catch (Amazon.Runtime.AmazonServiceException ex)
+        {
+            logger.LogError(ex, "Relais du fichier {Key} vers R2 refusé.", objectKey);
+            return StatusCode(StatusCodes.Status502BadGateway, new
+            {
+                message = $"Le stockage a refusé le fichier ({ex.ErrorCode ?? ex.StatusCode.ToString()})."
+            });
         }
 
         return NoContent();

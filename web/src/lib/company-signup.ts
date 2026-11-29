@@ -59,7 +59,8 @@ export const emptyCompanyAddress = (country: string): CompanyAddressValues => ({
  * refuses a blank one, so sending blanks would turn "we did not ask" into "they left it empty".
  */
 export function companyProfileFrom(values: CompanyAddressValues, isPersonal: boolean) {
-  if (isPersonal) return null;
+  // A person's address is optional: it starts their CV and fills company forms for them.
+  if (isPersonal && values.line1.trim().length === 0) return null;
   return {
     line1: values.line1.trim(),
     line2: values.line2.trim() || null,
@@ -67,6 +68,6 @@ export function companyProfileFrom(values: CompanyAddressValues, isPersonal: boo
     province: values.province.trim() || null,
     postalCode: values.postalCode.trim(),
     country: values.country.trim(),
-    businessNumber: values.businessNumber.trim() || null,
+    businessNumber: isPersonal ? null : values.businessNumber.trim() || null,
   };
 }

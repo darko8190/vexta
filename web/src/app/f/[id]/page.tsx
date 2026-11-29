@@ -10,6 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { AnswerField } from "@/components/forms/fill-form-sheet";
 import { BrandTheme } from "@/components/layout/brand-theme";
 import { SignInToFill } from "@/components/public/public-account-bar";
+import { UseMyInfoButton } from "@/components/public/use-my-info-button";
 import { usePublicFormFill } from "@/components/public/use-public-form";
 import { useAuth } from "@/lib/auth-context";
 import type { SharedForm } from "@/lib/types";
@@ -126,6 +127,7 @@ function SharedFormContent() {
                       void fill.send();
                     }}
                   >
+                    <UseMyInfoButton fields={fields ?? []} onFill={fill.setAnswer} />
                     <FieldGroup>
                       {(fields ?? []).map((field) => (
                         <AnswerField

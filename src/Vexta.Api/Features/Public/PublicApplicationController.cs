@@ -72,7 +72,9 @@ public record PublicFormFieldDto(
     FormFieldType Type,
     bool IsRequired,
     /// <summary>The offered answers for a Choix or MultiChoix, one per line.</summary>
-    string? Options);
+    string? Options,
+    /// <summary>What the answer fills on a client file — lets a visitor's own details be put in.</summary>
+    FormFieldTarget Target = FormFieldTarget.Aucun);
 
 public record PublicApplicationAnswer(Guid FieldId, string? Value);
 

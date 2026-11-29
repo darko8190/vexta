@@ -17,6 +17,7 @@ import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { AnswerField } from "@/components/forms/fill-form-sheet";
 import { SignInToFill } from "@/components/public/public-account-bar";
+import { UseMyInfoButton } from "@/components/public/use-my-info-button";
 import { useAuth } from "@/lib/auth-context";
 import { usePublicFormFill } from "@/components/public/use-public-form";
 import type { PublicForm, PublicPageForm } from "@/lib/types";
@@ -91,6 +92,7 @@ export function PublicFormDialog({ slug, form }: { slug: string; form: PublicPag
             </div>
           ) : (
             <FieldGroup>
+              <UseMyInfoButton fields={fields ?? []} onFill={fill.setAnswer} />
               {error && (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>

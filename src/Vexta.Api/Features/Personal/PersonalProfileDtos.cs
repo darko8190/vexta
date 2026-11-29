@@ -37,7 +37,10 @@ public record PersonalProfileDto(
     bool HasContent,
     DateTimeOffset? UpdatedAt,
     string? SpokenLanguages = null,
-    string? WrittenLanguages = null);
+    string? WrittenLanguages = null,
+    string? Line1 = null,
+    string? Line2 = null,
+    string? PostalCode = null);
 
 public record PersonalExperienceDto(
     Guid Id,
@@ -77,7 +80,12 @@ public record SavePersonalProfileRequest(
     List<SavePersonalExperienceRequest>? Experiences,
     List<SavePersonalEducationRequest>? Education,
     string? SpokenLanguages = null,
-    string? WrittenLanguages = null);
+    string? WrittenLanguages = null,
+    /// <summary>Null leaves the street address as it was: older screens do not send it.</summary>
+    string? Line1 = null,
+    string? Line2 = null,
+    string? PostalCode = null,
+    bool AddressIncluded = false);
 
 public record SavePersonalExperienceRequest(
     string Title,

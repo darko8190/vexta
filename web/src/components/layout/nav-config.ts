@@ -12,6 +12,7 @@
   ClipboardPen,
   Clock,
   FileText,
+  Scale,
   FileUser,
   FolderKanban,
   Inbox,
@@ -119,9 +120,11 @@ const tenantAdminNav: NavItem[] = [
  * here would open screens whose only content is an invitation to buy a business plan.
  */
 const personalNav: NavItem[] = [
+  dashboardNavItem,
   { href: "/mon-cv", label: "Mon CV", icon: FileUser },
   { href: "/mes-emplois", label: "Mes emplois", icon: Briefcase },
   { href: "/mes-commandes", label: "Mes commandes", icon: ShoppingBag },
+  { href: "/mes-soumissions", label: "Mes soumissions", icon: ClipboardPen },
   { href: "/mes-catalogues", label: "Mes catalogues", icon: BookOpen },
   { href: "/mes-factures", label: "Mes factures", icon: FileText },
   { href: "/mes-actifs", label: "Mes actifs", icon: Car },
@@ -157,6 +160,7 @@ const superAdminNav: NavItem[] = [
   { href: "/admin/rapports", label: "Rapports", icon: ChartBar },
   { href: "/admin/signalements", label: "Signalements", icon: Bug },
   { href: "/admin/apparence", label: "Apparence", icon: Palette },
+  { href: "/admin/conditions", label: "Conditions", icon: Scale },
   { href: "/admin/parametres", label: "Intégrations", icon: Settings },
 ];
 
@@ -164,7 +168,7 @@ const superAdminNav: NavItem[] = [
  * The menu of « mode employé »: what someone working on the jobs opens, for an owner or a
  * project manager who is, today, one of the crew.
  */
-const EMPLOYEE_MODE_HREFS = ["/mes-assignations", "/mes-feuilles-de-temps"];
+export const EMPLOYEE_MODE_HREFS = ["/mes-assignations", "/mes-feuilles-de-temps"];
 
 /** What is the employee's own besides their hours and assignments: their leave, their week, their expenses. */
 export const crewOwnNav: NavItem[] = [

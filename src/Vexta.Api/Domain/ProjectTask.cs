@@ -43,6 +43,13 @@ public class ProjectTask
     public Guid? ProjectId { get; set; }
     public Project? Project { get; set; }
 
+    /// <summary>
+    /// The client a task on no project is for: a call, a quick job. With one, the task can be
+    /// turned into a project for that client.
+    /// </summary>
+    public Guid? ClientId { get; set; }
+    public Client? Client { get; set; }
+
     public required string Title { get; set; }
     public string? Description { get; set; }
 

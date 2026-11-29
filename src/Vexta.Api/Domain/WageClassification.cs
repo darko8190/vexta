@@ -19,6 +19,12 @@ public class WageClassification
     /// <summary>Where it sits in the list. The sectors have an order people expect.</summary>
     public int SortOrder { get; set; }
 
+    /// <summary>
+    /// The classification a new project or quote starts with. At most one per company; the
+    /// form picks it, and it stays changeable on each job.
+    /// </summary>
+    public bool IsDefault { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 

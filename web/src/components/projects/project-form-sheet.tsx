@@ -356,6 +356,12 @@ export function ProjectFormSheet({
   const categoryId = useWatch({ control: form.control, name: "categoryId" });
   const subCategoryId = useWatch({ control: form.control, name: "subCategoryId" });
   const { data: classifications, isLoading: classificationsLoading } = useWageClassificationsQuery();
+  // A new project starts on the company's default classification, still changeable.
+  const defaultClassificationId = classifications?.find((item) => item.isDefault)?.id;
+  useEffect(() => {
+    if (!open || project || !defaultClassificationId) return;
+    if (!form.getValues("wageClassificationId")) form.setValue("wageClassificationId", defaultClassificationId);
+  }, [open, project, defaultClassificationId, form]);
   const { data: projectSettings } = useProjectSettingsQuery();
   const priorities = projectSettings?.priorities ?? [];
 

@@ -159,6 +159,12 @@ public class JobPostingDocument
     /// <summary>What to call it on the page. Falls back to the uploaded file's own name.</summary>
     public string? Label { get; set; }
 
+    /// <summary>Shown on the public posting. A document to accept is shown either way.</summary>
+    public bool IsPublic { get; set; } = true;
+
+    /// <summary>The applicant must read and accept it before the application can be sent.</summary>
+    public bool RequiresAcceptance { get; set; }
+
     public int SortOrder { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -244,6 +250,13 @@ public class JobPosting
 
     /// <summary>The closing date, when there is one. Null means open until it is filled.</summary>
     public DateOnly? ClosesOn { get; set; }
+
+    /// <summary>
+    /// Who is told of an application to this posting, instead of the company's default. Both
+    /// null means the default (Paramètres › Emplois).
+    /// </summary>
+    public List<string>? ApplicationEmails { get; set; }
+    public List<Guid>? ApplicationEmployeeIds { get; set; }
 
     /// <summary>The company's own notes. Never shown on the public page.</summary>
     public string? Notes { get; set; }

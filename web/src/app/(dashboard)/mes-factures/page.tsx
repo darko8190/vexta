@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CreditCard, FileText } from "lucide-react";
@@ -30,8 +31,13 @@ export default function MyInvoicesPage() {
   const router = useRouter();
   const { data, isLoading, isError, error, refetch } = useMyInvoicesQuery();
 
-  const invoices = data ?? [];
-  const owed = invoices.reduce((total, invoice) => total + invoice.outstanding, 0);
+  // ?filtre=a-payer from the dashboard's « À payer » tile: only what is still owed.
+  const [onlyOwed, setOnlyOwed] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("filtre") === "a-payer",
+  );
+  const all = data ?? [];
+  const owed = all.reduce((total, invoice) => total + invoice.outstanding, 0);
+  const invoices = onlyOwed ? all.filter((invoice) => invoice.outstanding > 0) : all;
 
   return (
     <div>
@@ -49,7 +55,7 @@ export default function MyInvoicesPage() {
         </div>
       ) : isError ? (
         <LoadErrorState error={error} onRetry={() => void refetch()} />
-      ) : invoices.length === 0 ? (
+      ) : all.length === 0 ? (
         <Card>
           <CardContent className="py-6">
             <EmptyState
@@ -61,9 +67,36 @@ export default function MyInvoicesPage() {
         </Card>
       ) : (
         <>
-          {owed > 0 && (
-            <p className="mb-4 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">
-              À payer : <strong className="tabular-nums">{formatAmount(owed)}</strong>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div role="radiogroup" aria-label="Factures affichées" className="inline-flex rounded-lg border border-border p-0.5">
+              {[
+                { value: false, label: "Toutes" },
+                { value: true, label: "À payer" },
+              ].map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={onlyOwed === option.value}
+                  onClick={() => setOnlyOwed(option.value)}
+                  className={cn(
+                    "rounded-md px-3 py-1 text-sm transition-colors",
+                    onlyOwed === option.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            {owed > 0 && (
+              <p className="text-sm text-foreground">
+                À payer : <strong className="tabular-nums">{formatAmount(owed)}</strong>
+              </p>
+            )}
+          </div>
+          {invoices.length === 0 && (
+            <p className="rounded-lg border border-border bg-muted/40 px-3 py-4 text-sm text-muted-foreground">
+              Rien à payer : toutes vos factures sont réglées.
             </p>
           )}
 

@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import * as z from "zod";
-import { BriefcaseBusiness, MoreHorizontal, Pencil, Plus, Trash2, UserSearch } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, MoreHorizontal, Pencil, Plus, Trash2, UserSearch } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,11 +34,21 @@ import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
 import {
+  useAddJobPostingDocument,
   useDeleteJobPosting,
   useJobPostingsQuery,
   useSaveJobPosting,
 } from "@/hooks/use-job-postings";
-import { JobDocumentsField, JobFormPicker } from "@/components/hr/job-posting-attachments";
+import {
+  JobDocumentsField,
+  JobFormPicker,
+  type PendingJobDocument,
+} from "@/components/hr/job-posting-attachments";
+import { CandidatesSection } from "@/components/hr/candidates-section";
+import { SettingsTabs } from "@/components/settings/settings-tabs";
+import { RecipientsFields, splitEmails } from "@/components/hr/application-recipients";
+import { CreatableSelect } from "@/components/layout/creatable-select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError } from "@/lib/api";
 import { formatDateOnly } from "@/lib/dates";
 import {
@@ -76,6 +86,9 @@ const formSchema = z
     closesOn: z.string(),
     // Null means "no form", which is what every posting did before forms existed.
     formTemplateId: z.string().nullable(),
+    ownRecipients: z.boolean(),
+    recipientEmails: z.string(),
+    recipientEmployeeIds: z.array(z.string()),
   })
   .refine((values) => !values.postedOn || !values.closesOn || values.closesOn >= values.postedOn, {
     message: "La fermeture ne peut pas précéder l'affichage.",
@@ -101,6 +114,9 @@ function toFormValues(job?: JobPosting): FormValues {
     postedOn: job?.postedOn ?? "",
     closesOn: job?.closesOn ?? "",
     formTemplateId: job?.formTemplateId ?? null,
+    ownRecipients: job?.applicationEmails != null || job?.applicationEmployeeIds != null,
+    recipientEmails: (job?.applicationEmails ?? []).join(", "),
+    recipientEmployeeIds: job?.applicationEmployeeIds ?? [],
   };
 }
 
@@ -123,6 +139,8 @@ function JobFormSheet({
 }) {
   const isEditing = Boolean(job);
   const save = useSaveJobPosting();
+  const addDocument = useAddJobPostingDocument();
+  const [pendingDocs, setPendingDocs] = useState<PendingJobDocument[]>([]);
   const postings = useJobPostingsQuery();
   // The groups already in use, offered as suggestions so "Chantier" is not typed three ways.
   const categories = [
@@ -135,12 +153,17 @@ function JobFormSheet({
   });
 
   useEffect(() => {
-    if (open) form.reset(toFormValues(job));
+    if (!open) return;
+    form.reset(toFormValues(job));
+    Promise.resolve().then(() => setPendingDocs([]));
   }, [open, job, form]);
+
+  const recipientEmails = useWatch({ control: form.control, name: "recipientEmails" });
+  const recipientEmployeeIds = useWatch({ control: form.control, name: "recipientEmployeeIds" });
 
   async function onSubmit(values: FormValues) {
     try {
-      await save.mutateAsync({
+      const saved = await save.mutateAsync({
         id: job?.id,
         values: {
           title: values.title,
@@ -156,8 +179,23 @@ function JobFormSheet({
           postedOn: values.postedOn || null,
           closesOn: values.closesOn || null,
           formTemplateId: values.formTemplateId,
+          ownRecipients: values.ownRecipients,
+          applicationEmails: values.ownRecipients ? splitEmails(values.recipientEmails) : [],
+          applicationEmployeeIds: values.ownRecipients ? values.recipientEmployeeIds : [],
         },
       });
+      // The files chosen before the posting existed, hung on it now that it does.
+      if (!job) {
+        for (const document of pendingDocs) {
+          await addDocument.mutateAsync({
+            id: saved.id,
+            mediaAssetId: document.mediaAssetId,
+            label: null,
+            isPublic: document.isPublic,
+            requiresAcceptance: document.requiresAcceptance,
+          });
+        }
+      }
       toast.success(isEditing ? "Offre mise à jour." : "Offre ajoutée.");
       onOpenChange(false);
     } catch (error) {
@@ -374,18 +412,15 @@ function JobFormSheet({
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="job-category">Catégorie</FieldLabel>
-                  <Input
-                    {...field}
+                  <CreatableSelect
                     id="job-category"
-                    list="job-categories"
-                    placeholder={ex("Chantier")}
-                    aria-invalid={fieldState.invalid}
+                    value={field.value}
+                    onChange={field.onChange}
+                    options={categories}
+                    emptyLabel="Aucune catégorie"
+                    addLabel="Ajouter une catégorie"
+                    addPlaceholder={ex("Chantier")}
                   />
-                  <datalist id="job-categories">
-                    {categories.map((category) => (
-                      <option key={category} value={category} />
-                    ))}
-                  </datalist>
                   {fieldState.invalid ? (
                     <FieldError errors={[fieldState.error]} />
                   ) : (
@@ -440,13 +475,45 @@ function JobFormSheet({
               name="formTemplateId"
               control={form.control}
               render={({ field }) => (
-                <JobFormPicker value={field.value} onChange={field.onChange} />
+                <JobFormPicker value={field.value} onChange={field.onChange} jobTitle={form.getValues("title")} />
               )}
             />
 
-            {/* Only once the posting exists: a file needs a row to hang on, and these save
-                themselves rather than waiting for the button below. */}
-            {job && <JobDocumentsField job={job} />}
+            <Controller
+              name="ownRecipients"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel>Qui reçoit les candidatures</FieldLabel>
+                  <label className="flex items-center gap-2 text-sm text-foreground">
+                    <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                    D&apos;autres personnes que celles par défaut, pour cette offre
+                  </label>
+                  {!field.value && (
+                    <FieldDescription>
+                      Les destinataires par défaut (Paramètres › Emplois) reçoivent un courriel à chaque candidature.
+                    </FieldDescription>
+                  )}
+                  {field.value && (
+                    <RecipientsFields
+                      idPrefix="job-recipients"
+                      emailsText={recipientEmails}
+                      onEmailsText={(value) => form.setValue("recipientEmails", value, { shouldDirty: true })}
+                      employeeIds={recipientEmployeeIds}
+                      onEmployeeIds={(value) => form.setValue("recipientEmployeeIds", value, { shouldDirty: true })}
+                    />
+                  )}
+                </Field>
+              )}
+            />
+
+            {/* On a saved posting the files save themselves; on a new one they are hung on it
+                right after it is created. */}
+            {job ? (
+              <JobDocumentsField job={job} />
+            ) : (
+              <JobDocumentsField pending={pendingDocs} onPendingChange={setPendingDocs} />
+            )}
           </FieldGroup>
         </form>
 
@@ -485,6 +552,7 @@ export function JobPostingsSection({
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<JobPosting | undefined>(undefined);
   const [deleteTarget, setDeleteTarget] = useState<JobPosting | undefined>(undefined);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   function openCreate() {
     setEditing(undefined);
@@ -510,6 +578,68 @@ export function JobPostingsSection({
   );
 
   const items = data ?? [];
+  const opened = openId ? items.find((item) => item.id === openId) : undefined;
+
+  if (opened) {
+    return (
+      <div>
+        <button
+          type="button"
+          onClick={() => setOpenId(null)}
+          className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" />
+          Offres d&apos;emplois
+        </button>
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-semibold text-foreground">{opened.title}</h2>
+              <Badge variant={jobPostingStatusBadgeVariant[opened.status]}>{jobPostingStatusLabels[opened.status]}</Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {employmentTypeLabels[opened.employmentType]}
+              {opened.location && ` · ${opened.location}`}
+              {opened.category && ` · ${opened.category}`}
+              {` · ${opened.openings} poste${opened.openings > 1 ? "s" : ""}`}
+              {opened.postedOn && ` · affichée le ${formatDateOnly(opened.postedOn)}`}
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setEditing(opened);
+              setFormOpen(true);
+            }}
+          >
+            <Pencil />
+            Modifier
+          </Button>
+        </div>
+        <SettingsTabs
+          tabs={[
+            {
+              value: "candidatures",
+              label: "Candidatures",
+              count: opened.applications,
+              content: <CandidatesSection jobPosting={{ id: opened.id, title: opened.title }} />,
+            },
+            {
+              value: "documents",
+              label: "Documents",
+              count: opened.documents.length,
+              content: (
+                <div className="max-w-2xl">
+                  <JobDocumentsField job={opened} />
+                </div>
+              ),
+            },
+          ]}
+        />
+        <JobFormSheet open={formOpen} onOpenChange={setFormOpen} job={editing} />
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -566,10 +696,7 @@ export function JobPostingsSection({
                 <ClickableRow
                   key={job.id}
                   label={`Ouvrir l'offre ${job.title}`}
-                  onOpen={() => {
-                    setEditing(job);
-                    setFormOpen(true);
-                  }}
+                  onOpen={() => setOpenId(job.id)}
                 >
                   <TableCell>
                     <p className="font-medium text-foreground">{job.title}</p>

@@ -15,13 +15,14 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { AnswerField } from "@/components/forms/fill-form-sheet";
 import { CompleteCvToApply, SignInToApply } from "@/components/public/public-account-bar";
 import { useApplicationEligibilityQuery, useApplyToJob } from "@/hooks/use-personal-profile";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api";
-import type { FormField, PublicJobForm } from "@/lib/types";
+import type { FormField, PublicJobDocument, PublicJobForm } from "@/lib/types";
 
 /**
  * Applying for a position from a company's public page.
@@ -38,11 +39,16 @@ export function JobApplicationDialog({
   slug,
   jobId,
   jobTitle,
+  documents = [],
 }: {
   slug: string;
   jobId: string;
   jobTitle: string;
+  /** The posting's documents; those to accept are asked for before sending. */
+  documents?: PublicJobDocument[];
 }) {
+  const toAccept = documents.filter((document) => document.requiresAcceptance);
+  const [accepted, setAccepted] = useState<string[]>([]);
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [coverNote, setCoverNote] = useState("");
@@ -64,6 +70,7 @@ export function JobApplicationDialog({
     setError(null);
     setDone(null);
     setCoverNote("");
+    setAccepted([]);
     setAnswers({});
     setFiles({});
     setForm(null);
@@ -84,12 +91,18 @@ export function JobApplicationDialog({
 
   async function send() {
     setError(null);
+    const missing = toAccept.find((document) => !accepted.includes(document.id));
+    if (missing) {
+      setError(`Lisez et acceptez « ${missing.label} » avant d'envoyer votre candidature.`);
+      return;
+    }
 
     try {
       const result = await apply.mutateAsync({
         slug,
         jobPostingId: jobId,
         coverNote: coverNote.trim() || null,
+        acceptedDocumentIds: accepted,
         answers: (form?.fields ?? []).map((field) => ({
           fieldId: field.id,
           value: answers[field.id] ?? null,
@@ -151,6 +164,41 @@ export function JobApplicationDialog({
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
+              )}
+
+              {toAccept.length > 0 && (
+                <Field>
+                  <FieldLabel>Documents à lire et accepter</FieldLabel>
+                  <ul className="space-y-2">
+                    {toAccept.map((document) => (
+                      <li key={document.id} className="rounded-lg border border-border px-3 py-2 text-sm">
+                        {document.url ? (
+                          <a
+                            href={document.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-primary underline-offset-4 hover:underline"
+                          >
+                            Lire « {document.label} »
+                          </a>
+                        ) : (
+                          <span className="font-medium text-foreground">{document.label}</span>
+                        )}
+                        <label className="mt-2 flex items-center gap-2 text-foreground">
+                          <Checkbox
+                            checked={accepted.includes(document.id)}
+                            onCheckedChange={(checked) =>
+                              setAccepted((current) =>
+                                checked === true ? [...current, document.id] : current.filter((id) => id !== document.id),
+                              )
+                            }
+                          />
+                          J&apos;ai lu et j&apos;accepte ce document
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </Field>
               )}
 
               <Field>

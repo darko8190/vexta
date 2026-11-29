@@ -4,7 +4,9 @@ import { Suspense, useEffect } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { Building2, CheckCircle2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { AnswerField } from "@/components/forms/fill-form-sheet";
@@ -113,10 +115,17 @@ function SharedFormContent() {
                 </header>
 
                 {done ? (
-                  <Alert>
-                    <CheckCircle2 />
-                    <AlertDescription>{done}</AlertDescription>
-                  </Alert>
+                  <div className="space-y-4">
+                    <Alert>
+                      <CheckCircle2 />
+                      <AlertDescription>{done}</AlertDescription>
+                    </Alert>
+                    {user && (
+                      <Link href="/tableau-de-bord" className={cn(buttonVariants(), "w-full sm:w-auto")}>
+                        Aller à mon espace
+                      </Link>
+                    )}
+                  </div>
                 ) : mustSignIn ? (
                   <SignInToFill back={`/f/${encodeURIComponent(id)}`} createsAccount={fill.createsAccount} />
                 ) : (

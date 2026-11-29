@@ -36,3 +36,13 @@ export function useDeleteWageClassification() {
     },
   });
 }
+
+/** Makes a classification the one new projects and quotes start with, or clears it. */
+export function useSetDefaultWageClassification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, isDefault }: { id: string; isDefault: boolean }) =>
+      api.put<void>(`classements/${id}/defaut?isDefault=${isDefault}`, {}),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["classements"] }),
+  });
+}

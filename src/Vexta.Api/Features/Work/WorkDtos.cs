@@ -27,7 +27,9 @@ public record WorkTaskDto(
     Guid? AssignedTeamId = null,
     List<Guid>? AssigneeIds = null,
     Guid? TaskTypeId = null,
-    string? TaskTypeName = null);
+    string? TaskTypeName = null,
+    /// <summary>The client of a task on no project.</summary>
+    Guid? ClientId = null);
 
 /// <summary>
 /// One stretch of time, with the job and the person it belongs to spelled out: this list crosses

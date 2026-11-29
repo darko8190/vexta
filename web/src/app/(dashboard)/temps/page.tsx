@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, Fingerprint } from "lucide-react";
+import { CalendarDays, Timer } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionNav, type NavSection } from "@/components/layout/section-nav";
 import { useSectionCountsQuery } from "@/hooks/use-section-counts";
@@ -21,7 +21,7 @@ export default function TimePage() {
 
   const sections: NavSection[] = [
     { key: "journees", label: "Feuilles de temps de jour", count: counts?.workDays ?? 0, icon: CalendarDays },
-    { key: "poincons", label: "Poinçons", count: counts?.timesheets ?? 0, icon: Fingerprint },
+    { key: "poincons", label: "Poinçons", count: counts?.timesheets ?? 0, icon: Timer },
   ];
 
   return (

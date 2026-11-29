@@ -21,17 +21,18 @@ public class TermsController(VextaDbContext db, ICurrentUserService currentUser)
     [HttpGet]
     public async Task<ActionResult<TermsStatusDto>> Status(CancellationToken ct)
     {
+        var current = await TermsOfService.CurrentVersionAsync(db, ct);
         var applies = await AppliesAsync(ct);
-        if (!applies) return Ok(new TermsStatusDto(TermsOfService.CurrentVersion, null, null, null, false, false));
+        if (!applies) return Ok(new TermsStatusDto(current, null, null, null, false, false));
 
         var last = await db.TermsAcceptances.AsNoTracking()
             .Where(t => t.TenantId == currentUser.TenantId)
             .OrderByDescending(t => t.AcceptedAt)
             .FirstOrDefaultAsync(ct);
 
-        var mustAccept = last?.Version != TermsOfService.CurrentVersion;
+        var mustAccept = last?.Version != current;
         return Ok(new TermsStatusDto(
-            TermsOfService.CurrentVersion,
+            current,
             last?.Version,
             last?.AcceptedAt,
             last?.AcceptedByName,
@@ -51,13 +52,28 @@ public class TermsController(VextaDbContext db, ICurrentUserService currentUser)
             });
         }
 
-        if (request.Version != TermsOfService.CurrentVersion)
+        if (request.Version != await TermsOfService.CurrentVersionAsync(db, ct))
         {
             return BadRequest(new { message = "Les conditions ont changé : relisez la version en vigueur." });
         }
 
         await TermsRecords.RecordAsync(db, currentUser.TenantId!.Value, currentUser.UserId!.Value, HttpContext, ct);
         return await Status(ct);
+    }
+
+    /// <summary>
+    /// The text in force, for the public page, sign-up and the acceptance window. Sections are
+    /// null while the built-in text is in force: the web app has it already.
+    /// </summary>
+    [HttpGet("texte")]
+    [AllowAnonymous]
+    public async Task<ActionResult<TermsTextDto>> Text(CancellationToken ct)
+    {
+        var latest = await db.TermsDocuments.AsNoTracking()
+            .OrderByDescending(d => d.PublishedAt)
+            .FirstOrDefaultAsync(ct);
+        if (latest is null) return Ok(new TermsTextDto(TermsOfService.BuiltInVersion, null, null));
+        return Ok(new TermsTextDto(latest.Version, latest.UpdatedAt, TermsSections.Read(latest.SectionsJson)));
     }
 
     /// <summary>A business: the terms are what a company agrees to. Not when impersonating.</summary>
@@ -83,12 +99,13 @@ public static class TermsRecords
             .Select(u => new { u.FirstName, u.LastName, u.Email })
             .FirstOrDefaultAsync(ct);
 
+        var version = await TermsOfService.CurrentVersionAsync(db, ct);
         var agent = http?.Request.Headers.UserAgent.ToString();
         db.TermsAcceptances.Add(new TermsAcceptance
         {
             TenantId = tenantId,
             UserId = userId,
-            Version = TermsOfService.CurrentVersion,
+            Version = version,
             IpAddress = http?.Connection.RemoteIpAddress?.ToString(),
             UserAgent = string.IsNullOrEmpty(agent) ? null : agent.Length > 500 ? agent[..500] : agent,
             AcceptedByName = user is null ? null : $"{user.FirstName} {user.LastName}".Trim(),
@@ -98,8 +115,8 @@ public static class TermsRecords
     }
 
     /// <summary>The refusal a business sign-up gets without the current version ticked.</summary>
-    public static string? Refusal(string? acceptedVersion) =>
-        acceptedVersion == TermsOfService.CurrentVersion
+    public static async Task<string?> RefusalAsync(VextaDbContext db, string? acceptedVersion, CancellationToken ct = default) =>
+        acceptedVersion == await TermsOfService.CurrentVersionAsync(db, ct)
             ? null
             : "Lisez et acceptez les conditions d'utilisation pour créer une entreprise.";
 }
@@ -115,3 +132,19 @@ public record TermsStatusDto(
     string? AcceptedBy,
     bool MustAccept,
     bool CanAccept);
+
+public record TermsSectionDto(string Title, IReadOnlyList<string> Paragraphs);
+
+/// <param name="Sections">Null while the web app's built-in text is in force.</param>
+public record TermsTextDto(string Version, DateTimeOffset? UpdatedAt, IReadOnlyList<TermsSectionDto>? Sections);
+
+public static class TermsSections
+{
+    private static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    public static IReadOnlyList<TermsSectionDto> Read(string json) =>
+        System.Text.Json.JsonSerializer.Deserialize<List<TermsSectionDto>>(json, Json) ?? [];
+
+    public static string Write(IEnumerable<TermsSectionDto> sections) =>
+        System.Text.Json.JsonSerializer.Serialize(sections, Json);
+}

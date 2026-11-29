@@ -49,6 +49,7 @@ function asProjectTask(task: WorkTask): ProjectTask {
     taskTypeId: task.taskTypeId ?? null,
     taskTypeName: task.taskTypeName ?? null,
     projectId: task.projectId,
+    clientId: task.clientId ?? null,
   };
 }
 

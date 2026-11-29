@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -53,16 +53,30 @@ function valueFor(target: string | undefined, me: MyProfile): string | null {
 export function UseMyInfoButton({
   fields,
   onFill,
+  auto = true,
 }: {
   fields: { id: string; target?: string }[];
   onFill: (fieldId: string, value: string) => void;
+  /** Fill once by itself when the form opens to someone signed in, quietly. */
+  auto?: boolean;
 }) {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
+  const autoFilled = useRef(false);
   const fillable = fields.filter((field) => field.target && field.target !== "Aucun");
+
+  // Someone signed in — often just back from creating their account for this form — finds
+  // their details already in place. Once per form opening; the button stays to fill again.
+  useEffect(() => {
+    if (!auto || autoFilled.current || !user || fillable.length === 0) return;
+    autoFilled.current = true;
+    void fill(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, user, fillable.length]);
+
   if (!user || fillable.length === 0) return null;
 
-  async function fill() {
+  async function fill(quiet = false) {
     setLoading(true);
     try {
       const response = await fetch("/api/proxy/mon-profil");
@@ -76,13 +90,14 @@ export function UseMyInfoButton({
           filled++;
         }
       }
+      if (quiet) return;
       toast.success(
         filled > 0
           ? "Vos informations sont remplies. Vérifiez-les avant d'envoyer."
           : "Votre compte n'a pas encore ces informations : complétez-les dans Mon CV.",
       );
     } catch {
-      toast.error("Vos informations n'ont pas pu être lues.");
+      if (!quiet) toast.error("Vos informations n'ont pas pu être lues.");
     } finally {
       setLoading(false);
     }

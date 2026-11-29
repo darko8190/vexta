@@ -162,6 +162,58 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
     }
 
     /// <summary>
+    /// Every quote sent to this person, across every company. A draft is left out, like an
+    /// invoice: nobody has given it to them yet. An open one carries its answer link.
+    /// </summary>
+    [HttpGet("soumissions")]
+    public async Task<ActionResult<List<MyQuoteDto>>> MyQuotes(CancellationToken ct)
+    {
+        if (currentUser.UserId is not { } userId) return Forbid();
+        var mine = await MyClientIdsAsync(userId, ct);
+        if (mine.Count == 0) return Ok(new List<MyQuoteDto>());
+
+        var quotes = await db.Quotes.IgnoreQueryFilters().AsNoTracking()
+            .Include(q => q.Lines)
+            .Where(q => mine.Contains(q.ClientId) && q.DeletedAt == null && q.Status != QuoteStatus.Brouillon)
+            .ToListAsync(ct);
+        if (quotes.Count == 0) return Ok(new List<MyQuoteDto>());
+
+        var tenantIds = quotes.Select(q => q.TenantId).Distinct().ToList();
+        var tenants = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
+            .Where(t => tenantIds.Contains(t.Id))
+            .ToDictionaryAsync(t => t.Id, t => t.Name, ct);
+        var settings = await db.BillingSettings.IgnoreQueryFilters().AsNoTracking()
+            .Where(b => tenantIds.Contains(b.TenantId))
+            .ToDictionaryAsync(b => b.TenantId, ct);
+
+        // An open quote with no answer link yet gets one, so it can be answered from here.
+        foreach (var quote in quotes.Where(q => q.Status == QuoteStatus.Envoyee && string.IsNullOrWhiteSpace(q.ResponseToken)))
+        {
+            var token = Features.Quotes.QuoteMail.NewToken();
+            await db.Quotes.IgnoreQueryFilters().Where(q => q.Id == quote.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(q => q.ResponseToken, token), ct);
+            quote.ResponseToken = token;
+        }
+
+        var items = quotes
+            .Select(q =>
+            {
+                var setting = settings.GetValueOrDefault(q.TenantId);
+                var totals = Features.Quotes.QuoteMail.Totals(q, setting);
+                return new MyQuoteDto(
+                    q.Id, q.Label, tenants.GetValueOrDefault(q.TenantId) ?? "", q.Description,
+                    q.IssuedOn, q.ValidUntil, totals.Subtotal + totals.Taxes,
+                    Features.Quotes.QuoteMail.Currency(setting?.Currency), q.Status,
+                    q.Status == QuoteStatus.Envoyee ? q.ResponseToken : null);
+            })
+            // What waits for an answer first, then the newest.
+            .OrderBy(q => q.Status == QuoteStatus.Envoyee ? 0 : 1)
+            .ThenByDescending(q => q.IssuedOn)
+            .ToList();
+        return Ok(items);
+    }
+
+    /// <summary>
     /// Every invoice addressed to this person, across every company that has one for them.
     ///
     /// A draft is left out. It has not been given to anybody, its figures are still moving, and
@@ -528,3 +580,17 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
         return published.ToHashSet();
     }
 }
+
+/// <summary>One quote a company sent this person.</summary>
+/// <param name="ResponseToken">The answer link's token while the quote waits for an answer.</param>
+public record MyQuoteDto(
+    Guid Id,
+    string Label,
+    string CompanyName,
+    string? Description,
+    DateOnly? IssuedOn,
+    DateOnly? ValidUntil,
+    decimal Total,
+    string Currency,
+    QuoteStatus Status,
+    string? ResponseToken);

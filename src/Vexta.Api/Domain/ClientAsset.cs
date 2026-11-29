@@ -66,6 +66,12 @@ public class ClientAsset
     public string? Notes { get; set; }
 
     /// <summary>
+    /// Set when the client added it from their own space: the same key on the copy kept by each
+    /// company they are a client of, so they see it once and every one of those companies sees it.
+    /// </summary>
+    public Guid? OwnerKey { get; set; }
+
+    /// <summary>
     /// False once it is sold, scrapped or no longer serviced. Kept rather than deleted: the
     /// work done on it is history, and history does not stop being true when a car is sold.
     /// </summary>

@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ClipboardPen, FileText, FolderKanban } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AdminDashboardStats } from "@/components/dashboard/admin-dashboard-stats";
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
+import { PersonalDashboard } from "@/components/dashboard/personal-dashboard";
 import { PageHeader } from "@/components/layout/page-header";
 import { SetupGuideBanner } from "@/components/setup-guide/setup-guide-banner";
 import { useProjectsQuery } from "@/hooks/use-projects";
@@ -92,12 +91,8 @@ function SuperAdminDashboard() {
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const router = useRouter();
-  // A personal space has no dashboard: it opens on its CV.
+  // A personal space opens on its own dashboard: what the person owes, orders, works at, owns.
   const personal = user?.tenantKind === "Personal" && user.role !== "Client" && user.role !== "SuperAdmin";
-  useEffect(() => {
-    if (personal) router.replace("/mon-cv");
-  }, [personal, router]);
   const isSuperAdmin = user?.role === "SuperAdmin" && !user.isImpersonating;
 
   return (
@@ -112,7 +107,7 @@ export default function DashboardPage() {
               : // A personal space has no subscription, so showing its status would read as a
               // problem where there is none.
               user?.tenantKind === "Personal"
-              ? `${user.tenantName} — espace personnel gratuit`
+              ? "Votre espace : vos factures, commandes, emplois et actifs, de toutes vos entreprises."
               : user?.tenantSubscriptionStatus
                 ? `${user.tenantName} — abonnement ${tenantStatusLabels[user.tenantSubscriptionStatus]}`
                 : undefined
@@ -122,7 +117,9 @@ export default function DashboardPage() {
         <SuperAdminDashboard />
       ) : user?.role === "Client" ? (
         <ClientDashboard />
-      ) : personal ? null : (
+      ) : personal ? (
+        <PersonalDashboard />
+      ) : (
         <>
           <SetupGuideBanner />
           <TenantDashboard />

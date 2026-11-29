@@ -7,7 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { assetKindGroups, assetKinds } from "@/lib/asset-kinds";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { RequiredMark } from "@/components/ui/required-mark";
@@ -26,7 +35,8 @@ import { projectStatusBadgeVariant, projectStatusLabels } from "@/lib/labels";
  * What this person owns that the companies of Vexta work on — the car at the garage, the house
  * at the contractor — with the maintenance coming up and the work already done.
  *
- * Pattern: List / Index. A new one is filed on the person's client file at a company.
+ * Pattern: List / Index. A new one is filed on the person's client file at every company they
+ * are a client of.
  */
 export default function MyAssetsPage() {
   const { data, isLoading, isError, error, refetch } = useMyAssetsQuery();
@@ -140,7 +150,7 @@ function AssetCard({ asset }: { asset: MyAsset }) {
         </div>
       )}
 
-      {asset.notes && <p className="mt-3 text-sm text-muted-foreground">{asset.notes}</p>}
+      {asset.notes && <p className="mt-3 whitespace-pre-line text-sm text-muted-foreground">{asset.notes}</p>}
     </li>
   );
 }
@@ -148,31 +158,37 @@ function AssetCard({ asset }: { asset: MyAsset }) {
 function AddAssetSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { data: companies, isLoading } = useMyAssetCompaniesQuery(open);
   const create = useCreateMyAsset();
-  const [tenantId, setTenantId] = useState<string | null>(null);
+  const [kindName, setKindName] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
   const [year, setYear] = useState("");
   const [serial, setSerial] = useState("");
+  const [reference, setReference] = useState("");
+  const [usage, setUsage] = useState("");
+  const [details, setDetails] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState("");
 
   const list = companies ?? [];
-  const company = tenantId ?? (list.length === 1 ? list[0].tenantId : null);
+  const kind = assetKinds.find((item) => item.name === kindName) ?? null;
 
   function close() {
     onOpenChange(false);
-    setTenantId(null);
+    setKindName(null);
     setLabel("");
     setMake("");
     setModel("");
     setYear("");
     setSerial("");
+    setReference("");
+    setUsage("");
+    setDetails({});
     setNotes("");
   }
 
   async function submit() {
-    if (!company) {
-      toast.error("Choisissez l'entreprise qui s'en occupe.");
+    if (!kind) {
+      toast.error("Choisissez le type d'actif.");
       return;
     }
     if (!label.trim()) {
@@ -181,15 +197,23 @@ function AddAssetSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     }
     try {
       await create.mutateAsync({
-        tenantId: company,
+        typeName: kind.name,
         label: label.trim(),
-        make: make.trim() || null,
-        model: model.trim() || null,
-        year: year ? Number(year) : null,
-        serialNumber: serial.trim() || null,
+        make: kind.make ? make.trim() || null : null,
+        model: kind.model ? model.trim() || null : null,
+        year: kind.year && year ? Number(year) : null,
+        serialNumber: kind.serial ? serial.trim() || null : null,
+        reference: kind.reference ? reference.trim() || null : null,
+        usage: kind.usageUnit && usage ? Number(usage.replace(",", ".")) : null,
+        usageUnit: kind.usageUnit && usage ? kind.usageUnit : null,
+        details: (kind.details ?? [])
+          .map((detail) => ({ label: detail.label, value: (details[detail.label] ?? "").trim() }))
+          .filter((detail) => detail.value),
         notes: notes.trim() || null,
       });
-      toast.success("Actif ajouté.");
+      toast.success(
+        list.length > 1 ? "Actif ajouté à votre dossier chez chacune de vos entreprises." : "Actif ajouté.",
+      );
       close();
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Impossible d'ajouter cet actif.");
@@ -202,8 +226,8 @@ function AddAssetSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
         <SheetHeader>
           <SheetTitle>Ajouter un actif</SheetTitle>
           <SheetDescription>
-            Un véhicule, un bâtiment ou un équipement que vous possédez. Il s&apos;ajoute à votre dossier chez
-            l&apos;entreprise choisie, qui pourra l&apos;entretenir.
+            Un véhicule, un bâtiment ou un équipement que vous possédez. Il s&apos;ajoute à votre dossier chez toutes
+            les entreprises dont vous êtes client, qui pourront l&apos;entretenir.
           </SheetDescription>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto px-4">
@@ -212,62 +236,126 @@ function AddAssetSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           ) : list.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Vous n&apos;êtes encore client d&apos;aucune entreprise sur Vexta. Un actif s&apos;ajoute à votre dossier
-              chez une entreprise : passez une commande ou remplissez le formulaire client d&apos;une entreprise d&apos;abord.
+              chez vos entreprises : passez une commande ou remplissez le formulaire client d&apos;une entreprise d&apos;abord.
             </p>
           ) : (
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="asset-company">
-                  Entreprise
+                <FieldLabel htmlFor="asset-kind">
+                  Type
                   <RequiredMark />
                 </FieldLabel>
-                <Select value={company} onValueChange={(value) => setTenantId(value)}>
-                  <SelectTrigger id="asset-company" className="w-full">
-                    <SelectValue>
-                      {(value: string | null) => list.find((item) => item.tenantId === value)?.companyName ?? "Choisir"}
-                    </SelectValue>
+                <Select value={kindName} onValueChange={(value) => setKindName(value)}>
+                  <SelectTrigger id="asset-kind" className="w-full">
+                    <SelectValue>{(value: string | null) => value ?? "Choisir le type"}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {list.map((item) => (
-                      <SelectItem key={item.tenantId} value={item.tenantId}>
-                        {item.companyName}
-                      </SelectItem>
+                    {assetKindGroups.map((group) => (
+                      <SelectGroup key={group}>
+                        <SelectLabel>{group}</SelectLabel>
+                        {assetKinds
+                          .filter((item) => item.group === group)
+                          .map((item) => (
+                            <SelectItem key={item.name} value={item.name}>
+                              {item.name}
+                            </SelectItem>
+                          ))}
+                      </SelectGroup>
                     ))}
                   </SelectContent>
                 </Select>
-                <FieldDescription>Celle qui entretient ou répare cet actif.</FieldDescription>
               </Field>
-              <Field>
-                <FieldLabel htmlFor="asset-label">
-                  Nom
-                  <RequiredMark />
-                </FieldLabel>
-                <Input id="asset-label" value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Ma Civic, le chalet…" />
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field>
-                  <FieldLabel htmlFor="asset-make">Marque</FieldLabel>
-                  <Input id="asset-make" value={make} onChange={(event) => setMake(event.target.value)} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="asset-model">Modèle</FieldLabel>
-                  <Input id="asset-model" value={model} onChange={(event) => setModel(event.target.value)} />
-                </Field>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <Field>
-                  <FieldLabel htmlFor="asset-year">Année</FieldLabel>
-                  <Input id="asset-year" type="number" inputMode="numeric" value={year} onChange={(event) => setYear(event.target.value)} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="asset-serial">Numéro de série</FieldLabel>
-                  <Input id="asset-serial" value={serial} onChange={(event) => setSerial(event.target.value)} />
-                </Field>
-              </div>
-              <Field>
-                <FieldLabel htmlFor="asset-notes">Notes</FieldLabel>
-                <Textarea id="asset-notes" rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
-              </Field>
+
+              {kind && (
+                <>
+                  <Field>
+                    <FieldLabel htmlFor="asset-label">
+                      Nom
+                      <RequiredMark />
+                    </FieldLabel>
+                    <Input
+                      id="asset-label"
+                      value={label}
+                      onChange={(event) => setLabel(event.target.value)}
+                      placeholder={kind.example}
+                    />
+                    <FieldDescription>Le nom que vous lui donnez, pour le reconnaître.</FieldDescription>
+                  </Field>
+                  {(kind.make || kind.model) && (
+                    <div className="grid grid-cols-2 gap-3">
+                      {kind.make && (
+                        <Field>
+                          <FieldLabel htmlFor="asset-make">Marque</FieldLabel>
+                          <Input id="asset-make" value={make} onChange={(event) => setMake(event.target.value)} />
+                        </Field>
+                      )}
+                      {kind.model && (
+                        <Field>
+                          <FieldLabel htmlFor="asset-model">Modèle</FieldLabel>
+                          <Input id="asset-model" value={model} onChange={(event) => setModel(event.target.value)} />
+                        </Field>
+                      )}
+                    </div>
+                  )}
+                  {(kind.year || kind.usageUnit) && (
+                    <div className="grid grid-cols-2 gap-3">
+                      {kind.year && (
+                        <Field>
+                          <FieldLabel htmlFor="asset-year">{kind.year}</FieldLabel>
+                          <Input
+                            id="asset-year"
+                            type="number"
+                            inputMode="numeric"
+                            value={year}
+                            onChange={(event) => setYear(event.target.value)}
+                          />
+                        </Field>
+                      )}
+                      {kind.usageUnit && (
+                        <Field>
+                          <FieldLabel htmlFor="asset-usage">
+                            {kind.usageUnit === "km" ? "Kilométrage" : "Heures d'utilisation"}
+                          </FieldLabel>
+                          <Input
+                            id="asset-usage"
+                            inputMode="decimal"
+                            value={usage}
+                            onChange={(event) => setUsage(event.target.value)}
+                            placeholder={kind.usageUnit}
+                          />
+                        </Field>
+                      )}
+                    </div>
+                  )}
+                  {kind.serial && (
+                    <Field>
+                      <FieldLabel htmlFor="asset-serial">{kind.serial}</FieldLabel>
+                      <Input id="asset-serial" value={serial} onChange={(event) => setSerial(event.target.value)} />
+                    </Field>
+                  )}
+                  {kind.reference && (
+                    <Field>
+                      <FieldLabel htmlFor="asset-reference">{kind.reference}</FieldLabel>
+                      <Input id="asset-reference" value={reference} onChange={(event) => setReference(event.target.value)} />
+                    </Field>
+                  )}
+                  {(kind.details ?? []).map((detail, index) => (
+                    <Field key={detail.label}>
+                      <FieldLabel htmlFor={`asset-detail-${index}`}>{detail.label}</FieldLabel>
+                      <Input
+                        id={`asset-detail-${index}`}
+                        value={details[detail.label] ?? ""}
+                        placeholder={detail.placeholder}
+                        onChange={(event) => setDetails((current) => ({ ...current, [detail.label]: event.target.value }))}
+                      />
+                    </Field>
+                  ))}
+                  <Field>
+                    <FieldLabel htmlFor="asset-notes">Notes</FieldLabel>
+                    <Textarea id="asset-notes" rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
+                  </Field>
+                </>
+              )}
             </FieldGroup>
           )}
         </div>

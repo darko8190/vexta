@@ -289,6 +289,7 @@ public class PublicPageContent(VextaDbContext db, IR2StorageService storage)
                 HasForm = j.FormTemplateId != null && j.FormTemplate!.IsPublished,
                 j.CreatedAt,
                 Documents = j.Documents
+                    .Where(d => d.IsPublic || d.RequiresAcceptance)
                     .OrderBy(d => d.SortOrder)
                     .Select(d => new
                     {
@@ -297,7 +298,8 @@ public class PublicPageContent(VextaDbContext db, IR2StorageService storage)
                         d.MediaAsset!.ObjectKey,
                         d.MediaAsset!.FileName,
                         d.MediaAsset!.ContentType,
-                        d.MediaAsset!.SizeBytes
+                        d.MediaAsset!.SizeBytes,
+                        d.RequiresAcceptance
                     })
                     .ToList()
             })
@@ -318,7 +320,8 @@ public class PublicPageContent(VextaDbContext db, IR2StorageService storage)
                     string.IsNullOrWhiteSpace(document.Label) ? document.FileName : document.Label!,
                     document.ContentType,
                     document.SizeBytes,
-                    await UrlOrNullAsync(document.ObjectKey, document.FileName, ct)));
+                    await UrlOrNullAsync(document.ObjectKey, document.FileName, ct),
+                    document.RequiresAcceptance));
             }
 
             jobs.Add(new PublicJobDto(

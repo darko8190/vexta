@@ -13,6 +13,7 @@ public record MyAssetProjectDto(string Number, string? Description, ProjectStatu
 
 public record MyAssetDto(
     Guid Id,
+    /// <summary>Every company that keeps it, joined: « Novatek, Garage Tremblay ».</summary>
     string CompanyName,
     string Label,
     string Designation,
@@ -33,9 +34,21 @@ public record MyAssetDto(
 /// <summary>A company this person is a client of: where a new asset can be filed.</summary>
 public record MyAssetCompanyDto(Guid TenantId, string CompanyName);
 
-/// <summary>What the person types to add something they own to a company's file.</summary>
+/// <summary>One answer to a question its type asks beyond the common fields: « Logements : 6 ».</summary>
+public record MyAssetDetail(string Label, string? Value);
+
+/// <summary>
+/// What the person types to add something they own. No company: it goes on their file at every
+/// company they are a client of.
+/// </summary>
+/// <param name="TypeName">The kind, from the list the web app offers: « Voiture », « Maison »…</param>
+/// <param name="Reference">A plate, a lot number: the type says which.</param>
+/// <param name="Usage">Kilometres or hours, in <paramref name="UsageUnit"/>.</param>
+/// <param name="Details">What only this type asks, kept in the notes the companies read.</param>
 public record CreateMyAssetRequest(
-    Guid TenantId, string Label, string? Make, string? Model, int? Year, string? SerialNumber, string? Notes);
+    string Label, string? Make, string? Model, int? Year, string? SerialNumber, string? Notes,
+    string? TypeName = null, string? Reference = null, decimal? Usage = null, string? UsageUnit = null,
+    IReadOnlyList<MyAssetDetail>? Details = null);
 
 /// <summary>
 /// What this person owns that companies work on — their car at the garage, their house at the
@@ -54,6 +67,9 @@ public class MyAssetsController(VextaDbContext db, ICurrentUserService currentUs
 
         var mine = await PersonalDeskController.MyClientIdsAsync(db, userId, ct);
         if (mine.Count == 0) return Ok(new List<MyAssetDto>());
+
+        // What the person added reaches the companies they became a client of since.
+        await SpreadAsync(mine, ct);
 
         var assets = await db.ClientAssets.IgnoreQueryFilters().AsNoTracking()
             .Where(a => mine.Contains(a.ClientId))
@@ -83,27 +99,39 @@ public class MyAssetsController(VextaDbContext db, ICurrentUserService currentUs
                 .ToListAsync(ct))
             .ToLookup(p => p.AssetId);
 
+        // One entry per thing: the copies the person's own additions left at each company are
+        // shown once, with every company that keeps it and all the work they did on it.
         var items = assets
+            .GroupBy(a => a.OwnerKey ?? a.Id)
+            .Select(group =>
+            {
+                var a = group.OrderBy(x => x.CreatedAt).First();
+                var groupIds = group.Select(x => x.Id).ToHashSet();
+                return new MyAssetDto(
+                    a.Id,
+                    string.Join(", ", group.Select(x => companies.GetValueOrDefault(x.TenantId) ?? "").Where(n => n.Length > 0).Distinct()),
+                    a.Label,
+                    a.Designation,
+                    a.AssetType?.Name,
+                    a.Make,
+                    a.Model,
+                    a.Year,
+                    a.SerialNumber,
+                    a.Reference,
+                    a.Usage,
+                    a.UsageUnit,
+                    a.Address is null ? null : $"{a.Address.Line1}, {a.Address.City}",
+                    a.Notes,
+                    group.Any(x => x.IsActive),
+                    groupIds.SelectMany(id => maintenances[id])
+                        .OrderBy(m => m.NextDue)
+                        .Select(m => new MyAssetMaintenanceDto(m.Label, m.IntervalMonths, m.NextDue, m.LastDoneOn)).ToList(),
+                    groupIds.SelectMany(id => projects[id])
+                        .OrderByDescending(p => p.CreatedAt)
+                        .Select(p => new MyAssetProjectDto($"P-{p.Number:0000}", p.Description, p.Status, p.CreatedAt)).ToList());
+            })
             .OrderBy(a => !a.IsActive)
             .ThenBy(a => a.Label)
-            .Select(a => new MyAssetDto(
-                a.Id,
-                companies.GetValueOrDefault(a.TenantId) ?? "",
-                a.Label,
-                a.Designation,
-                a.AssetType?.Name,
-                a.Make,
-                a.Model,
-                a.Year,
-                a.SerialNumber,
-                a.Reference,
-                a.Usage,
-                a.UsageUnit,
-                a.Address is null ? null : $"{a.Address.Line1}, {a.Address.City}",
-                a.Notes,
-                a.IsActive,
-                maintenances[a.Id].Select(m => new MyAssetMaintenanceDto(m.Label, m.IntervalMonths, m.NextDue, m.LastDoneOn)).ToList(),
-                projects[a.Id].Select(p => new MyAssetProjectDto($"P-{p.Number:0000}", p.Description, p.Status, p.CreatedAt)).ToList()))
             .ToList();
 
         return Ok(items);
@@ -140,27 +168,117 @@ public class MyAssetsController(VextaDbContext db, ICurrentUserService currentUs
         if (request.Year is < 1900 or > 2100) return BadRequest(new { message = "L'année n'est pas valide." });
 
         var mine = await PersonalDeskController.MyClientIdsAsync(db, userId, ct);
-        var clientId = await db.Clients.IgnoreQueryFilters().AsNoTracking()
-            .Where(c => mine.Contains(c.Id) && c.TenantId == request.TenantId)
-            .Select(c => (Guid?)c.Id)
-            .FirstOrDefaultAsync(ct);
-        if (clientId is null) return BadRequest(new { message = "Vous n'êtes pas client de cette entreprise." });
+        var clients = await db.Clients.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => mine.Contains(c.Id) && c.DeletedAt == null)
+            .Select(c => new { c.Id, c.TenantId })
+            .ToListAsync(ct);
+        if (clients.Count == 0)
+        {
+            return BadRequest(new { message = "Vous n'êtes encore client d'aucune entreprise : votre actif s'ajoutera à votre dossier quand une entreprise vous ouvrira un compte client." });
+        }
 
         static string? Clean(string? value, int max) =>
             string.IsNullOrWhiteSpace(value) ? null : value.Trim() is { } v && v.Length > max ? v[..max] : value.Trim();
 
-        db.ClientAssets.Add(new ClientAsset
+        // The type's own questions go in the notes, where every company reads them.
+        var details = (request.Details ?? [])
+            .Where(d => !string.IsNullOrWhiteSpace(d.Label) && !string.IsNullOrWhiteSpace(d.Value))
+            .Select(d => $"{d.Label.Trim()} : {d.Value!.Trim()}")
+            .ToList();
+        var notes = string.Join("\n", details.Concat(string.IsNullOrWhiteSpace(request.Notes) ? [] : [request.Notes.Trim()]));
+
+        var template = new ClientAsset
         {
-            TenantId = request.TenantId,
-            ClientId = clientId.Value,
             Label = label,
             Make = Clean(request.Make, 100),
             Model = Clean(request.Model, 100),
             Year = request.Year,
             SerialNumber = Clean(request.SerialNumber, 100),
-            Notes = Clean(request.Notes, 2000)
-        });
+            Reference = Clean(request.Reference, 100),
+            Usage = request.Usage is >= 0 ? request.Usage : null,
+            UsageUnit = Clean(request.UsageUnit, 20),
+            Notes = Clean(notes, 2000),
+            OwnerKey = Guid.NewGuid()
+        };
+        var typeName = Clean(request.TypeName, 100);
+
+        foreach (var client in clients.DistinctBy(c => c.TenantId))
+        {
+            db.ClientAssets.Add(await CopyAsync(template, typeName, client.TenantId, client.Id, ct));
+        }
+
         await db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    /// <summary>The company's copy, with its own type of the same name, made when missing.</summary>
+    private async Task<ClientAsset> CopyAsync(ClientAsset source, string? typeName, Guid tenantId, Guid clientId, CancellationToken ct)
+    {
+        Guid? typeId = null;
+        if (typeName is not null)
+        {
+            var lower = typeName.ToLower();
+            typeId = await db.ClientAssetTypes.IgnoreQueryFilters()
+                .Where(t => t.TenantId == tenantId && t.Name.ToLower() == lower)
+                .Select(t => (Guid?)t.Id)
+                .FirstOrDefaultAsync(ct);
+            typeId ??= db.ChangeTracker.Entries<ClientAssetType>()
+                .Select(e => e.Entity)
+                .FirstOrDefault(t => t.TenantId == tenantId && t.Name.ToLower() == lower)?.Id;
+            if (typeId is null)
+            {
+                var type = new ClientAssetType { TenantId = tenantId, Name = typeName };
+                db.ClientAssetTypes.Add(type);
+                typeId = type.Id;
+            }
+        }
+
+        return new ClientAsset
+        {
+            TenantId = tenantId,
+            ClientId = clientId,
+            AssetTypeId = typeId,
+            Label = source.Label,
+            Make = source.Make,
+            Model = source.Model,
+            Year = source.Year,
+            SerialNumber = source.SerialNumber,
+            Reference = source.Reference,
+            Usage = source.Usage,
+            UsageUnit = source.UsageUnit,
+            Notes = source.Notes,
+            OwnerKey = source.OwnerKey
+        };
+    }
+
+    /// <summary>
+    /// Gives every company the person is a client of a copy of what they added themselves, for
+    /// the companies that came after the asset did.
+    /// </summary>
+    private async Task SpreadAsync(HashSet<Guid> mine, CancellationToken ct)
+    {
+        var owned = await db.ClientAssets.IgnoreQueryFilters().AsNoTracking()
+            .Where(a => mine.Contains(a.ClientId) && a.OwnerKey != null)
+            .Include(a => a.AssetType)
+            .ToListAsync(ct);
+        if (owned.Count == 0) return;
+
+        var clients = await db.Clients.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => mine.Contains(c.Id) && c.DeletedAt == null)
+            .Select(c => new { c.Id, c.TenantId })
+            .ToListAsync(ct);
+
+        var added = false;
+        foreach (var group in owned.GroupBy(a => a.OwnerKey!.Value))
+        {
+            var source = group.OrderBy(a => a.CreatedAt).First();
+            var has = group.Select(a => a.TenantId).ToHashSet();
+            foreach (var client in clients.DistinctBy(c => c.TenantId).Where(c => !has.Contains(c.TenantId)))
+            {
+                db.ClientAssets.Add(await CopyAsync(source, source.AssetType?.Name, client.TenantId, client.Id, ct));
+                added = true;
+            }
+        }
+        if (added) await db.SaveChangesAsync(ct);
     }
 }

@@ -10,6 +10,8 @@ import { AiAssistantCard } from "@/components/settings/ai-assistant-card";
 import { BillingSettingsCard } from "@/components/settings/billing-settings-card";
 import { BrandColorCard } from "@/components/settings/brand-color-card";
 import { DefaultEmailPreview, EmailTemplateCard } from "@/components/settings/email-template-card";
+import type { BillingSettings } from "@/hooks/use-billing-settings";
+import { JobApplicationRecipientsCard } from "@/components/hr/application-recipients";
 import { HourlyRateCard } from "@/components/settings/hourly-rate-card";
 import { InvoiceAutoFeesCard } from "@/components/settings/invoice-auto-fees-card";
 import { SendCopiesCard } from "@/components/settings/send-copies-card";
@@ -64,6 +66,8 @@ export interface GuideStep {
   when?: (answers: Record<string, GuideAnswer>) => boolean;
   render?: (props: { onDone: () => void }) => ReactNode;
   selfAdvancing?: boolean;
+  /** True when a setting chosen earlier makes this step mandatory: the yes/no question is skipped. */
+  required?: (settings: BillingSettings | undefined) => boolean;
 }
 
 function WithProfile({ children }: { children: (profile: NonNullable<ReturnType<typeof useCompanyProfileQuery>["data"]>) => ReactNode }) {
@@ -332,6 +336,8 @@ export const guideSteps: GuideStep[] = [
     question: "Payez-vous vos employés selon leur classement ?",
     explain: "Par exemple apprenti, compagnon ou contremaître, chacun avec son salaire et le prix que vous chargez. Vous choisissez le classement sur le projet.",
     ask: { yes: "Oui", no: "Non" },
+    // Hours charged by classification have no price without them.
+    required: (settings) => settings?.hourlyRateMode === "Classement",
     render: () => <WageClassificationsCard />,
   },
   {
@@ -407,9 +413,26 @@ export const guideSteps: GuideStep[] = [
     title: "Lignes automatiques",
     question: "Ajoutez-vous toujours la même ligne à vos projets ?",
     explain:
-      "Par exemple des frais de déplacement à chaque nouveau projet, ou une heure de main-d'œuvre à chaque inspection. Choisissez quand la ligne est ajoutée, pour quelle catégorie de projet et dans quelle section du projet.",
+      "Par exemple des frais de déplacement à chaque nouveau projet, ou une heure de main-d'œuvre à chaque inspection. Choisissez quand la ligne est ajoutée, pour quelle catégorie de projet et dans quelle section du projet. Créez vos catégories ici : elles seront déjà là à votre premier projet.",
     ask: { yes: "Oui", no: "Non" },
-    render: () => <AutoLinesCard />,
+    render: () => (
+      <div className="space-y-4">
+        <NamedListCard list="categories" />
+        <AutoLinesCard />
+      </div>
+    ),
+  },
+
+  // ---- Emplois ----
+  {
+    key: "emplois-candidatures",
+    group: "Emplois",
+    title: "Offres d'emploi",
+    question: "Allez-vous publier des offres d'emploi ?",
+    explain:
+      "Vos offres paraissent sur votre page publique et dans la recherche d'emploi de Vexta. Choisissez qui reçoit un courriel à chaque candidature : un ou plusieurs courriels, ou des employés. Chaque offre pourra nommer ses propres personnes.",
+    ask: { yes: "Oui", no: "Non", noNote: "Vous pourrez en publier plus tard dans Ressources humaines › Offres d'emploi." },
+    render: () => <JobApplicationRecipientsCard />,
   },
 
   // ---- Outils ----

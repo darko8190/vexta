@@ -20,7 +20,7 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { useAuth } from "@/lib/auth-context";
 import { CompanyAddressFields } from "@/components/addresses/company-address-fields";
 import { TermsCheckbox } from "@/components/terms/terms-checkbox";
-import { TERMS_VERSION } from "@/lib/terms";
+import { currentTermsVersion } from "@/hooks/use-terms-text";
 import { safeReturnPath } from "@/lib/api";
 import { usePublicPlansQuery } from "@/hooks/use-catalog";
 import { defaultCountryName } from "@/lib/geo";
@@ -185,7 +185,7 @@ function RegisterForm({
         kind: values.accountType === "personal" ? "Personal" : "Business",
         planId: values.accountType === "personal" ? null : values.planId,
         profile: profileFor(values),
-        acceptedTermsVersion: values.accountType === "personal" ? null : termsAccepted ? TERMS_VERSION : null,
+        acceptedTermsVersion: values.accountType === "personal" ? null : termsAccepted ? await currentTermsVersion() : null,
       });
 
       // Free spaces skip Stripe entirely and land straight in the app.

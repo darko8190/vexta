@@ -10,7 +10,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { TermsCheckbox } from "@/components/terms/terms-checkbox";
 import { TermsText } from "@/components/terms/terms-text";
 import { api, ApiError } from "@/lib/api";
-import { TERMS_VERSION } from "@/lib/terms";
 
 interface TermsStatus {
   currentVersion: string;
@@ -36,7 +35,7 @@ export function TermsGate() {
   const [checked, setChecked] = useState(false);
 
   const accept = useMutation({
-    mutationFn: () => api.post<TermsStatus>("conditions/accepter", { version: TERMS_VERSION }),
+    mutationFn: () => api.post<TermsStatus>("conditions/accepter", { version: data?.currentVersion }),
     onSuccess: (next) => queryClient.setQueryData(["conditions"], next),
   });
 

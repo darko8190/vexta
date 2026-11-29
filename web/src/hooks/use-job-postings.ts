@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, buildQuery } from "@/lib/api";
-import type { JobPosting, JobPostingStatus, SaveJobPostingValues } from "@/lib/types";
+import type { JobApplicationRecipients, JobPosting, JobPostingStatus, SaveJobPostingValues } from "@/lib/types";
 
 const KEY = ["offres-emplois"];
 
@@ -37,8 +37,43 @@ export function useSaveJobPosting() {
 export function useAddJobPostingDocument() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, mediaAssetId, label }: { id: string; mediaAssetId: string; label?: string | null }) =>
-      api.post<JobPosting>(`offres-emplois/${id}/documents`, { mediaAssetId, label: label ?? null }),
+    mutationFn: ({
+      id,
+      mediaAssetId,
+      label,
+      isPublic = true,
+      requiresAcceptance = false,
+    }: {
+      id: string;
+      mediaAssetId: string;
+      label?: string | null;
+      isPublic?: boolean;
+      requiresAcceptance?: boolean;
+    }) =>
+      api.post<JobPosting>(`offres-emplois/${id}/documents`, {
+        mediaAssetId,
+        label: label ?? null,
+        isPublic,
+        requiresAcceptance,
+      }),
+    onSuccess: () => invalidate(queryClient),
+  });
+}
+
+export function useUpdateJobPostingDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      documentId,
+      ...values
+    }: {
+      id: string;
+      documentId: string;
+      label: string | null;
+      isPublic: boolean;
+      requiresAcceptance: boolean;
+    }) => api.put<JobPosting>(`offres-emplois/${id}/documents/${documentId}`, values),
     onSuccess: () => invalidate(queryClient),
   });
 }
@@ -67,4 +102,22 @@ export function useDeleteJobPosting() {
 function invalidate(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: KEY });
   void queryClient.invalidateQueries({ queryKey: ["company", "public-page"] });
+}
+
+/** Who is told of each job application by default. */
+export function useJobApplicationRecipientsQuery(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["offres-emplois", "destinataires"],
+    queryFn: () => api.get<JobApplicationRecipients>("offres-emplois/destinataires"),
+  });
+}
+
+export function useSaveJobApplicationRecipients() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (values: { emails: string[]; employeeIds: string[] }) =>
+      api.put<JobApplicationRecipients>("offres-emplois/destinataires", { ...values, companyEmail: null }),
+    onSuccess: (data) => queryClient.setQueryData(["offres-emplois", "destinataires"], data),
+  });
 }

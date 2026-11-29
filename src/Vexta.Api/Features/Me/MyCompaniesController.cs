@@ -86,7 +86,7 @@ public class MyCompaniesController(
         // The platform's own account runs no company; it enters them.
         if (user.Role == UserRole.SuperAdmin) return Forbid();
 
-        if (Terms.TermsRecords.Refusal(request.AcceptedTermsVersion) is { } refusal)
+        if (await Terms.TermsRecords.RefusalAsync(db, request.AcceptedTermsVersion) is { } refusal)
         {
             return BadRequest(new { message = refusal });
         }

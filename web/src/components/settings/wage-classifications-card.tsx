@@ -5,8 +5,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import * as z from "zod";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Layers, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Layers, MoreHorizontal, Pencil, Plus, Star, StarOff, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -35,6 +36,7 @@ import { LoadErrorState } from "@/components/layout/load-error-state";
 import { useCanManage } from "@/hooks/use-can-create";
 import {
   useDeleteWageClassification,
+  useSetDefaultWageClassification,
   useSaveWageClassification,
   useWageClassificationsQuery,
 } from "@/hooks/use-wage-classifications";
@@ -131,6 +133,7 @@ export function WageClassificationsCard() {
   const canManage = useCanManage();
   const { data, isLoading, isError, error, refetch } = useWageClassificationsQuery();
   const remove = useDeleteWageClassification();
+  const setDefault = useSetDefaultWageClassification();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<WageClassification | undefined>(undefined);
@@ -146,6 +149,20 @@ export function WageClassificationsCard() {
   function openEdit(classification: WageClassification) {
     setEditing(classification);
     setFormOpen(true);
+  }
+
+  async function toggleDefault(classification: WageClassification) {
+    const isDefault = !classification.isDefault;
+    try {
+      await setDefault.mutateAsync({ id: classification.id, isDefault });
+      toast.success(
+        isDefault
+          ? `« ${classification.name} » sera choisi sur les nouveaux projets et soumissions.`
+          : "Plus de classement par défaut.",
+      );
+    } catch (failure) {
+      toast.error(failure instanceof ApiError ? failure.message : "Impossible de changer le classement par défaut.");
+    }
   }
 
   async function confirmDelete() {
@@ -177,7 +194,8 @@ export function WageClassificationsCard() {
             </CardTitle>
             <CardDescription className="mt-1">
               Un titre et ses échelons, chacun avec son salaire, son coûtant et son vendant. Le
-              classement se choisit sur le projet.
+              classement se choisit sur le projet ; celui par défaut est déjà choisi sur chaque
+              nouveau projet et nouvelle soumission.
             </CardDescription>
           </div>
           {classifications.length > 0 && createButton}
@@ -207,7 +225,10 @@ export function WageClassificationsCard() {
               <section key={classification.id} aria-label={classification.name}>
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground">{classification.name}</h3>
+                    <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                      {classification.name}
+                      {classification.isDefault && <Badge variant="secondary">Par défaut</Badge>}
+                    </h3>
                     <p className="text-xs text-muted-foreground">
                       {classification.projectCount === 0
                         ? "Aucun projet"
@@ -227,6 +248,10 @@ export function WageClassificationsCard() {
                         <DropdownMenuItem onClick={() => openEdit(classification)}>
                           <Pencil />
                           Modifier
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => void toggleDefault(classification)}>
+                          {classification.isDefault ? <StarOff /> : <Star />}
+                          {classification.isDefault ? "Retirer comme défaut" : "Choisir par défaut"}
                         </DropdownMenuItem>
                         <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(classification)}>
                           <Trash2 />

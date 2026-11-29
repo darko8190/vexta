@@ -23,7 +23,7 @@ import { AssistantButton } from "@/components/assistant/assistant-panel";
 import { VextaIcon, VextaLockup } from "@/components/brand/vexta-logo";
 import { isCrewHiddenRoute } from "@/hooks/use-can-create";
 import { GlobalSearch } from "@/components/layout/global-search";
-import { crewOwnNav, dashboardNavItem, employeeModeNavItems, getNavItems, type NavItem } from "@/components/layout/nav-config";
+import { crewOwnNav, dashboardNavItem, EMPLOYEE_MODE_HREFS, employeeModeNavItems, getNavItems, type NavItem } from "@/components/layout/nav-config";
 import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 import { useViewMode } from "@/lib/view-mode";
 import { NavGrid, NavLinks } from "@/components/layout/nav-links";
@@ -83,7 +83,13 @@ function useTenantNavItems(): { items: NavItem[]; pending: boolean } {
   // A customer is offered « Mes soumissions » once they have been sent one — a tab that can
   // only ever be empty is a tab for a service their supplier does not use.
   const hasQuotes = (quoteCounts ?? []).some((item) => item.count > 0);
-  const hidden = useHiddenNavigation();
+  // An employee's own hours and assignments stay in their menu even when the company hid them
+  // from the office's: hiding them is about the admin's menu, not the crew's.
+  const isCrew = user?.role === "TenantUser" && user.tenantKind !== "Personal";
+  const companyHidden = useHiddenNavigation();
+  const hidden = isCrew
+    ? new Set([...companyHidden].filter((href) => !EMPLOYEE_MODE_HREFS.includes(href)))
+    : companyHidden;
   const builtIn = getNavItems(user?.role, user?.isImpersonating, user?.tenantKind).filter(
     (item) => (!isClient || item.href !== "/soumissions" || hasQuotes) && !hidden.has(item.href),
   );
@@ -101,7 +107,6 @@ function useTenantNavItems(): { items: NavItem[]; pending: boolean } {
   if (employeeMode) return { items: employeeModeNavItems(), pending: false };
 
   // An employee never gets the dashboard, the project list or the tools, whichever menu applies.
-  const isCrew = user?.role === "TenantUser" && user.tenantKind !== "Personal";
   // ... and gets their own leave, week and expenses right after their assignments.
   const crewFilter = (items: NavItem[]) => {
     if (!isCrew) return items;

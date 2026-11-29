@@ -67,6 +67,8 @@ public class TasksController(VextaDbContext db, ICurrentUserService currentUser)
         if (await ProblemAsync(request, ct) is { } problem) return BadRequest(new { message = problem });
         if (request.CustomerOrderId is { } orderId && !await db.CustomerOrders.AnyAsync(o => o.Id == orderId, ct))
             return BadRequest(new { message = "Cette commande n'existe pas." });
+        if (request.ClientId is { } newClient && !await db.Clients.AnyAsync(c => c.Id == newClient, ct))
+            return BadRequest(new { message = "Ce client n'existe pas." });
 
         var assignees = await ProjectTasksController.ResolveAssigneesAsync(db, request.AssigneeIds, ct);
         if (assignees is null) return BadRequest(new { message = ProjectTasksController.UnknownAssignee });
@@ -80,6 +82,7 @@ public class TasksController(VextaDbContext db, ICurrentUserService currentUser)
             TenantId = tenantId,
             ProjectId = request.ProjectId,
             CustomerOrderId = request.CustomerOrderId,
+            ClientId = request.ClientId,
             Title = request.Title.Trim(),
             Description = ProjectTasksController.Clean(request.Description),
             Priority = request.Priority,
@@ -122,6 +125,11 @@ public class TasksController(VextaDbContext db, ICurrentUserService currentUser)
             task.ProjectId = projectId;
         }
 
+        if (request.ClientId is { } clientId && clientId != task.ClientId
+            && !await db.Clients.AnyAsync(c => c.Id == clientId, ct))
+            return BadRequest(new { message = "Ce client n'existe pas." });
+        task.ClientId = request.ClientId;
+
         task.Title = request.Title.Trim();
         task.Description = ProjectTasksController.Clean(request.Description);
         task.Priority = request.Priority;
@@ -138,6 +146,51 @@ public class TasksController(VextaDbContext db, ICurrentUserService currentUser)
         await db.SaveChangesAsync(ct);
         await ProjectAutomation.MarkReadyToBillAsync(db, task.ProjectId, ct);
         return Ok(ProjectTasksController.Map(await LoadAsync(id, ct) ?? task));
+    }
+
+    /// <summary>
+    /// Turns a task on no project into a project for its client. The task goes on the new
+    /// project, keeping its people, hours and lines; the project starts from the task's title,
+    /// description, dates and estimate.
+    /// </summary>
+    [HttpPost("{id:guid}/projet")]
+    [Authorize(Roles = Roles.Managers)]
+    [RequireBusinessTenant]
+    public async Task<ActionResult<TaskToProjectResult>> ToProject(Guid id, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+        var task = await db.ProjectTasks.FirstOrDefaultAsync(t => t.Id == id, ct);
+        if (task is null) return NotFound();
+        if (task.ProjectId is not null) return BadRequest(new { message = "Cette tâche est déjà sur un projet." });
+        if (task.ClientId is not { } clientId) return BadRequest(new { message = "Choisissez d'abord le client de la tâche." });
+
+        var client = await db.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == clientId, ct);
+        if (client is null) return BadRequest(new { message = "Client introuvable." });
+        if (client.WorkRefusal() is { } refusal) return BadRequest(new { message = refusal });
+
+        var highest = await db.Projects.IgnoreQueryFilters()
+            .Where(p => p.TenantId == tenantId)
+            .MaxAsync(p => (int?)p.Number, ct) ?? 0;
+
+        var project = new Project
+        {
+            TenantId = tenantId,
+            Number = highest + 1,
+            ClientId = clientId,
+            Description = string.IsNullOrWhiteSpace(task.Description) ? task.Title : $"{task.Title}\n\n{task.Description}",
+            StartDate = task.StartDate ?? BusinessDay.Today,
+            EndDate = task.DueDate,
+            EstimatedHours = task.EstimatedHours,
+            IsTaxExempt = client.IsTaxExempt
+        };
+        db.Projects.Add(project);
+
+        task.ProjectId = project.Id;
+        task.UpdatedAt = DateTimeOffset.UtcNow;
+
+        await ProjectAutomation.AddLinesAsync(db, tenantId, project.Id, AutoLineEvent.ProjetCree, null, null, ct);
+        await db.SaveChangesAsync(ct);
+        return Ok(new TaskToProjectResult(project.Id, project.Number));
     }
 
     [HttpPatch("{id:guid}/statut")]
@@ -181,3 +234,5 @@ public class TasksController(VextaDbContext db, ICurrentUserService currentUser)
             .Include(t => t.TaskType)
             .FirstOrDefaultAsync(t => t.Id == id, ct);
 }
+
+public record TaskToProjectResult(Guid ProjectId, int Number);

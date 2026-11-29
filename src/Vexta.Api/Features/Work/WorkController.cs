@@ -70,7 +70,7 @@ public class WorkController(VextaDbContext db) : ControllerBase
                 t.Id,
                 t.ProjectId,
                 t.Project == null ? null : (int?)t.Project.Number,
-                t.Project == null ? null : t.Project.Client!.Name,
+                t.Project == null ? (t.Client == null ? null : t.Client.Name) : t.Project.Client!.Name,
                 t.Title,
                 t.Status,
                 t.Priority,
@@ -84,7 +84,8 @@ public class WorkController(VextaDbContext db) : ControllerBase
                 t.AssignedTeamId,
                 t.Assignees.Select(a => a.Id).ToList(),
                 t.TaskTypeId,
-                t.TaskType == null ? null : t.TaskType.Name))
+                t.TaskType == null ? null : t.TaskType.Name,
+                t.ClientId))
             .ToListAsync(ct);
 
         return Ok(items);

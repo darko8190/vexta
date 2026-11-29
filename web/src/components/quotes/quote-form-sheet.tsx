@@ -163,6 +163,12 @@ export function QuoteFormSheet({
   const categoryId = useWatch({ control: form.control, name: "categoryId" });
   const subCategoryId = useWatch({ control: form.control, name: "subCategoryId" });
   const { data: classifications, isLoading: classificationsLoading } = useWageClassificationsQuery();
+  // A new quote starts on the company's default classification, still changeable.
+  const defaultClassificationId = classifications?.find((item) => item.isDefault)?.id;
+  useEffect(() => {
+    if (!open || quote || !defaultClassificationId) return;
+    if (!form.getValues("wageClassificationId")) form.setValue("wageClassificationId", defaultClassificationId);
+  }, [open, quote, defaultClassificationId, form]);
 
   const { data: clientRecord } = useClientQuery(clientId || undefined);
   const { data: clientContacts } = useClientContactsQuery(clientId);

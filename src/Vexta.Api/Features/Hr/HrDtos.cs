@@ -293,7 +293,10 @@ public record JobPostingDto(
     List<JobPostingDocumentDto> Documents,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    string? Category);
+    string? Category,
+    /// <summary>Null: the company's default recipients.</summary>
+    List<string>? ApplicationEmails = null,
+    List<Guid>? ApplicationEmployeeIds = null);
 
 /// <summary>A file hung on a posting. The URL is minted on demand, like every other asset.</summary>
 public record JobPostingDocumentDto(
@@ -303,7 +306,9 @@ public record JobPostingDocumentDto(
     string ContentType,
     long SizeBytes,
     string? Label,
-    int SortOrder);
+    int SortOrder,
+    bool IsPublic = true,
+    bool RequiresAcceptance = false);
 
 public record SaveJobPostingRequest(
     string Title,
@@ -320,10 +325,20 @@ public record SaveJobPostingRequest(
     /// <summary>The form to ask applicants to fill, or null to only say where to write.</summary>
     Guid? FormTemplateId = null,
     /// <summary>The group it is listed under on the public page.</summary>
-    string? Category = null);
+    string? Category = null,
+    /// <summary>False: the company's default recipients; true: the two lists below.</summary>
+    bool OwnRecipients = false,
+    IReadOnlyList<string>? ApplicationEmails = null,
+    IReadOnlyList<Guid>? ApplicationEmployeeIds = null);
+
+/// <summary>Who is told of each job application by default.</summary>
+public record JobApplicationRecipientsDto(IReadOnlyList<string> Emails, IReadOnlyList<Guid> EmployeeIds, string? CompanyEmail);
 
 /// <summary>What to hang on a posting, and what to call it.</summary>
-public record AddJobPostingDocumentRequest(Guid MediaAssetId, string? Label);
+public record AddJobPostingDocumentRequest(Guid MediaAssetId, string? Label, bool IsPublic = true, bool RequiresAcceptance = false);
+
+/// <summary>A document's name and who sees it.</summary>
+public record UpdateJobPostingDocumentRequest(string? Label, bool IsPublic, bool RequiresAcceptance);
 
 /// <summary>What the new employee record gets. The candidate keeps everything it already had.</summary>
 public record HireCandidateRequest(string Email, string? JobTitle);

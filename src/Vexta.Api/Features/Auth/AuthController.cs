@@ -49,7 +49,7 @@ public class AuthController(
     [AllowAnonymous]
     public async Task<ActionResult<RegisterTenantResponse>> RegisterTenant(RegisterTenantRequest request)
     {
-        if (request.Kind == TenantKind.Business && Terms.TermsRecords.Refusal(request.AcceptedTermsVersion) is { } refusal)
+        if (request.Kind == TenantKind.Business && await Terms.TermsRecords.RefusalAsync(db, request.AcceptedTermsVersion) is { } refusal)
         {
             return BadRequest(new { message = refusal });
         }

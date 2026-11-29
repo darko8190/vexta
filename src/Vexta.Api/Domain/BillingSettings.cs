@@ -74,6 +74,13 @@ public class BillingSettings
     /// <summary>Employees copied on every quote sent, and on its reminders.</summary>
     public List<Guid> QuoteCcEmployeeIds { get; set; } = [];
 
+    /// <summary>
+    /// Who is told of each job application, by default: addresses typed in, and employees. Both
+    /// empty means the company's own courriel. A posting can name its own instead.
+    /// </summary>
+    public List<string> JobApplicationEmails { get; set; } = [];
+    public List<Guid> JobApplicationEmployeeIds { get; set; } = [];
+
     /// <summary>How the crew records its hours on a job: typed in, or punched. Paramètres › Projets.</summary>
     public LabourEntryMode LabourMode { get; set; } = LabourEntryMode.Manuel;
 

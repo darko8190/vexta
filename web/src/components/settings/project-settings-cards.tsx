@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Clock, ListTree, Plus, Signal, Trash2, Zap } from "lucide-react";
+import { Clock, FolderTree, ListTree, Plus, Signal, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +10,11 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
-import { useProjectCategoriesQuery } from "@/hooks/use-project-categories";
+import {
+  useDeleteProjectCategory,
+  useProjectCategoriesQuery,
+  useSaveProjectCategory,
+} from "@/hooks/use-project-categories";
 import {
   useDeleteAutoLine,
   useDeleteNamedItem,
@@ -108,7 +112,10 @@ export function LabourModeCard() {
   );
 }
 
-const lists: Record<NamedList, { title: string; description: string; placeholder: string; add: string; empty: string; icon: typeof ListTree; deleteNote: string }> = {
+/** The named lists this card edits: the two project settings lists, and the project categories. */
+type EditableList = NamedList | "categories";
+
+const lists: Record<EditableList, { title: string; description: string; placeholder: string; add: string; empty: string; icon: typeof ListTree; deleteNote: string }> = {
   types: {
     title: "Types de tâche",
     description: "Les sortes de tâches que vous faites. Une tâche choisit son type, et les lignes automatiques peuvent en dépendre.",
@@ -127,20 +134,43 @@ const lists: Record<NamedList, { title: string; description: string; placeholder
     icon: Signal,
     deleteNote: "Les projets qui l'avaient n'auront plus de priorité.",
   },
+  categories: {
+    title: "Catégories de projet",
+    description:
+      "Pour classer vos projets : Résidentiel, Commercial, Entretien… Elles seront déjà là à votre premier projet, et une ligne automatique peut viser une catégorie.",
+    placeholder: "Résidentiel",
+    add: "Ajouter une catégorie",
+    empty: "Aucune catégorie pour l'instant.",
+    icon: FolderTree,
+    deleteNote: "Ses sous-catégories partent avec elle. Les projets classés là n'auront plus de catégorie.",
+  },
 };
 
-/** A plain list of names: the task types, or the project priorities. Renamed in place. */
-export function NamedListCard({ list }: { list: NamedList }) {
+/** A plain list of names: the task types, the project priorities or categories. Renamed in place. */
+export function NamedListCard({ list }: { list: EditableList }) {
   const meta = lists[list];
   const Icon = meta.icon;
-  const { data, isLoading } = useProjectSettingsQuery();
-  const save = useSaveNamedItem(list);
-  const remove = useDeleteNamedItem(list);
+  const isCategories = list === "categories";
+  const settings = useProjectSettingsQuery();
+  const categories = useProjectCategoriesQuery();
+  const saveNamed = useSaveNamedItem(isCategories ? "types" : (list as NamedList));
+  const removeNamed = useDeleteNamedItem(isCategories ? "types" : (list as NamedList));
+  const saveCategory = useSaveProjectCategory();
+  const removeCategory = useDeleteProjectCategory();
+  const save = isCategories ? saveCategory : saveNamed;
+  const remove = isCategories ? removeCategory : removeNamed;
+  const data = settings.data;
+  const isLoading = isCategories ? categories.isLoading : settings.isLoading;
   const [draft, setDraft] = useState<string | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   const [deleting, setDeleting] = useState<NamedItem | null>(null);
 
-  const items = (list === "types" ? data?.taskTypes : data?.priorities) ?? [];
+  const items: NamedItem[] =
+    (isCategories
+      ? categories.data?.map((category, index) => ({ id: category.id, name: category.name, sortOrder: index }))
+      : list === "types"
+        ? data?.taskTypes
+        : data?.priorities) ?? [];
 
   async function commit(id: string | undefined, name: string) {
     const trimmed = name.trim();

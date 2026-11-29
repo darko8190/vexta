@@ -1,15 +1,20 @@
 "use client";
 
 import { useRef } from "react";
-import { FileText, Paperclip, Trash2, TriangleAlert } from "lucide-react";
+import { FileText, Paperclip, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { useFormsQuery } from "@/hooks/use-forms";
-import { useAddJobPostingDocument, useRemoveJobPostingDocument } from "@/hooks/use-job-postings";
+import { useCreateForm, useFormsQuery } from "@/hooks/use-forms";
+import {
+  useAddJobPostingDocument,
+  useRemoveJobPostingDocument,
+  useUpdateJobPostingDocument,
+} from "@/hooks/use-job-postings";
+import { Checkbox } from "@/components/ui/checkbox";
 import { MAX_UPLOAD_BYTES, useUploadMedia } from "@/hooks/use-media";
 import { ApiError } from "@/lib/api";
 import type { JobPosting } from "@/lib/types";
@@ -33,11 +38,36 @@ function fileSize(bytes: number): string {
 export function JobFormPicker({
   value,
   onChange,
+  jobTitle,
 }: {
   value: string | null;
   onChange: (value: string | null) => void;
+  /** Names the new form when one is created from here. */
+  jobTitle?: string;
 }) {
   const { data: forms, isLoading } = useFormsQuery();
+  const createForm = useCreateForm();
+
+  // A published form, attached at once, opened in a new tab to write its questions; the
+  // posting being typed stays where it is.
+  async function create() {
+    try {
+      const created = await createForm.mutateAsync({
+        title: `Candidature${jobTitle?.trim() ? ` — ${jobTitle.trim()}` : ""}`,
+        description: null,
+        successMessage: "Merci, votre candidature est envoyée.",
+        kind: "Defaut",
+        isPublished: true,
+        showOnPublicPage: false,
+        sortOrder: 0,
+      });
+      onChange(created.form.id);
+      window.open(`/outils/formulaires/${created.form.id}`, "_blank", "noopener");
+      toast.success("Formulaire créé et attaché. Ajoutez-y vos questions dans l'onglet ouvert.");
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Impossible de créer le formulaire.");
+    }
+  }
   const published = (forms ?? []).filter((form) => form.isPublished);
 
   // An already-attached form that has since been unpublished still has to be shown, or the
@@ -65,6 +95,17 @@ export function JobFormPicker({
           ))}
         </SelectContent>
       </Select>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="w-fit"
+        onClick={() => void create()}
+        disabled={createForm.isPending}
+      >
+        {createForm.isPending ? <Spinner /> : <Plus />}
+        Créer un formulaire
+      </Button>
 
       {attached && !attached.isPublished ? (
         <Alert variant="destructive">
@@ -89,22 +130,58 @@ export function JobFormPicker({
   );
 }
 
+/** A file chosen in the new-posting form, hung on the posting once it is saved. */
+export interface PendingJobDocument {
+  mediaAssetId: string;
+  fileName: string;
+  sizeBytes: number;
+  isPublic: boolean;
+  requiresAcceptance: boolean;
+}
+
 /**
- * The files hung on a posting: the job description as a PDF, a photograph of the site.
+ * The files hung on a posting: the job description as a PDF, a contract to accept.
  *
- * Saved immediately rather than with the rest of the sheet, because a file is uploaded the
- * moment it is chosen and there is nothing to be gained by keeping it in limbo. Which is also
- * why this only appears once the posting exists: there is no row to hang a file on before that.
+ * On a saved posting each change saves itself. On a new one the files are uploaded at once and
+ * kept in `pending`, for the form to hang on the posting right after creating it.
  */
-export function JobDocumentsField({ job }: { job: JobPosting }) {
+export function JobDocumentsField({
+  job,
+  pending,
+  onPendingChange,
+}: {
+  job?: JobPosting;
+  pending?: PendingJobDocument[];
+  onPendingChange?: (next: PendingJobDocument[]) => void;
+}) {
   const add = useAddJobPostingDocument();
+  const update = useUpdateJobPostingDocument();
   const remove = useRemoveJobPostingDocument();
   const upload = useUploadMedia();
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const busy = add.isPending || remove.isPending || upload.isPending;
+  const busy = add.isPending || remove.isPending || upload.isPending || update.isPending;
+
+  const rows = job
+    ? job.documents.map((document) => ({
+        key: document.id,
+        name: document.label ?? document.fileName,
+        sizeBytes: document.sizeBytes,
+        isPublic: document.isPublic ?? true,
+        requiresAcceptance: document.requiresAcceptance ?? false,
+        label: document.label,
+      }))
+    : (pending ?? []).map((document) => ({
+        key: document.mediaAssetId,
+        name: document.fileName,
+        sizeBytes: document.sizeBytes,
+        isPublic: document.isPublic,
+        requiresAcceptance: document.requiresAcceptance,
+        label: null as string | null,
+      }));
 
   async function onPick(files: FileList) {
+    let next = [...(pending ?? [])];
     for (const file of Array.from(files)) {
       if (file.size > MAX_UPLOAD_BYTES) {
         toast.error(`${file.name} dépasse la taille permise.`);
@@ -113,7 +190,15 @@ export function JobDocumentsField({ job }: { job: JobPosting }) {
 
       try {
         const asset = await upload.mutateAsync(file);
-        await add.mutateAsync({ id: job.id, mediaAssetId: asset.id, label: null });
+        if (job) {
+          await add.mutateAsync({ id: job.id, mediaAssetId: asset.id, label: null });
+        } else {
+          next = [
+            ...next,
+            { mediaAssetId: asset.id, fileName: file.name, sizeBytes: file.size, isPublic: true, requiresAcceptance: false },
+          ];
+          onPendingChange?.(next);
+        }
       } catch (error) {
         toast.error(
           error instanceof ApiError || error instanceof Error
@@ -124,9 +209,34 @@ export function JobDocumentsField({ job }: { job: JobPosting }) {
     }
   }
 
-  async function onRemove(documentId: string) {
+  async function onToggle(key: string, patch: { isPublic?: boolean; requiresAcceptance?: boolean }) {
+    const row = rows.find((item) => item.key === key);
+    if (!row) return;
+    let isPublic = patch.isPublic ?? row.isPublic;
+    const requiresAcceptance = patch.requiresAcceptance ?? row.requiresAcceptance;
+    // A document to accept has to be readable by the applicant.
+    if (requiresAcceptance) isPublic = true;
+
+    if (!job) {
+      onPendingChange?.(
+        (pending ?? []).map((item) => (item.mediaAssetId === key ? { ...item, isPublic, requiresAcceptance } : item)),
+      );
+      return;
+    }
     try {
-      await remove.mutateAsync({ id: job.id, documentId });
+      await update.mutateAsync({ id: job.id, documentId: key, label: row.label, isPublic, requiresAcceptance });
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Impossible de modifier ce document.");
+    }
+  }
+
+  async function onRemove(key: string) {
+    if (!job) {
+      onPendingChange?.((pending ?? []).filter((item) => item.mediaAssetId !== key));
+      return;
+    }
+    try {
+      await remove.mutateAsync({ id: job.id, documentId: key });
       toast.success("Document retiré de l'offre.");
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Impossible de retirer ce document.");
@@ -137,28 +247,45 @@ export function JobDocumentsField({ job }: { job: JobPosting }) {
     <Field>
       <FieldLabel>Documents et images</FieldLabel>
 
-      {job.documents.length > 0 && (
+      {rows.length > 0 && (
         <ul className="grid gap-2">
-          {job.documents.map((document) => (
-            <li
-              key={document.id}
-              className="flex items-center gap-3 rounded-lg border border-border px-3 py-2"
-            >
-              <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-foreground">{document.label ?? document.fileName}</p>
-                <p className="text-xs text-muted-foreground">{fileSize(document.sizeBytes)}</p>
+          {rows.map((row) => (
+            <li key={row.key} className="rounded-lg border border-border px-3 py-2">
+              <div className="flex items-center gap-3">
+                <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm text-foreground">{row.name}</p>
+                  <p className="text-xs text-muted-foreground">{fileSize(row.sizeBytes)}</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  disabled={busy}
+                  onClick={() => void onRemove(row.key)}
+                  aria-label={`Retirer ${row.name}`}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                disabled={busy}
-                onClick={() => void onRemove(document.id)}
-                aria-label={`Retirer ${document.label ?? document.fileName}`}
-              >
-                <Trash2 className="size-4" />
-              </Button>
+              <div className="mt-2 flex flex-col gap-1.5 pl-7 sm:flex-row sm:gap-4">
+                <label className="flex items-center gap-2 text-sm text-foreground">
+                  <Checkbox
+                    checked={row.isPublic}
+                    disabled={busy || row.requiresAcceptance}
+                    onCheckedChange={(checked) => void onToggle(row.key, { isPublic: checked === true })}
+                  />
+                  Visible sur l&apos;offre publique
+                </label>
+                <label className="flex items-center gap-2 text-sm text-foreground">
+                  <Checkbox
+                    checked={row.requiresAcceptance}
+                    disabled={busy}
+                    onCheckedChange={(checked) => void onToggle(row.key, { requiresAcceptance: checked === true })}
+                  />
+                  À lire et accepter avant de postuler
+                </label>
+              </div>
             </li>
           ))}
         </ul>
@@ -188,7 +315,8 @@ export function JobDocumentsField({ job }: { job: JobPosting }) {
       </Button>
 
       <FieldDescription>
-        Visibles sur la page publique avec l&apos;offre. Douze au maximum.
+        Une description de poste, un contrat, une politique. Douze au maximum. Un document à accepter est montré au
+        candidat, qui doit le cocher avant d&apos;envoyer sa candidature.
       </FieldDescription>
     </Field>
   );

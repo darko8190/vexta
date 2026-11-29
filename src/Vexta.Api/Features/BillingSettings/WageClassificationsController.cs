@@ -20,7 +20,9 @@ public record WageClassificationDto(
     int SortOrder,
     /// <summary>How many jobs use it, so deleting it can say what it touches.</summary>
     int ProjectCount,
-    IReadOnlyList<WageClassificationStepDto> Steps);
+    IReadOnlyList<WageClassificationStepDto> Steps,
+    /// <summary>The one new projects and quotes start with.</summary>
+    bool IsDefault = false);
 
 /// <param name="Id">Null for a step added in this save.</param>
 public record SaveWageClassificationStepRequest(
@@ -68,7 +70,8 @@ public class WageClassificationsController(VextaDbContext db, ICurrentUserServic
                         s.Id, s.Name, s.SortOrder, s.Wage, s.Cost, s.Selling,
                         s.WageTimeAndHalf, s.CostTimeAndHalf, s.SellingTimeAndHalf,
                         s.WageDouble, s.CostDouble, s.SellingDouble))
-                    .ToList()))
+                    .ToList(),
+                c.IsDefault))
             .ToListAsync(ct);
 
         return Ok(items);
@@ -125,6 +128,30 @@ public class WageClassificationsController(VextaDbContext db, ICurrentUserServic
 
         await db.SaveChangesAsync(ct);
         return Ok(await GetAsync(id, ct));
+    }
+
+    /// <summary>
+    /// Makes this classification the one new projects and quotes start with, or, with
+    /// <paramref name="isDefault"/> false, leaves the company without one. Only one at a time.
+    /// </summary>
+    [HttpPut("{id:guid}/defaut")]
+    [Authorize(Roles = Roles.Managers)]
+    public async Task<IActionResult> SetDefault(Guid id, [FromQuery] bool isDefault = true, CancellationToken ct = default)
+    {
+        var classifications = await db.WageClassifications.ToListAsync(ct);
+        var target = classifications.FirstOrDefault(c => c.Id == id);
+        if (target is null) return NotFound();
+
+        foreach (var classification in classifications)
+        {
+            var value = isDefault && classification.Id == id;
+            if (classification.IsDefault == value) continue;
+            classification.IsDefault = value;
+            classification.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     /// <summary>
@@ -202,7 +229,8 @@ public class WageClassificationsController(VextaDbContext db, ICurrentUserServic
                         s.Id, s.Name, s.SortOrder, s.Wage, s.Cost, s.Selling,
                         s.WageTimeAndHalf, s.CostTimeAndHalf, s.SellingTimeAndHalf,
                         s.WageDouble, s.CostDouble, s.SellingDouble))
-                    .ToList()))
+                    .ToList(),
+                c.IsDefault))
             .FirstOrDefaultAsync(ct);
 
     /// <summary>Ignoring case: "Commercial" and "commercial" are one sector filed twice.</summary>

@@ -2,10 +2,12 @@
 
 import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { useRouter } from "next/navigation";
 import * as z from "zod";
 import { toast } from "sonner";
-import { UsersRound } from "lucide-react";
+import { FolderInput, UsersRound } from "lucide-react";
+import { ClientPicker } from "@/components/clients/client-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -23,7 +25,7 @@ import {
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useCreateProjectTask,
   useTaskAssignablesQuery,
@@ -58,6 +60,7 @@ const formSchema = z
     assigneeIds: z.array(z.string()),
     taskTypeId: z.string(),
     projectId: z.string(),
+    clientId: z.string(),
   })
   .refine((values) => !values.startDate || !values.dueDate || values.dueDate >= values.startDate, {
     message: "L'échéance ne peut pas précéder le début.",
@@ -91,6 +94,7 @@ function toFormValues(task?: ProjectTask, projectId?: string): FormValues {
     assigneeIds: task?.assignees.map((a) => a.id) ?? [],
     taskTypeId: task?.taskTypeId ?? "",
     projectId: task?.projectId ?? projectId ?? "",
+    clientId: task?.clientId ?? "",
   };
 }
 
@@ -141,6 +145,27 @@ export function TaskFormSheet({
   }, [open, task, projectId, form]);
 
   const pending = create.isPending || update.isPending || saveAnywhere.isPending;
+  const watchedProjectId = useWatch({ control: form.control, name: "projectId" });
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const toProject = useMutation({
+    mutationFn: (id: string) => api.post<{ projectId: string; number: number }>(`taches/${id}/projet`, {}),
+  });
+
+  // The task becomes a project for its client: the project is created from it, and the task
+  // goes on it with its people and hours.
+  async function transfer() {
+    if (!task) return;
+    try {
+      const result = await toProject.mutateAsync(task.id);
+      await queryClient.invalidateQueries();
+      toast.success(`Projet P-${String(result.number).padStart(4, "0")} créé à partir de la tâche.`);
+      onOpenChange(false);
+      router.push(`/projets/${result.projectId}`);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Impossible de transférer cette tâche en projet.");
+    }
+  }
 
   async function onSubmit(values: FormValues) {
     const payload: SaveProjectTaskValues = {
@@ -155,6 +180,8 @@ export function TaskFormSheet({
       assigneeIds: values.assigneeIds,
       taskTypeId: values.taskTypeId || null,
       projectId: values.projectId || null,
+      // A task on a project belongs to the project's client.
+      clientId: values.projectId ? null : values.clientId || null,
     };
 
     try {
@@ -233,6 +260,22 @@ export function TaskFormSheet({
                         <FieldDescription>Facultatif : une tâche peut n&apos;appartenir à aucun projet.</FieldDescription>
                       </>
                     )}
+                  </Field>
+                )}
+              />
+            )}
+
+            {!onProject && !task?.projectId && !watchedProjectId && (
+              <Controller
+                name="clientId"
+                control={form.control}
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel htmlFor="task-client">Client</FieldLabel>
+                    <ClientPicker id="task-client" value={field.value} onChange={field.onChange} />
+                    <FieldDescription>
+                      Facultatif. Avec un client, la tâche peut devenir un projet en un clic.
+                    </FieldDescription>
                   </Field>
                 )}
               />
@@ -462,6 +505,12 @@ export function TaskFormSheet({
         </form>
 
         <SheetFooter>
+          {task && !task.projectId && task.clientId && !onProject && (
+            <Button type="button" variant="secondary" disabled={pending || toProject.isPending} onClick={() => void transfer()}>
+              {toProject.isPending ? <Spinner /> : <FolderInput />}
+              Transférer en projet
+            </Button>
+          )}
           <Button type="submit" form="task-form" disabled={pending}>
             {pending && <Spinner />}
             {isEditing ? "Enregistrer" : "Ajouter la tâche"}

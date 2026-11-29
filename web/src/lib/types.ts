@@ -438,6 +438,8 @@ export interface WageClassification {
   sortOrder: number;
   projectCount: number;
   steps: WageClassificationStep[];
+  /** The one new projects and quotes start with. */
+  isDefault?: boolean;
 }
 
 /** Every hourly figure a step carries: three kinds, at three rates. */
@@ -1045,6 +1047,8 @@ export interface ProjectTask {
   projectId?: string | null;
   /** The customer order the task prepares, if any. */
   customerOrderId?: string | null;
+  /** The client of a task on no project. */
+  clientId?: string | null;
 }
 
 export interface SaveProjectTaskValues {
@@ -1061,6 +1065,7 @@ export interface SaveProjectTaskValues {
   /** Read by the company-wide task route only. */
   projectId?: string | null;
   customerOrderId?: string | null;
+  clientId?: string | null;
 }
 
 export interface SaveProjectMaterialValues {
@@ -1380,6 +1385,7 @@ export interface WorkTask {
   assigneeIds?: string[] | null;
   taskTypeId?: string | null;
   taskTypeName?: string | null;
+  clientId?: string | null;
 }
 
 export interface WorkTimesheet {
@@ -1589,9 +1595,19 @@ export interface JobPosting {
   updatedAt: string;
   /** The group it is listed under on the public page. */
   category: string | null;
+  /** Null: the company's default recipients of applications. */
+  applicationEmails?: string[] | null;
+  applicationEmployeeIds?: string[] | null;
 }
 
 /** A file hung on a posting. The bytes live in the library; this is the link. */
+export interface JobApplicationRecipients {
+  emails: string[];
+  employeeIds: string[];
+  /** The company's courriel: who is told when nobody else is named. */
+  companyEmail: string | null;
+}
+
 export interface JobPostingDocument {
   id: string;
   mediaAssetId: string;
@@ -1600,6 +1616,10 @@ export interface JobPostingDocument {
   sizeBytes: number;
   label: string | null;
   sortOrder: number;
+  /** Shown on the public posting. */
+  isPublic?: boolean;
+  /** Must be read and accepted before applying. */
+  requiresAcceptance?: boolean;
 }
 
 export interface SaveJobPostingValues {
@@ -1617,6 +1637,10 @@ export interface SaveJobPostingValues {
   /** The form to ask applicants to fill, or null to only say where to write. */
   formTemplateId: string | null;
   category: string | null;
+  /** False: the company's default recipients of applications; true: the two lists below. */
+  ownRecipients?: boolean;
+  applicationEmails?: string[];
+  applicationEmployeeIds?: string[];
 }
 
 /** The same position as a visitor reads it: the advertisement, and nothing the company keeps. */
@@ -1644,6 +1668,8 @@ export interface PublicJobDocument {
   sizeBytes: number;
   /** Null when storage could not be reached. The posting still shows. */
   url: string | null;
+  /** Must be read and accepted before applying. */
+  requiresAcceptance?: boolean;
 }
 
 // ---- Un compte personnel : son CV, et ce qu'il a envoyé ----

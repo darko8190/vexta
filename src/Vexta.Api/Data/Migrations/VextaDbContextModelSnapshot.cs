@@ -607,6 +607,14 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<int?>("InvoiceReminderDays")
                         .HasColumnType("integer");
 
+                    b.PrimitiveCollection<List<string>>("JobApplicationEmails")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<List<Guid>>("JobApplicationEmployeeIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
                     b.Property<int>("LabourMode")
                         .HasColumnType("integer");
 
@@ -990,6 +998,9 @@ namespace Vexta.Api.Data.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<Guid?>("OwnerKey")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Reference")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
@@ -1022,6 +1033,8 @@ namespace Vexta.Api.Data.Migrations
                     b.HasIndex("AssetTypeId");
 
                     b.HasIndex("ClientId");
+
+                    b.HasIndex("OwnerKey");
 
                     b.HasIndex("TenantId", "Reference");
 
@@ -2801,6 +2814,12 @@ namespace Vexta.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<List<string>>("ApplicationEmails")
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<List<Guid>>("ApplicationEmployeeIds")
+                        .HasColumnType("uuid[]");
+
                     b.Property<string>("ApplyTo")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
@@ -2880,6 +2899,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsPublic")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("JobPostingId")
                         .HasColumnType("uuid");
 
@@ -2889,6 +2911,9 @@ namespace Vexta.Api.Data.Migrations
 
                     b.Property<Guid>("MediaAssetId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("RequiresAcceptance")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
@@ -4436,6 +4461,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<Guid?>("AssignedTeamId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ClientId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4491,6 +4519,8 @@ namespace Vexta.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AssignedTeamId");
+
+                    b.HasIndex("ClientId");
 
                     b.HasIndex("CustomerOrderId");
 
@@ -5938,6 +5968,41 @@ namespace Vexta.Api.Data.Migrations
                     b.ToTable("TermsAcceptances");
                 });
 
+            modelBuilder.Entity("Vexta.Api.Domain.TermsDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PublishedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("SectionsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PublishedAt");
+
+                    b.HasIndex("Version")
+                        .IsUnique();
+
+                    b.ToTable("TermsDocuments");
+                });
+
             modelBuilder.Entity("Vexta.Api.Domain.TimeClockDevice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6071,6 +6136,9 @@ namespace Vexta.Api.Data.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -7474,6 +7542,11 @@ namespace Vexta.Api.Data.Migrations
                         .HasForeignKey("AssignedTeamId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Vexta.Api.Domain.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Vexta.Api.Domain.CustomerOrder", "CustomerOrder")
                         .WithMany()
                         .HasForeignKey("CustomerOrderId")
@@ -7490,6 +7563,8 @@ namespace Vexta.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("AssignedTeam");
+
+                    b.Navigation("Client");
 
                     b.Navigation("CustomerOrder");
 

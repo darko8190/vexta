@@ -187,7 +187,7 @@ public class ExternalAuthController(
         // Personal sign-up: no company to name the space after, so it takes the person's name.
         // Resolved here rather than in the browser because only the ticket holds these names.
         var isPersonal = string.IsNullOrWhiteSpace(request.CompanyName);
-        if (!isPersonal && Terms.TermsRecords.Refusal(request.AcceptedTermsVersion) is { } refusal)
+        if (!isPersonal && await Terms.TermsRecords.RefusalAsync(db, request.AcceptedTermsVersion) is { } refusal)
         {
             return BadRequest(new { message = refusal });
         }

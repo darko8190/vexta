@@ -7,6 +7,7 @@ import type {
   MyInvoice,
   MyJob,
   MyOrder,
+  QuoteStatus,
   PersonalProfile,
   SavePersonalProfileValues,
 } from "@/lib/types";
@@ -74,6 +75,7 @@ export function useApplyToJob() {
       jobPostingId: string;
       coverNote: string | null;
       answers: { fieldId: string; value: string | null; mediaAssetId: string | null }[];
+      acceptedDocumentIds?: string[];
     }) => api.post<{ message: string }>("candidatures", values),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["candidatures"] });
@@ -208,8 +210,12 @@ export function useMyAssetCompaniesQuery(enabled = true) {
 }
 
 export interface CreateMyAssetValues {
-  tenantId: string;
+  typeName: string | null;
   label: string;
+  reference: string | null;
+  usage: number | null;
+  usageUnit: string | null;
+  details: { label: string; value: string }[];
   make: string | null;
   model: string | null;
   year: number | null;
@@ -222,5 +228,28 @@ export function useCreateMyAsset() {
   return useMutation({
     mutationFn: (values: CreateMyAssetValues) => api.post("mon-espace/actifs", values),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["mon-espace", "actifs"] }),
+  });
+}
+
+/** A quote a company sent this person. */
+export interface MyQuote {
+  id: string;
+  label: string;
+  companyName: string;
+  description: string | null;
+  issuedOn: string | null;
+  validUntil: string | null;
+  total: number;
+  currency: string;
+  status: QuoteStatus;
+  /** The answer link's token while the quote waits for an answer. */
+  responseToken: string | null;
+}
+
+export function useMyQuotesQuery(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["mon-espace", "soumissions"],
+    queryFn: () => api.get<MyQuote[]>("mon-espace/soumissions"),
   });
 }

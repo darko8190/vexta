@@ -140,7 +140,9 @@ public record PublicJobDocumentDto(
     string ContentType,
     long SizeBytes,
     /// <summary>Null when storage could not be reached. The posting still belongs on the page.</summary>
-    string? Url);
+    string? Url,
+    /// <summary>Must be read and accepted before applying.</summary>
+    bool RequiresAcceptance = false);
 
 /// <summary>The setup guide's progress as the screen wrote it, or null before it was opened.</summary>
 public record HiddenNavigationDto(IReadOnlyList<string> Keys);

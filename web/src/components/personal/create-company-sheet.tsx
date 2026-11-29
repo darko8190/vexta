@@ -22,7 +22,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { CompanyAddressFields } from "@/components/addresses/company-address-fields";
 import { usePublicPlansQuery } from "@/hooks/use-catalog";
 import { TermsCheckbox } from "@/components/terms/terms-checkbox";
-import { TERMS_VERSION } from "@/lib/terms";
+import { currentTermsVersion } from "@/hooks/use-terms-text";
 import { useCreateMyCompany } from "@/hooks/use-my-companies";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -96,7 +96,7 @@ export function CreateCompanySheet({
         companyName: values.companyName.trim(),
         planId: values.planId,
         profile: companyProfileFrom(values, false),
-        acceptedTermsVersion: TERMS_VERSION,
+        acceptedTermsVersion: await currentTermsVersion(),
       });
 
       // Into the new company first, so that coming back from Stripe lands there and not in

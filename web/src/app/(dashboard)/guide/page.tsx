@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/page-header";
 import { guideSteps, visibleSteps, type GuideStep } from "@/components/setup-guide/guide-steps";
 import { useBillingStateQuery } from "@/hooks/use-billing";
+import { useBillingSettingsQuery } from "@/hooks/use-billing-settings";
 import {
   emptyGuideState,
   useSaveSetupGuide,
@@ -208,8 +209,11 @@ function StepView({
   onDone: () => void;
   onBack?: () => void;
 }) {
-  const asking = step.ask && answer === undefined;
-  const showForm = step.render && (!step.ask || answer === "oui");
+  const { data: settings } = useBillingSettingsQuery();
+  // A step made mandatory by an earlier choice shows its form straight away.
+  const ask = step.required?.(settings) ? undefined : step.ask;
+  const asking = ask && answer === undefined;
+  const showForm = step.render && (!ask || answer === "oui");
 
   return (
     <section aria-labelledby="guide-question" className="max-w-3xl">
@@ -221,27 +225,27 @@ function StepView({
       </h2>
       <div className="mt-3 max-w-2xl text-base text-muted-foreground">{step.explain}</div>
 
-      {asking && step.ask && (
+      {asking && ask && (
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <Button size="lg" className="sm:min-w-44" onClick={() => onAnswer("oui")}>
-            {step.ask.yes}
+            {ask.yes}
           </Button>
           <Button size="lg" variant="outline" className="sm:min-w-44" onClick={() => onAnswer("non")}>
-            {step.ask.no}
+            {ask.no}
           </Button>
         </div>
       )}
 
-      {step.ask && answer === "non" && (
+      {ask && answer === "non" && (
         <Alert className="mt-6">
           <AlertTitle>Vous avez répondu non.</AlertTitle>
           <AlertDescription>
-            {step.ask.noNote ?? "Rien à configurer ici. Vous pourrez y revenir dans Paramètres."}
+            {ask.noNote ?? "Rien à configurer ici. Vous pourrez y revenir dans Paramètres."}
           </AlertDescription>
         </Alert>
       )}
 
-      {step.ask && answer !== undefined && (
+      {ask && answer !== undefined && (
         <Button variant="link" className="mt-2 h-auto px-0" onClick={onChangeAnswer}>
           Changer ma réponse
         </Button>

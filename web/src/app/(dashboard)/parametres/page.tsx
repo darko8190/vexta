@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Building2, ClipboardPen, Clock, Compass, CreditCard, FolderKanban, Globe, KeyRound, Mail, PanelLeft, Percent, Receipt, Sparkles, Trash2, Wallet } from "lucide-react";
+import { Briefcase, Building2, ClipboardPen, Clock, Compass, CreditCard, FolderKanban, Globe, KeyRound, Mail, PanelLeft, Percent, Receipt, Sparkles, Trash2, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,6 +32,7 @@ import {
   QuoteReminderCard,
   QuoteTermsCard,
 } from "@/components/settings/quote-settings-cards";
+import { JobApplicationRecipientsCard } from "@/components/hr/application-recipients";
 import { WageClassificationsCard } from "@/components/settings/wage-classifications-card";
 import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { McpKeysCard } from "@/components/settings/mcp-keys-card";
@@ -386,8 +387,12 @@ export default function SettingsPage() {
   const invoiceReminderStatus = done(billing ? billing.invoiceReminderDays != null : undefined);
   const invoiceEmailStatus = done(billing ? Boolean(billing.invoiceEmailBody || billing.invoiceEmailSubject) : undefined);
   const quoteEmailStatus = done(billing ? Boolean(billing.quoteEmailBody || billing.quoteEmailSubject) : undefined);
-  const hourlyStatus = done(billing ? billing.defaultHourlyRate != null : undefined);
+  const byClassification = billing?.hourlyRateMode === "Classement";
   const classificationsStatus = done(classifications ? classifications.length > 0 : undefined);
+  // By classification the hourly rate tab is done once the classifications exist.
+  const hourlyStatus = byClassification
+    ? classificationsStatus
+    : done(billing ? billing.defaultHourlyRate != null : undefined);
   const stripeStatus = payments && payments.included ? done(payments.chargesEnabled) : undefined;
   const paypalStatus = paypal && paypal.included ? done(paypal.connected) : undefined;
   const paymentParts = [stripeStatus, paypalStatus].filter((part) => part !== undefined);
@@ -436,7 +441,7 @@ export default function SettingsPage() {
             // Only what the plan offers counts: there is nothing to set up otherwise.
             status: paymentsStatus,
           },
-          { key: "taux", label: "Taux", icon: Clock, status: all(hourlyStatus, classificationsStatus) },
+          { key: "taux", label: "Taux", icon: Clock, status: byClassification ? classificationsStatus : all(hourlyStatus, classificationsStatus) },
           {
             key: "projets",
             label: "Projets",
@@ -453,6 +458,7 @@ export default function SettingsPage() {
               : undefined,
           },
           { key: "marge", label: "Marge et prix", icon: Percent, status: marginModeStatus },
+          { key: "emplois", label: "Emplois", icon: Briefcase },
           // Last, because it is the one section that is set up once and then forgotten.
           {
             key: "assistant",
@@ -577,12 +583,14 @@ export default function SettingsPage() {
                 ]}
               />
             )}
+            {active === "emplois" && <JobApplicationRecipientsCard />}
             {active === "projets" && (
               <SettingsTabs
                 tabs={[
                   { value: "main-doeuvre", label: "Main-d'œuvre", content: <LabourModeCard /> },
                   { value: "assignations", label: "Assignations", content: <AssignmentSettingsCard /> },
                   { value: "horodateurs", label: "Horodateurs", content: <TimeClocksCard /> },
+                  { value: "categories", label: "Catégories", content: <NamedListCard list="categories" /> },
                   {
                     value: "lignes-automatiques",
                     label: "Lignes automatiques",

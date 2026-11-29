@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { TermsCheckbox } from "@/components/terms/terms-checkbox";
-import { TERMS_VERSION } from "@/lib/terms";
+import { currentTermsVersion } from "@/hooks/use-terms-text";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -147,7 +147,7 @@ function CompanyStep() {
           companyName: values.accountType === "personal" ? null : values.companyName,
           planId: values.accountType === "personal" ? null : values.planId,
           profile: companyProfileFrom(values, values.accountType === "personal"),
-          acceptedTermsVersion: values.accountType === "personal" ? null : termsAccepted ? TERMS_VERSION : null,
+          acceptedTermsVersion: values.accountType === "personal" ? null : termsAccepted ? await currentTermsVersion() : null,
         }),
       });
       const data = await response.json().catch(() => null);

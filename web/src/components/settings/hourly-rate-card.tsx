@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import * as z from "zod";
 import { toast } from "sonner";
 import { Clock } from "lucide-react";
@@ -17,6 +18,7 @@ import {
   useSavePricing,
   type BillingSettings,
 } from "@/hooks/use-billing-settings";
+import { useWageClassificationsQuery } from "@/hooks/use-wage-classifications";
 import { ApiError } from "@/lib/api";
 import { ex } from "@/lib/placeholders";
 
@@ -70,6 +72,7 @@ function parseAmount(value: string) {
 export function HourlyRateCard() {
   const { data: settings, isLoading } = useBillingSettingsQuery();
   const save = useSavePricing();
+  const { data: classifications } = useWageClassificationsQuery();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -80,11 +83,15 @@ export function HourlyRateCard() {
     if (settings) form.reset(toFormValues(settings));
   }, [settings, form]);
 
+  const mode = useWatch({ control: form.control, name: "mode" });
+  const byClass = mode === "Classement";
+
   async function onSubmit(values: FormValues) {
     try {
       await save.mutateAsync({
-        defaultHourlyRate: parseAmount(values.hourlyRate),
-        defaultHourlyCost: parseAmount(values.hourlyCost),
+        // By classification the rates come from each step; the hidden fields keep what was saved.
+        defaultHourlyRate: byClass ? settings?.defaultHourlyRate ?? null : parseAmount(values.hourlyRate),
+        defaultHourlyCost: byClass ? settings?.defaultHourlyCost ?? null : parseAmount(values.hourlyCost),
         setHourlyCost: true,
         hourlyRateMode: values.mode,
         marginMode: settings?.marginMode ?? "Multiplication",
@@ -106,7 +113,9 @@ export function HourlyRateCard() {
           Taux horaire
         </CardTitle>
         <CardDescription>
-          {settings?.defaultHourlyRate != null
+          {settings?.hourlyRateMode === "Classement"
+            ? "Le prix et le coût d'une heure viennent du classement de chaque employé."
+            : settings?.defaultHourlyRate != null
             ? `Une heure de main-d'œuvre est facturée ${money(settings.defaultHourlyRate)} par défaut.`
             : "Aucun taux enregistré : une ligne de main-d'œuvre part alors d'un montant vide."}
         </CardDescription>
@@ -143,13 +152,24 @@ export function HourlyRateCard() {
                   </div>
                   {field.value === "Classement" && (
                     <FieldDescription>
-                      Le prix vient de l&apos;échelon du salaire de l&apos;employé (Paramètres › Taux › Classements). Le
-                      taux ci-dessous sert quand un employé n&apos;a pas d&apos;échelon.
+                      Le prix vendant et le coûtant de chaque heure viennent de l&apos;échelon de l&apos;employé.
+                      Remplissez l&apos;onglet Classements (Paramètres › Taux › Classements), puis choisissez
+                      l&apos;échelon dans le salaire de chaque employé.
                     </FieldDescription>
+                  )}
+                  {field.value === "Classement" && classifications && classifications.length === 0 && (
+                    <Alert variant="destructive" className="mt-2">
+                      <AlertTitle>Aucun classement</AlertTitle>
+                      <AlertDescription>
+                        Ajoutez au moins un classement dans l&apos;onglet Classements, sinon vos heures n&apos;auront pas de prix.
+                      </AlertDescription>
+                    </Alert>
                   )}
                 </Field>
               )}
             />
+            {!byClass && (
+              <>
             <Controller
               name="hourlyRate"
               control={form.control}
@@ -207,6 +227,8 @@ export function HourlyRateCard() {
                 </Field>
               )}
             />
+              </>
+            )}
           </FieldGroup>
         </CardContent>
 

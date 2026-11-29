@@ -138,6 +138,8 @@ public class JobPostingsController(VextaDbContext db, ICurrentUserService curren
             JobPostingId = job.Id,
             MediaAssetId = asset.Id,
             Label = Clean(request.Label),
+            IsPublic = request.IsPublic || request.RequiresAcceptance,
+            RequiresAcceptance = request.RequiresAcceptance,
             SortOrder = job.Documents.Count == 0 ? 0 : job.Documents.Max(d => d.SortOrder) + 1
         });
 
@@ -145,6 +147,26 @@ public class JobPostingsController(VextaDbContext db, ICurrentUserService curren
         await db.SaveChangesAsync(ct);
 
         return Ok(await ReadBackAsync(job.Id, ct));
+    }
+
+    /// <summary>Renames a document, and says whether the public sees it and must accept it.</summary>
+    [HttpPut("{id:guid}/documents/{documentId:guid}")]
+    public async Task<ActionResult<JobPostingDto>> UpdateDocument(
+        Guid id, Guid documentId, UpdateJobPostingDocumentRequest request, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+        if (request.Label is { Length: > 200 }) return BadRequest(new { message = "Le nom ne peut pas dépasser 200 caractères." });
+
+        var document = await db.JobPostingDocuments
+            .FirstOrDefaultAsync(d => d.Id == documentId && d.JobPostingId == id && d.TenantId == tenantId, ct);
+        if (document is null) return NotFound();
+
+        document.Label = Clean(request.Label);
+        // A document the applicant must accept has to be readable by them.
+        document.IsPublic = request.IsPublic || request.RequiresAcceptance;
+        document.RequiresAcceptance = request.RequiresAcceptance;
+        await db.SaveChangesAsync(ct);
+        return Ok(await ReadBackAsync(id, ct));
     }
 
     /// <summary>
@@ -185,6 +207,42 @@ public class JobPostingsController(VextaDbContext db, ICurrentUserService curren
         return NoContent();
     }
 
+    /// <summary>Who is told of each application by default (Paramètres › Emplois).</summary>
+    [HttpGet("destinataires")]
+    public async Task<ActionResult<JobApplicationRecipientsDto>> Recipients(CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+        var settings = await db.BillingSettings.AsNoTracking().FirstOrDefaultAsync(b => b.TenantId == tenantId, ct);
+        var companyEmail = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
+            .Where(t => t.Id == tenantId).Select(t => t.ContactEmail).FirstOrDefaultAsync(ct);
+        return Ok(new JobApplicationRecipientsDto(
+            settings?.JobApplicationEmails ?? [], settings?.JobApplicationEmployeeIds ?? [], companyEmail));
+    }
+
+    [HttpPut("destinataires")]
+    public async Task<ActionResult<JobApplicationRecipientsDto>> SaveRecipients(
+        JobApplicationRecipientsDto request, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+        if (JobApplicationNotifier.BadEmail(request.Emails) is { } bad)
+            return BadRequest(new { message = $"« {bad} » n'est pas un courriel valide." });
+
+        var wanted = (request.EmployeeIds ?? []).Distinct().ToList();
+        var known = await db.Employees.Where(e => wanted.Contains(e.Id)).Select(e => e.Id).ToListAsync(ct);
+
+        var settings = await db.BillingSettings.FirstOrDefaultAsync(b => b.TenantId == tenantId, ct);
+        if (settings is null)
+        {
+            settings = new Domain.BillingSettings { TenantId = tenantId };
+            db.BillingSettings.Add(settings);
+        }
+        settings.JobApplicationEmails = JobApplicationNotifier.CleanEmails(request.Emails);
+        settings.JobApplicationEmployeeIds = [.. wanted.Where(known.Contains)];
+        settings.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await Recipients(ct);
+    }
+
     /// <summary>
     /// Everything but the title, which the callers set themselves so a create can refuse a blank
     /// one before the row exists.
@@ -214,6 +272,17 @@ public class JobPostingsController(VextaDbContext db, ICurrentUserService curren
 
         job.IsPublished = request.Status == JobPostingStatus.Publiee;
         job.FormTemplateId = request.FormTemplateId;
+
+        if (request.OwnRecipients)
+        {
+            job.ApplicationEmails = JobApplicationNotifier.CleanEmails(request.ApplicationEmails);
+            job.ApplicationEmployeeIds = [.. (request.ApplicationEmployeeIds ?? []).Distinct()];
+        }
+        else
+        {
+            job.ApplicationEmails = null;
+            job.ApplicationEmployeeIds = null;
+        }
     }
 
     private static string? Problem(SaveJobPostingRequest request)
@@ -226,6 +295,8 @@ public class JobPostingsController(VextaDbContext db, ICurrentUserService curren
         if (request.Category is { Length: > 100 }) return "La catégorie ne peut pas dépasser 100 caractères.";
         if (request.ApplyTo is { Length: > 300 }) return "Ce champ ne peut pas dépasser 300 caractères.";
         if (request.Notes is { Length: > 4000 }) return "Les notes ne peuvent pas dépasser 4000 caractères.";
+        if (request.OwnRecipients && JobApplicationNotifier.BadEmail(request.ApplicationEmails) is { } bad)
+            return $"« {bad} » n'est pas un courriel valide.";
 
         // A hundred openings is already a company hiring a whole crew. Past that it is a typo,
         // and a posting for 1000 people would quietly become the biggest number on the page.
@@ -276,9 +347,9 @@ public class JobPostingsController(VextaDbContext db, ICurrentUserService curren
                 .OrderBy(d => d.SortOrder)
                 .Select(d => new JobPostingDocumentDto(
                     d.Id, d.MediaAssetId, d.MediaAsset!.FileName, d.MediaAsset.ContentType,
-                    d.MediaAsset.SizeBytes, d.Label, d.SortOrder))
+                    d.MediaAsset.SizeBytes, d.Label, d.SortOrder, d.IsPublic, d.RequiresAcceptance))
                 .ToList(),
-            j.CreatedAt, j.UpdatedAt, j.Category);
+            j.CreatedAt, j.UpdatedAt, j.Category, j.ApplicationEmails, j.ApplicationEmployeeIds);
 
     /// <summary>
     /// Re-read rather than built from the entity in hand, so a create or an update answers with

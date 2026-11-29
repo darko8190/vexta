@@ -120,6 +120,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<ProjectAssignment> ProjectAssignments => Set<ProjectAssignment>();
     public DbSet<ClientCatalog> ClientCatalogs => Set<ClientCatalog>();
     public DbSet<TermsAcceptance> TermsAcceptances => Set<TermsAcceptance>();
+    public DbSet<TermsDocument> TermsDocuments => Set<TermsDocument>();
     public DbSet<ClientCatalogItem> ClientCatalogItems => Set<ClientCatalogItem>();
     public DbSet<Gallery> Galleries => Set<Gallery>();
     public DbSet<GalleryImage> GalleryImages => Set<GalleryImage>();
@@ -276,8 +277,13 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
                 && (CurrentClientId == null || c.Id == CurrentClientId)) && c.DeletedAt == null);
         });
 
+        // SetNull: deleting a client leaves its loose tasks, without a client.
+        builder.Entity<ProjectTask>().HasOne(t => t.Client).WithMany()
+            .HasForeignKey(t => t.ClientId).OnDelete(DeleteBehavior.SetNull);
+
         builder.Entity<ClientAsset>(e =>
         {
+            e.HasIndex(a => a.OwnerKey);
             e.HasOne(a => a.Client).WithMany(c => c.Assets)
                 .HasForeignKey(a => a.ClientId).OnDelete(DeleteBehavior.Cascade);
 
@@ -1494,6 +1500,16 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.Property(t => t.AcceptedByName).HasMaxLength(200);
             e.Property(t => t.AcceptedByEmail).HasMaxLength(256);
             e.HasIndex(t => new { t.TenantId, t.Version });
+        });
+
+        // The platform's own text: no company owns it.
+        builder.Entity<TermsDocument>(e =>
+        {
+            e.Property(d => d.Version).HasMaxLength(40);
+            e.HasIndex(d => d.Version).IsUnique();
+            e.Property(d => d.SectionsJson).HasColumnType("jsonb");
+            e.Property(d => d.PublishedByName).HasMaxLength(200);
+            e.HasIndex(d => d.PublishedAt);
         });
 
         builder.Entity<ClientCatalog>(e =>

@@ -638,7 +638,7 @@ function JobDialog({ slug, job, onClose }: { slug: string; job: PublicJob | null
               </ul>
             )}
 
-            <JobApplicationDialog slug={slug} jobId={job.id} jobTitle={job.title} />
+            <JobApplicationDialog slug={slug} jobId={job.id} jobTitle={job.title} documents={job.documents} />
 
             {job.applyTo && (
               <p className="text-sm text-foreground">

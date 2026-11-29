@@ -36,6 +36,8 @@ public class JobApplicationsController(
     ICurrentUserService currentUser,
     IR2StorageService storage,
     IFormActionRunner actions,
+    IMailgunService mailgun,
+    IConfiguration configuration,
     ILogger<JobApplicationsController> logger) : ControllerBase
 {
     /// <summary>
@@ -88,6 +90,17 @@ public class JobApplicationsController(
             .AnyAsync(c => c.JobPostingId == context.JobPostingId && c.ApplicantUserId == userId, ct))
         {
             return BadRequest(new { message = "Vous avez déjà postulé à cette offre." });
+        }
+
+        // The documents the company asks to be read and accepted first: all of them, or nothing.
+        var mustAccept = await db.JobPostingDocuments.IgnoreQueryFilters().AsNoTracking()
+            .Where(d => d.JobPostingId == context.JobPostingId && d.RequiresAcceptance)
+            .Select(d => new { d.Id, Name = d.Label ?? d.MediaAsset!.FileName })
+            .ToListAsync(ct);
+        var accepted = (request.AcceptedDocumentIds ?? []).ToHashSet();
+        if (mustAccept.FirstOrDefault(d => !accepted.Contains(d.Id)) is { } missing)
+        {
+            return BadRequest(new { message = $"Lisez et acceptez « {missing.Name} » avant de postuler." });
         }
 
         var account = await db.Users.AsNoTracking()
@@ -155,7 +168,9 @@ public class JobApplicationsController(
             ResumeMediaAssetId = resumeCopy,
             // The CV as it read today, frozen. Written here rather than left for the company to
             // fetch, because there is nothing for it to fetch: this record is the application.
-            ApplicationSummary = CvText.Build(cv)
+            ApplicationSummary = CvText.Build(cv) + (mustAccept.Count == 0
+                ? ""
+                : $"\n\nDocuments lus et acceptés le {BusinessDay.Today:yyyy-MM-dd} : {string.Join(", ", mustAccept.Select(d => d.Name))}.")
         };
 
         db.Candidates.Add(candidate);
@@ -215,6 +230,10 @@ public class JobApplicationsController(
                 await db.SaveChangesAsync(ct);
             }
         }
+
+        await Features.Hr.JobApplicationNotifier.NotifyAsync(
+            db, mailgun, logger, configuration["Frontend:BaseUrl"]?.TrimEnd('/') ?? "http://localhost:3000",
+            candidate, context.JobTitle, ct);
 
         // The action log is deliberately not returned. Whether the company's own notification
         // reached it is the company's business, and an applicant told "email not sent" learns
@@ -366,6 +385,8 @@ public record ApplyToJobRequest(
     Guid JobPostingId,
     /// <summary>A few lines in their own words. Optional, and usually what gets read first.</summary>
     string? CoverNote,
-    List<ApplyAnswer>? Answers);
+    List<ApplyAnswer>? Answers,
+    /// <summary>The documents the applicant read and accepted.</summary>
+    List<Guid>? AcceptedDocumentIds = null);
 
 public record ApplicationResultDto(string Message);

@@ -1,6 +1,8 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import { TermsCheckbox } from "@/components/terms/terms-checkbox";
+import { TERMS_VERSION } from "@/lib/terms";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -84,6 +86,8 @@ function CompanyStep() {
 
   // A business picks its plan on a second step, where each plan has room for its details.
   const [step, setStep] = useState<"details" | "plan">("details");
+  // A company agrees to the terms before it is created; a personal space is not asked.
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const choosingPlan = step === "plan" && !isPersonal;
   const planId = useWatch({ control: form.control, name: "planId" });
   const freeTrial = !isPersonal && (plans?.find((plan) => plan.id === planId)?.trialDays ?? 0) > 0;
@@ -143,6 +147,7 @@ function CompanyStep() {
           companyName: values.accountType === "personal" ? null : values.companyName,
           planId: values.accountType === "personal" ? null : values.planId,
           profile: companyProfileFrom(values, values.accountType === "personal"),
+          acceptedTermsVersion: values.accountType === "personal" ? null : termsAccepted ? TERMS_VERSION : null,
         }),
       });
       const data = await response.json().catch(() => null);
@@ -252,11 +257,13 @@ function CompanyStep() {
               </p>
             )}
 
+            <TermsCheckbox id="ext-terms" checked={termsAccepted} onCheckedChange={setTermsAccepted} />
+
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
               <Button type="button" variant="outline" onClick={() => setStep("details")}>
                 Retour
               </Button>
-              <Button type="submit" className="sm:min-w-56" disabled={form.formState.isSubmitting}>
+              <Button type="submit" className="sm:min-w-56" disabled={form.formState.isSubmitting || !termsAccepted}>
                 {form.formState.isSubmitting && <Spinner />}
                 {freeTrial ? "Créer mon espace" : "Continuer vers le paiement"}
               </Button>

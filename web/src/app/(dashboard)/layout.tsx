@@ -6,6 +6,7 @@ import { CloudOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { AppShell } from "@/components/layout/app-shell";
+import { TermsGate } from "@/components/terms/terms-gate";
 import { BrandTheme } from "@/components/layout/brand-theme";
 import { ClientRouteGuard } from "@/components/layout/client-route-guard";
 import { EmptyState } from "@/components/layout/empty-state";
@@ -66,6 +67,7 @@ export default function DashboardGroupLayout({ children }: { children: React.Rea
       {/* Before the shell, so the company's colour is in place for the first frame it draws. */}
       <BrandTheme color={user.tenantBrandColor} />
       <AppShell>
+        <TermsGate />
         <SubscriptionGate>
           <ClientRouteGuard>{children}</ClientRouteGuard>
         </SubscriptionGate>

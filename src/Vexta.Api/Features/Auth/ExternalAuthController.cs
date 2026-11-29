@@ -33,7 +33,8 @@ public class ExternalAuthController(
     IDataProtectionProvider dataProtection,
     IAuthenticationSchemeProvider schemeProvider,
     IConfiguration configuration,
-    ILogger<ExternalAuthController> logger) : ControllerBase
+    ILogger<ExternalAuthController> logger,
+    Data.VextaDbContext db) : ControllerBase
 {
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan TicketLifetime = TimeSpan.FromMinutes(20);
@@ -186,6 +187,11 @@ public class ExternalAuthController(
         // Personal sign-up: no company to name the space after, so it takes the person's name.
         // Resolved here rather than in the browser because only the ticket holds these names.
         var isPersonal = string.IsNullOrWhiteSpace(request.CompanyName);
+        if (!isPersonal && Terms.TermsRecords.Refusal(request.AcceptedTermsVersion) is { } refusal)
+        {
+            return BadRequest(new { message = refusal });
+        }
+
         var spaceName = isPersonal ? $"{firstName} {pending.LastName}".Trim() : request.CompanyName!;
 
         var result = await tenantSignup.CreateAsync(
@@ -200,6 +206,11 @@ public class ExternalAuthController(
             profile: request.Profile);
 
         if (!result.Succeeded) return BadRequest(new { message = result.Error });
+
+        if (!isPersonal && result.User?.TenantId is { } tenantId)
+        {
+            await Terms.TermsRecords.RecordAsync(db, tenantId, result.User.Id, HttpContext, HttpContext.RequestAborted);
+        }
 
         return Ok(RegisterTenantResponse.For(result, tokenService));
     }

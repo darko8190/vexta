@@ -17,6 +17,8 @@ export interface MyCompany {
 export interface CreateMyCompanyValues {
   companyName: string;
   planId: string;
+  /** The terms version accepted for the new company. */
+  acceptedTermsVersion?: string;
   profile: {
     line1: string;
     line2: string | null;

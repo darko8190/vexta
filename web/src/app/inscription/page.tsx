@@ -18,6 +18,8 @@ import { VextaLogo } from "@/components/brand/vexta-logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { useAuth } from "@/lib/auth-context";
 import { CompanyAddressFields } from "@/components/addresses/company-address-fields";
+import { TermsCheckbox } from "@/components/terms/terms-checkbox";
+import { TERMS_VERSION } from "@/lib/terms";
 import { safeReturnPath } from "@/lib/api";
 import { usePublicPlansQuery } from "@/hooks/use-catalog";
 import { defaultCountryName } from "@/lib/geo";
@@ -130,6 +132,8 @@ function RegisterForm({
 
   // A business picks its plan on a second step, where each plan has room for its details.
   const [step, setStep] = useState<"details" | "plan">("details");
+  // A company agrees to the terms before it is created; a personal space is not asked.
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const choosingPlan = step === "plan" && !isPersonal;
 
   async function goToPlans() {
@@ -166,6 +170,7 @@ function RegisterForm({
         kind: values.accountType === "personal" ? "Personal" : "Business",
         planId: values.accountType === "personal" ? null : values.planId,
         profile: companyProfileFrom(values, values.accountType === "personal"),
+        acceptedTermsVersion: values.accountType === "personal" ? null : termsAccepted ? TERMS_VERSION : null,
       });
 
       // Free spaces skip Stripe entirely and land straight in the app.
@@ -285,11 +290,13 @@ function RegisterForm({
                 </p>
               )}
 
+              <TermsCheckbox id="reg-terms" checked={termsAccepted} onCheckedChange={setTermsAccepted} />
+
               <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
                 <Button type="button" variant="outline" onClick={() => setStep("details")}>
                   Retour
                 </Button>
-                <Button type="submit" className="sm:min-w-56" disabled={form.formState.isSubmitting}>
+                <Button type="submit" className="sm:min-w-56" disabled={form.formState.isSubmitting || !termsAccepted}>
                   {form.formState.isSubmitting && <Spinner />}
                   {freeTrial ? "Créer mon espace" : "Continuer vers le paiement"}
                 </Button>

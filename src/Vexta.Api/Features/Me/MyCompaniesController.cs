@@ -19,7 +19,8 @@ public record MyCompanyDto(
     DateTimeOffset? TrialEndsAt,
     DateTimeOffset CreatedAt);
 
-public record CreateMyCompanyRequest(string CompanyName, Guid? PlanId, CompanySignupProfile? Profile);
+public record CreateMyCompanyRequest(
+    string CompanyName, Guid? PlanId, CompanySignupProfile? Profile, string? AcceptedTermsVersion = null);
 
 /// <param name="CheckoutUrl">Where to pay, or null when the plan opens on a trial.</param>
 public record CreateMyCompanyResponse(Guid TenantId, string? CheckoutUrl);
@@ -85,10 +86,17 @@ public class MyCompaniesController(
         // The platform's own account runs no company; it enters them.
         if (user.Role == UserRole.SuperAdmin) return Forbid();
 
+        if (Terms.TermsRecords.Refusal(request.AcceptedTermsVersion) is { } refusal)
+        {
+            return BadRequest(new { message = refusal });
+        }
+
         var result = await signup.CreateForExistingUserAsync(
             user, request.CompanyName, request.PlanId, request.Profile, ct);
 
         if (!result.Succeeded) return BadRequest(new { message = result.Error });
+
+        await Terms.TermsRecords.RecordAsync(db, result.TenantId!.Value, user.Id, HttpContext, ct);
 
         return Ok(new CreateMyCompanyResponse(result.TenantId!.Value, result.CheckoutUrl));
     }

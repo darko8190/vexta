@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import * as z from "zod";
@@ -21,6 +21,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { CompanyAddressFields } from "@/components/addresses/company-address-fields";
 import { usePublicPlansQuery } from "@/hooks/use-catalog";
+import { TermsCheckbox } from "@/components/terms/terms-checkbox";
+import { TERMS_VERSION } from "@/lib/terms";
 import { useCreateMyCompany } from "@/hooks/use-my-companies";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -85,12 +87,16 @@ export function CreateCompanySheet({
     if (open) form.reset(emptyValues());
   }, [open, form]);
 
+  // A company agrees to the terms before it is created.
+  const [termsAccepted, setTermsAccepted] = useState(false);
+
   async function onSubmit(values: FormValues) {
     try {
       const result = await create.mutateAsync({
         companyName: values.companyName.trim(),
         planId: values.planId,
         profile: companyProfileFrom(values, false),
+        acceptedTermsVersion: TERMS_VERSION,
       });
 
       // Into the new company first, so that coming back from Stripe lands there and not in
@@ -206,11 +212,12 @@ export function CreateCompanySheet({
                 </Field>
               )}
             />
+            <TermsCheckbox id="company-terms" checked={termsAccepted} onCheckedChange={setTermsAccepted} />
           </FieldGroup>
         </form>
 
         <SheetFooter>
-          <Button type="submit" form="create-company-form" disabled={form.formState.isSubmitting}>
+          <Button type="submit" form="create-company-form" disabled={form.formState.isSubmitting || !termsAccepted}>
             {form.formState.isSubmitting && <Spinner />}
             Créer l&apos;entreprise
           </Button>

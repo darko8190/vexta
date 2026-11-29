@@ -27,6 +27,8 @@ interface RegisterTenantInput {
   planId: string | null;
   /** Required by the API for a company, refused as empty. Null for a personal space. */
   profile: CompanySignupProfile | null;
+  /** The terms version ticked on the form. Required by the API for a company. */
+  acceptedTermsVersion?: string | null;
 }
 
 /** A business sign-up goes to Stripe; a free personal one comes back already signed in. */

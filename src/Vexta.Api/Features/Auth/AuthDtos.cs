@@ -27,7 +27,9 @@ public record RegisterTenantRequest(
     /// Where the company is, and its registration number. Required for a business space and
     /// ignored for a personal one, which has no address to print on anything.
     /// </summary>
-    CompanySignupProfile? Profile = null);
+    CompanySignupProfile? Profile = null,
+    /// <summary>The terms version ticked on the form. Required, current, for a business space.</summary>
+    string? AcceptedTermsVersion = null);
 
 public record AuthResponse(string AccessToken, UserDto User);
 
@@ -131,7 +133,8 @@ public record ExternalRegisterTenantRequest(
     string Ticket,
     string? CompanyName,
     Guid? PlanId,
-    CompanySignupProfile? Profile = null);
+    CompanySignupProfile? Profile = null,
+    string? AcceptedTermsVersion = null);
 
 /// <summary>What the callback parks in the ticket while it asks for a company name.</summary>
 public record PendingExternalSignup(

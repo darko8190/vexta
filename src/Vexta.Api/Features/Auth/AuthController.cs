@@ -49,6 +49,11 @@ public class AuthController(
     [AllowAnonymous]
     public async Task<ActionResult<RegisterTenantResponse>> RegisterTenant(RegisterTenantRequest request)
     {
+        if (request.Kind == TenantKind.Business && Terms.TermsRecords.Refusal(request.AcceptedTermsVersion) is { } refusal)
+        {
+            return BadRequest(new { message = refusal });
+        }
+
         var result = await tenantSignup.CreateAsync(
             request.CompanyName,
             request.Kind,
@@ -61,6 +66,11 @@ public class AuthController(
             profile: request.Profile);
 
         if (!result.Succeeded) return BadRequest(new { message = result.Error });
+
+        if (request.Kind == TenantKind.Business && result.User?.TenantId is { } tenantId)
+        {
+            await Terms.TermsRecords.RecordAsync(db, tenantId, result.User.Id, HttpContext, HttpContext.RequestAborted);
+        }
 
         return Ok(RegisterTenantResponse.For(result, tokenService));
     }

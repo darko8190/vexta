@@ -118,6 +118,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<AssignmentQuestion> AssignmentQuestions => Set<AssignmentQuestion>();
     public DbSet<ProjectAssignment> ProjectAssignments => Set<ProjectAssignment>();
     public DbSet<ClientCatalog> ClientCatalogs => Set<ClientCatalog>();
+    public DbSet<TermsAcceptance> TermsAcceptances => Set<TermsAcceptance>();
     public DbSet<ClientCatalogItem> ClientCatalogItems => Set<ClientCatalogItem>();
     public DbSet<Gallery> Galleries => Set<Gallery>();
     public DbSet<GalleryImage> GalleryImages => Set<GalleryImage>();
@@ -1480,6 +1481,18 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.HasOne(a => a.Employee).WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(a => new { a.ProjectId, a.EmployeeId }).IsUnique();
             e.HasQueryFilter(a => a.TenantId == CurrentTenantId);
+        });
+
+        // Not tenant-filtered: read and written by the terms gate and by sign-up, before or
+        // across a company context. Every query names its company.
+        builder.Entity<TermsAcceptance>(e =>
+        {
+            e.Property(t => t.Version).HasMaxLength(40);
+            e.Property(t => t.IpAddress).HasMaxLength(64);
+            e.Property(t => t.UserAgent).HasMaxLength(500);
+            e.Property(t => t.AcceptedByName).HasMaxLength(200);
+            e.Property(t => t.AcceptedByEmail).HasMaxLength(256);
+            e.HasIndex(t => new { t.TenantId, t.Version });
         });
 
         builder.Entity<ClientCatalog>(e =>

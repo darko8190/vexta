@@ -21,7 +21,7 @@ public class MyCatalogsController(VextaDbContext db, ICurrentUserService current
     [HttpGet]
     public async Task<ActionResult<List<MyCatalogSummaryDto>>> List(CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
 
         var clientIds = await PersonalDeskController.MyClientIdsAsync(db, userId, ct);
         if (clientIds.Count == 0) return Ok(new List<MyCatalogSummaryDto>());
@@ -53,7 +53,7 @@ public class MyCatalogsController(VextaDbContext db, ICurrentUserService current
     [HttpGet("{tenantId:guid}")]
     public async Task<ActionResult<MyCatalogDto>> Get(Guid tenantId, CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
 
         var clientIds = await PersonalDeskController.MyClientIdsAsync(db, userId, ct);
         var catalog = await ClientCatalogs.EnabledForAsync(db, tenantId, clientIds, ct);

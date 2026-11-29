@@ -66,8 +66,8 @@ export interface GuideStep {
   when?: (answers: Record<string, GuideAnswer>) => boolean;
   render?: (props: { onDone: () => void }) => ReactNode;
   selfAdvancing?: boolean;
-  /** True when a setting chosen earlier makes this step mandatory: the yes/no question is skipped. */
-  required?: (settings: BillingSettings | undefined) => boolean;
+  /** True when a setting chosen earlier already covers this step: it is left out of the guide. */
+  skip?: (settings: BillingSettings | undefined) => boolean;
 }
 
 function WithProfile({ children }: { children: (profile: NonNullable<ReturnType<typeof useCompanyProfileQuery>["data"]>) => ReactNode }) {
@@ -327,7 +327,7 @@ export const guideSteps: GuideStep[] = [
     title: "Taux horaire",
     question: "Combien chargez-vous de l'heure ?",
     explain: "Choisissez un taux fixe, ou le prix de chaque classement (apprenti, compagnon…). Le montant est proposé chaque fois que vous facturez des heures, et le coûtant sert à calculer le profit de vos projets.",
-    render: () => <HourlyRateCard />,
+    render: () => <HourlyRateCard withClassifications />,
   },
   {
     key: "taux-classements",
@@ -336,8 +336,8 @@ export const guideSteps: GuideStep[] = [
     question: "Payez-vous vos employés selon leur classement ?",
     explain: "Par exemple apprenti, compagnon ou contremaître, chacun avec son salaire et le prix que vous chargez. Vous choisissez le classement sur le projet.",
     ask: { yes: "Oui", no: "Non" },
-    // Hours charged by classification have no price without them.
-    required: (settings) => settings?.hourlyRateMode === "Classement",
+    // Charging by classification fills them in the Taux horaire step itself.
+    skip: (settings) => settings?.hourlyRateMode === "Classement",
     render: () => <WageClassificationsCard />,
   },
   {
@@ -376,7 +376,8 @@ export const guideSteps: GuideStep[] = [
     explain:
       "Sans formulaire, l'employé ajoute lui-même ses heures, son matériel, ses équipements et ses dépenses. Avec le formulaire, il répond à quelques questions et Vexta place les réponses dans le projet. Vous pouvez ajouter vos propres questions.",
     ask: { yes: "Oui", no: "Non" },
-    render: () => <AssignmentSettingsCard />,
+    // « Oui » means the form: it is chosen as the step opens.
+    render: () => <AssignmentSettingsCard startWith="Formulaire" />,
   },
   {
     key: "projets-horodateurs",
@@ -466,6 +467,6 @@ export const guideSteps: GuideStep[] = [
 ];
 
 /** The steps that apply given the answers so far. */
-export function visibleSteps(answers: Record<string, GuideAnswer>) {
-  return guideSteps.filter((step) => !step.when || step.when(answers));
+export function visibleSteps(answers: Record<string, GuideAnswer>, settings?: BillingSettings) {
+  return guideSteps.filter((step) => (!step.when || step.when(answers)) && !step.skip?.(settings));
 }

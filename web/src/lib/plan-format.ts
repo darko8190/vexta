@@ -20,6 +20,12 @@ export function pricePerSeat(plan: PublicPlan) {
   return formatPlanPrice(Math.round(plan.amountCents / Math.max(plan.maxUsers, 1)), plan.currency);
 }
 
+/** "+ 12 $ / mois par utilisateur de plus", or null when the maximum is a ceiling. */
+export function extraUserLabel(plan: { extraUserAmountCents?: number | null; currency: string }) {
+  if (plan.extraUserAmountCents == null) return null;
+  return `${formatPlanPrice(plan.extraUserAmountCents, plan.currency)} / mois par utilisateur de plus`;
+}
+
 /** "Les 16 modules inclus", or "1 module inclus". */
 export function modulesIncluded(count: number) {
   return count === 1 ? "1 module inclus" : `Les ${count} modules inclus`;

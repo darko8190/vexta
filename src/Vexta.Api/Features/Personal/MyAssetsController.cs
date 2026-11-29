@@ -63,7 +63,7 @@ public class MyAssetsController(VextaDbContext db, ICurrentUserService currentUs
     [HttpGet]
     public async Task<ActionResult<List<MyAssetDto>>> List(CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
 
         var mine = await PersonalDeskController.MyClientIdsAsync(db, userId, ct);
         if (mine.Count == 0) return Ok(new List<MyAssetDto>());
@@ -141,7 +141,7 @@ public class MyAssetsController(VextaDbContext db, ICurrentUserService currentUs
     [HttpGet("entreprises")]
     public async Task<ActionResult<List<MyAssetCompanyDto>>> Companies(CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
         var mine = await PersonalDeskController.MyClientIdsAsync(db, userId, ct);
         if (mine.Count == 0) return Ok(new List<MyAssetCompanyDto>());
 
@@ -161,6 +161,7 @@ public class MyAssetsController(VextaDbContext db, ICurrentUserService currentUs
     [HttpPost]
     public async Task<ActionResult> Create(CreateMyAssetRequest request, CancellationToken ct)
     {
+        if (PersonalViewer.IsReadOnly(currentUser)) return StatusCode(StatusCodes.Status403Forbidden, new { message = PersonalViewer.ReadOnlyMessage });
         if (currentUser.UserId is not { } userId) return Forbid();
         var label = request.Label?.Trim();
         if (string.IsNullOrEmpty(label)) return BadRequest(new { message = "Donnez un nom à cet actif." });

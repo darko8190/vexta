@@ -11,6 +11,7 @@ import {
   modulesIncluded,
   planSeats,
   trialLabel,
+  extraUserLabel,
 } from "@/lib/plan-format";
 
 /**
@@ -135,6 +136,7 @@ function PlanCard({ plan, highlighted }: { plan: PublicPlan; highlighted: boolea
       <ul className="mt-6 space-y-3 border-t border-border pt-6">
         {/* The seat count is the line that decides for a team, so it leads the list. */}
         <PlanLine>{planSeats(plan.minUsers, plan.maxUsers)}</PlanLine>
+        {extraUserLabel(plan) && <PlanLine>{extraUserLabel(plan)}</PlanLine>}
         {plan.modules.length > 0 && <PlanLine>{modulesIncluded(plan.modules.length)}</PlanLine>}
         {plan.features.map((feature) => (
           <PlanLine key={feature.key}>{feature.name}</PlanLine>

@@ -1,3 +1,4 @@
+using Vexta.Api.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Identity;
@@ -41,12 +42,15 @@ public record CreateMyCompanyResponse(Guid TenantId, string? CheckoutUrl);
 public class MyCompaniesController(
     VextaDbContext db,
     UserManager<ApplicationUser> userManager,
-    ITenantSignupService signup) : ControllerBase
+    ITenantSignupService signup,
+    ICurrentUserService currentUser) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<List<MyCompanyDto>>> List(CancellationToken ct)
     {
-        var user = await CurrentUserAsync();
+        // A super admin inside somebody's personal space reads that person's companies.
+        var viewedId = await PersonalViewer.UserIdAsync(db, currentUser, ct);
+        var user = viewedId is { } id ? await userManager.Users.FirstOrDefaultAsync(u => u.Id == id, ct) : null;
         if (user is null) return Unauthorized();
 
         // IgnoreQueryFilters: the filters scope to the tenant in the token, which is the

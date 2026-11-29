@@ -157,18 +157,6 @@ export function BrandColorCard({ profile }: { profile: CompanyProfile }) {
           </Field>
         </div>
 
-        <div className="rounded-lg border border-border bg-muted/30 p-4">
-          <p className="mb-3 text-xs font-medium text-muted-foreground">Aperçu</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="button">Enregistrer</Button>
-            <Button type="button" variant="outline">
-              Annuler
-            </Button>
-            <a href="#" onClick={(event) => event.preventDefault()} className="text-sm text-primary underline-offset-4 hover:underline">
-              Un lien
-            </a>
-          </div>
-        </div>
       </CardContent>
 
       <CardFooter className="gap-2">

@@ -43,10 +43,20 @@ export default function SetupGuidePage() {
   return <Guide initial={saved ?? emptyGuideState} />;
 }
 
+/**
+ * Back to the top for the next question. The app shell scrolls its <main>, not the window, so
+ * both are asked: whichever one actually scrolled goes back up.
+ */
+function toTop() {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 function Guide({ initial }: { initial: SetupGuideState }) {
   const save = useSaveSetupGuide();
   const [state, setState] = useState<SetupGuideState>(initial);
-  const steps = visibleSteps(state.answers);
+  const { data: billingSettings } = useBillingSettingsQuery();
+  const steps = visibleSteps(state.answers, billingSettings);
   const firstOpen = steps.find((step) => !state.seen.includes(step.key));
   const [currentKey, setCurrentKey] = useState<string | null>(
     () => (state.current && steps.some((step) => step.key === state.current) ? state.current : firstOpen?.key ?? null),
@@ -63,17 +73,18 @@ function Guide({ initial }: { initial: SetupGuideState }) {
   /** Marks the step gone through and opens the next one not yet done, or the end. */
   function advance(from: GuideStep, answers = state.answers) {
     const seen = state.seen.includes(from.key) ? state.seen : [...state.seen, from.key];
-    const list = visibleSteps(answers);
+    const list = visibleSteps(answers, billingSettings);
     const position = list.findIndex((item) => item.key === from.key);
     const next = list.slice(position + 1).find((item) => !seen.includes(item.key)) ?? list.find((item) => !seen.includes(item.key));
     setCurrentKey(next?.key ?? null);
     persist({ ...state, answers, seen, current: next?.key });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    toTop();
   }
 
   function open(key: string) {
     setCurrentKey(key);
     persist({ ...state, current: key });
+    toTop();
   }
 
   function answer(target: GuideStep, value: GuideAnswer) {
@@ -209,9 +220,7 @@ function StepView({
   onDone: () => void;
   onBack?: () => void;
 }) {
-  const { data: settings } = useBillingSettingsQuery();
-  // A step made mandatory by an earlier choice shows its form straight away.
-  const ask = step.required?.(settings) ? undefined : step.ask;
+  const ask = step.ask;
   const asking = ask && answer === undefined;
   const showForm = step.render && (!ask || answer === "oui");
 

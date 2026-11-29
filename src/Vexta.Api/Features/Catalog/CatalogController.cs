@@ -54,7 +54,8 @@ public class CatalogController(VextaDbContext db) : ControllerBase
                     .Where(f => f.IsPublished)
                     .OrderBy(f => f.SortOrder).ThenBy(f => f.Name)
                     .Select(f => new PublicFeatureDto(f.Key, f.Icon, f.Name, f.Description))
-                    .ToList()))
+                    .ToList(),
+                p.ExtraUserAmountCents))
             .ToListAsync(ct);
 
         return Ok(plans);

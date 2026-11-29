@@ -37,6 +37,12 @@ public class Plan
     public int MaxUsers { get; set; } = 1;
 
     /// <summary>
+    /// What each user past <see cref="MaxUsers"/> costs a month, in cents. Null: the maximum is
+    /// a hard ceiling and no access can be added past it.
+    /// </summary>
+    public long? ExtraUserAmountCents { get; set; }
+
+    /// <summary>
     /// How many receipts this plan's tenants may have read by a model each month.
     ///
     /// The only metered thing Vexta sells, so it is sold rather than given: a scan costs real

@@ -92,7 +92,9 @@ function SuperAdminDashboard() {
 export default function DashboardPage() {
   const { user } = useAuth();
   // A personal space opens on its own dashboard: what the person owes, orders, works at, owns.
-  const personal = user?.tenantKind === "Personal" && user.role !== "Client" && user.role !== "SuperAdmin";
+  // A super admin who entered somebody's personal space sees that person's dashboard.
+  const personal =
+    user?.tenantKind === "Personal" && user.role !== "Client" && (user.role !== "SuperAdmin" || user.isImpersonating);
   const isSuperAdmin = user?.role === "SuperAdmin" && !user.isImpersonating;
 
   return (

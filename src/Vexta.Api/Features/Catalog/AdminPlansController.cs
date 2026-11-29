@@ -54,6 +54,7 @@ public class AdminPlansController(VextaDbContext db, IStripeService stripe) : Co
             AmountCents = request.AmountCents,
             MinUsers = request.MinUsers,
             MaxUsers = request.MaxUsers,
+            ExtraUserAmountCents = request.ExtraUserAmountCents,
             MonthlyReceiptScans = request.MonthlyReceiptScans,
             TrialDays = request.TrialDays,
             DiscountPercent = request.DiscountPercent,
@@ -105,6 +106,7 @@ public class AdminPlansController(VextaDbContext db, IStripeService stripe) : Co
         plan.SortOrder = request.SortOrder;
         plan.MinUsers = request.MinUsers;
         plan.MaxUsers = request.MaxUsers;
+        plan.ExtraUserAmountCents = request.ExtraUserAmountCents;
         plan.MonthlyReceiptScans = request.MonthlyReceiptScans;
         plan.TrialDays = request.TrialDays;
 
@@ -271,6 +273,8 @@ public class AdminPlansController(VextaDbContext db, IStripeService stripe) : Co
             return $"Le maximum d'utilisateurs doit être entre 1 et {MaxSeats}.";
         if (request.MinUsers > request.MaxUsers)
             return "Le minimum d'utilisateurs ne peut pas dépasser le maximum.";
+        if (request.ExtraUserAmountCents is < 0 or > MaxCents)
+            return "Le prix par utilisateur supplémentaire doit être entre 0 $ et 100 000 $.";
         // A ceiling, because this is the one thing that bills per use: a typo of 100000 here is
         // a month's worth of somebody else's money.
         if (request.MonthlyReceiptScans is < 0 or > 10_000)
@@ -317,5 +321,6 @@ public class AdminPlansController(VextaDbContext db, IStripeService stripe) : Co
                 .Select(f => new FeatureDto(f.Id, f.Key, f.Name, f.Description, f.Icon, f.SortOrder,
                     f.IsPublished, f.IsBuiltIn, 0))
                 .ToList(),
-            tenantCount);
+            tenantCount,
+            p.ExtraUserAmountCents);
 }

@@ -3307,6 +3307,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<int>("DiscountPercent")
                         .HasColumnType("integer");
 
+                    b.Property<long?>("ExtraUserAmountCents")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("IsPublished")
                         .HasColumnType("boolean");
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -83,7 +83,12 @@ function valuesOf(question: AssignmentQuestion): AssignmentQuestionValues {
 }
 
 /** Paramètres › Projets › Assignations: how the crew reports, and the company's own questions. */
-export function AssignmentSettingsCard() {
+export function AssignmentSettingsCard({
+  startWith,
+}: {
+  /** In the guide: the mode a « Oui » means, applied when the step opens. Still changeable. */
+  startWith?: AssignmentEntryMode;
+} = {}) {
   const { data, isLoading } = useProjectSettingsQuery();
   const saveMode = useSaveAssignmentMode();
   const save = useSaveAssignmentQuestion();
@@ -94,6 +99,15 @@ export function AssignmentSettingsCard() {
 
   const mode = data?.assignmentMode ?? "Libre";
   const questions = data?.questions ?? [];
+
+  // Once per opening, so picking the other card afterwards sticks.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!startWith || started.current || !data) return;
+    started.current = true;
+    if (data.assignmentMode !== startWith) void choose(startWith);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startWith, data]);
 
   async function choose(next: AssignmentEntryMode) {
     if (next === mode) return;

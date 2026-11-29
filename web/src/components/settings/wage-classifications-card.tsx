@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Layers, MoreHorizontal, Pencil, Plus, Star, StarOff, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -54,6 +55,7 @@ const rate = z
 
 const formSchema = z.object({
   name: z.string().trim().min(1, "Le classement a besoin d'un titre.").max(100, "100 caractères maximum."),
+  isDefault: z.boolean(),
   steps: z.array(
     z.object({
       id: z.string(),
@@ -335,16 +337,19 @@ export function WageClassificationsCard() {
 /** A new classification starts with the usual ladder, so most companies only fill in rates. */
 const DEFAULT_STEPS = ["Apprenti 1", "Apprenti 2", "Apprenti 3", "Apprenti 4", "Compagnon"];
 
-function toFormValues(classification?: WageClassification): FormValues {
+function toFormValues(classification?: WageClassification, firstOne = false): FormValues {
   if (!classification) {
     return {
       name: "",
+      // The company's first classification is its default until another is chosen.
+      isDefault: firstOne,
       steps: DEFAULT_STEPS.map((name) => ({ id: "", name, ...EMPTY_RATES })),
     };
   }
 
   return {
     name: classification.name,
+    isDefault: classification.isDefault ?? false,
     steps: classification.steps.map((step) => ({
       id: step.id,
       name: step.name,
@@ -365,11 +370,12 @@ function ClassificationSheet({
   nextSortOrder: number;
 }) {
   const save = useSaveWageClassification();
+  const setDefault = useSetDefaultWageClassification();
   const isEditing = Boolean(classification);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: toFormValues(classification),
+    defaultValues: toFormValues(classification, nextSortOrder === 0),
   });
 
   const { fields, append, remove, move } = useFieldArray({ control: form.control, name: "steps" });
@@ -392,12 +398,12 @@ function ClassificationSheet({
   }
 
   useEffect(() => {
-    if (open) form.reset(toFormValues(classification));
-  }, [open, classification, form]);
+    if (open) form.reset(toFormValues(classification, nextSortOrder === 0));
+  }, [open, classification, form, nextSortOrder]);
 
   async function onSubmit(values: FormValues) {
     try {
-      await save.mutateAsync({
+      const saved = await save.mutateAsync({
         id: classification?.id,
         values: {
           name: values.name.trim(),
@@ -412,6 +418,10 @@ function ClassificationSheet({
           })),
         },
       });
+
+      if (values.isDefault !== (classification?.isDefault ?? false)) {
+        await setDefault.mutateAsync({ id: saved.id, isDefault: values.isDefault });
+      }
 
       toast.success(isEditing ? "Classement mis à jour." : "Classement créé.");
       onOpenChange(false);
@@ -456,6 +466,22 @@ function ClassificationSheet({
                     aria-invalid={fieldState.invalid}
                   />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+
+            <Controller
+              name="isDefault"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <label className="flex items-center gap-2 text-sm text-foreground">
+                    <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                    Classement par défaut
+                  </label>
+                  <FieldDescription>
+                    Déjà choisi sur chaque nouveau projet et nouvelle soumission. Un seul à la fois.
+                  </FieldDescription>
                 </Field>
               )}
             />

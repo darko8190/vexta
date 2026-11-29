@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import {
+  useCreateProjectCategory,
   useDeleteProjectCategory,
   useProjectCategoriesQuery,
   useSaveProjectCategory,
@@ -267,6 +268,9 @@ export function NamedListCard({ list }: { list: EditableList }) {
   );
 }
 
+/** The dropdown choice that opens the field to name a new category. */
+const NEW_CATEGORY = "__nouvelle__";
+
 const eventLabels: Record<AutoLineEvent, string> = {
   ProjetCree: "Création d'un projet",
   TacheCreee: "Création d'une tâche",
@@ -425,6 +429,25 @@ function AutoLineRow({
 }) {
   const labour = values.section === "MainDoeuvre";
   const { data: categories } = useProjectCategoriesQuery();
+  const createCategory = useCreateProjectCategory();
+  // The name being typed for a new category, or null while the list is shown.
+  const [newCategory, setNewCategory] = useState<string | null>(null);
+
+  async function addCategory() {
+    const name = (newCategory ?? "").trim();
+    if (!name) {
+      setNewCategory(null);
+      return;
+    }
+    try {
+      const created = await createCategory.mutateAsync(name);
+      setNewCategory(null);
+      change({ ...values, projectCategoryId: created.id });
+    } catch (error) {
+      toast.error(errorText(error, "Impossible de créer cette catégorie."));
+    }
+  }
+
   const change = (next: ProjectAutoLineValues) => {
     onChange(next);
     onCommit(next);
@@ -484,9 +507,42 @@ function AutoLineRow({
 
         <label className="space-y-1">
           <span className="text-xs font-medium text-muted-foreground">Catégorie de projet</span>
-          <Select
+          {newCategory !== null ? (
+            <div className="flex items-center gap-1">
+              <Input
+                autoFocus
+                aria-label="Nom de la nouvelle catégorie"
+                maxLength={100}
+                placeholder="Résidentiel"
+                value={newCategory}
+                onChange={(event) => setNewCategory(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void addCategory();
+                  }
+                  if (event.key === "Escape") setNewCategory(null);
+                }}
+              />
+              <Button
+                type="button"
+                size="sm"
+                disabled={createCategory.isPending}
+                onClick={() => void addCategory()}
+              >
+                Ajouter
+              </Button>
+            </div>
+          ) : (
+            <Select
             value={values.projectCategoryId ?? ANY_TYPE}
-            onValueChange={(value) => change({ ...values, projectCategoryId: !value || value === ANY_TYPE ? null : value })}
+            onValueChange={(value) => {
+              if (value === NEW_CATEGORY) {
+                setNewCategory("");
+                return;
+              }
+              change({ ...values, projectCategoryId: !value || value === ANY_TYPE ? null : value });
+            }}
           >
             <SelectTrigger className="w-full">
               <SelectValue>
@@ -504,8 +560,10 @@ function AutoLineRow({
                   {category.name}
                 </SelectItem>
               ))}
+              <SelectItem value={NEW_CATEGORY}>+ Nouvelle catégorie…</SelectItem>
             </SelectContent>
           </Select>
+          )}
         </label>
 
         <label className="space-y-1">

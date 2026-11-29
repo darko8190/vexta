@@ -29,7 +29,7 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
     [HttpGet]
     public async Task<ActionResult<PersonalProfileDto>> Get(CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
 
         var account = await db.Users.AsNoTracking()
             .Where(u => u.Id == userId)
@@ -50,6 +50,7 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
     public async Task<ActionResult<PersonalProfileDto>> Save(
         SavePersonalProfileRequest request, CancellationToken ct)
     {
+        if (PersonalViewer.IsReadOnly(currentUser)) return StatusCode(StatusCodes.Status403Forbidden, new { message = PersonalViewer.ReadOnlyMessage });
         if (currentUser.UserId is not { } userId) return Forbid();
         if (Problem(request) is { } problem) return BadRequest(new { message = problem });
 
@@ -148,7 +149,7 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
     [HttpGet("candidatures")]
     public async Task<ActionResult<List<MyApplicationDto>>> Applications(CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
 
         // Joined rather than navigated: Candidate carries a TenantId but no navigation to it,
         // and it should not grow one for this -- a candidate belongs to a company, it is not a
@@ -189,7 +190,7 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
     [HttpGet("pdf")]
     public async Task<IActionResult> Pdf(CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
 
         var account = await db.Users.AsNoTracking()
             .Where(u => u.Id == userId)

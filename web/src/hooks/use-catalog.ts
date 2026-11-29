@@ -42,6 +42,8 @@ export interface SavePlanValues {
   moduleIds: string[];
   /** What the plan lets a company do, as opposed to what it lets them open. */
   featureIds: string[];
+  /** Each user past the maximum, a month, in cents. Null: no user past it. */
+  extraUserAmountCents?: number | null;
 }
 
 export function useModulesQuery() {

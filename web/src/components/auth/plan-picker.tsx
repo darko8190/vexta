@@ -10,6 +10,7 @@ import {
   modulesIncluded,
   planSeats,
   trialLabel,
+  extraUserLabel,
 } from "@/lib/plan-format";
 
 /**
@@ -101,6 +102,7 @@ export function PlanPicker({
 
             <ul className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
               <PlanLine>{planSeats(plan.minUsers, plan.maxUsers)}</PlanLine>
+              {extraUserLabel(plan) && <PlanLine>{extraUserLabel(plan)}</PlanLine>}
               {plan.modules.length > 0 && <PlanLine>{modulesIncluded(plan.modules.length)}</PlanLine>}
               {plan.features.map((feature) => (
                 <PlanLine key={feature.key}>{feature.name}</PlanLine>

@@ -318,7 +318,7 @@ public class EmployeesController(
     }
 
     private static SeatUsageDto ToDto(SeatUsage s) =>
-        new(s.Used, s.Limit, s.Remaining, s.HasRoom, s.LimitReason);
+        new(s.Used, s.Limit, s.Remaining, s.HasRoom, s.LimitReason, s.ExtraUserAmountCents, s.Extra);
 
     private static string? Clean(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

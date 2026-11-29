@@ -6,10 +6,15 @@ using Vexta.Api.Domain;
 namespace Vexta.Api.Services;
 
 /// <summary>How many sign-in accounts a tenant may have, and how many it is using.</summary>
-public record SeatUsage(int Used, int Limit, string? LimitReason)
+/// <param name="ExtraUserAmountCents">
+/// What each user past the limit costs a month. Null: the limit cannot be passed.
+/// </param>
+public record SeatUsage(int Used, int Limit, string? LimitReason, long? ExtraUserAmountCents = null)
 {
     public int Remaining => Math.Max(0, Limit - Used);
-    public bool HasRoom => Used < Limit;
+    public bool HasRoom => Used < Limit || (LimitReason is null && ExtraUserAmountCents is not null);
+    /// <summary>Users past the plan's maximum, each billed at the extra amount.</summary>
+    public int Extra => Math.Max(0, Used - Limit);
 }
 
 /// <summary>
@@ -56,7 +61,7 @@ public class EmployeeAccessService(
     {
         var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
             .Where(t => t.Id == tenantId)
-            .Select(t => new { t.Kind, t.PlanId, PlanName = t.Plan!.Name, PlanMaxUsers = (int?)t.Plan!.MaxUsers })
+            .Select(t => new { t.Kind, t.PlanId, PlanName = t.Plan!.Name, PlanMaxUsers = (int?)t.Plan!.MaxUsers, Extra = t.Plan!.ExtraUserAmountCents })
             .FirstOrDefaultAsync(ct);
 
         // Counted by memberships, not by whose home space this is. A person can belong to this
@@ -83,7 +88,7 @@ public class EmployeeAccessService(
             return new SeatUsage(used, 1, "Aucun forfait n'est associé à cet espace, donc aucun accès supplémentaire n'est permis.");
         }
 
-        return new SeatUsage(used, tenant.PlanMaxUsers.Value, null);
+        return new SeatUsage(used, tenant.PlanMaxUsers.Value, null, tenant.Extra);
     }
 
     public async Task<(AccessGrant?, string?)> GrantAsync(Employee employee, CancellationToken ct = default)
@@ -97,7 +102,7 @@ public class EmployeeAccessService(
         if (!seats.HasRoom)
         {
             return (null, seats.LimitReason
-                ?? $"Le forfait permet {seats.Limit} accès et ils sont tous utilisés. Retirez un accès ou changez de forfait.");
+                ?? $"Le forfait permet {seats.Limit} accès au maximum et ils sont tous utilisés. Retirez un accès ou changez de forfait.");
         }
 
         var email = employee.Email.Trim();

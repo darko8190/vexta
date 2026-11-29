@@ -19,6 +19,7 @@ import {
   planSeats,
   pricePerSeat,
   trialLabel,
+  extraUserLabel,
 } from "@/lib/plan-format";
 import type { PublicModule, PublicPlan } from "@/lib/types";
 
@@ -127,6 +128,7 @@ async function PlanDetail({ params }: Params) {
 
               <ul className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm text-foreground">
                 <Line>{planSeats(plan.minUsers, plan.maxUsers)}</Line>
+                {extraUserLabel(plan) && <Line>{extraUserLabel(plan)}</Line>}
                 <Line>{pricePerSeat(plan)} par utilisateur à pleine capacité</Line>
                 {plan.modules.length > 0 && <Line>{modulesIncluded(plan.modules.length)}</Line>}
               </ul>

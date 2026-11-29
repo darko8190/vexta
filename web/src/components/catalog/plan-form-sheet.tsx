@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Sheet,
@@ -52,6 +53,12 @@ const formSchema = z.object({
     .refine((v) => (parseAmountToCents(v) ?? 0) <= MAX_CENTS, "Le tarif maximum est de 100 000 $."),
   minUsers: seatField,
   maxUsers: seatField,
+  // Empty: the maximum is a ceiling. A number: what each user past it costs a month.
+  extraUserAmount: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || parseAmountToCents(v) !== null, "Écrivez un montant comme 12 ou 12,50.")
+    .refine((v) => v === "" || (parseAmountToCents(v) ?? 0) <= MAX_CENTS, "100 000 $ au maximum."),
   // Zero is allowed here and nowhere else in this form: it is how a plan says the feature is
   // not included at all, which is the honest answer on a cheap tier.
   monthlyReceiptScans: z
@@ -109,6 +116,7 @@ function toFormValues(plan?: PlanRecord): FormValues {
     amount: plan ? centsToFieldValue(plan.amountCents) : "",
     minUsers: String(plan?.minUsers ?? 1),
     maxUsers: String(plan?.maxUsers ?? 1),
+    extraUserAmount: plan?.extraUserAmountCents != null ? centsToFieldValue(plan.extraUserAmountCents) : "",
     // 100 on a new plan, and whatever the plan says on an existing one — including the zero
     // every plan was given when the column arrived.
     monthlyReceiptScans: String(plan?.monthlyReceiptScans ?? 100),
@@ -158,6 +166,7 @@ export function PlanFormSheet({
           amountCents,
           minUsers: Number(values.minUsers),
           maxUsers: Number(values.maxUsers),
+          extraUserAmountCents: values.extraUserAmount ? parseAmountToCents(values.extraUserAmount) : null,
           monthlyReceiptScans: Number(values.monthlyReceiptScans),
           trialDays: Number(values.trialDays),
           discountPercent: Number(values.discountPercent),
@@ -293,12 +302,42 @@ export function PlanFormSheet({
                 />
               </div>
               <FieldDescription>
-                Le propriétaire compte dans le total. Seul le maximum est appliqué : au-delà,
-                la case « Accès » ne peut plus être cochée. Le minimum sert à situer le forfait
-                sur la page des tarifs. Baisser le maximum ne déconnecte personne — les
-                entreprises déjà au-dessus gardent leurs accès jusqu&apos;à ce qu&apos;elles en retirent.
+                Le propriétaire compte dans le total. Seul le maximum est appliqué. Le minimum sert
+                à situer le forfait sur la page des tarifs. Baisser le maximum ne déconnecte
+                personne — les entreprises déjà au-dessus gardent leurs accès jusqu&apos;à ce
+                qu&apos;elles en retirent.
               </FieldDescription>
             </Field>
+
+            <Controller
+              name="extraUserAmount"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="plan-extra-user">Prix par utilisateur de plus</FieldLabel>
+                  <InputGroup className="max-w-xs">
+                    <InputGroupInput
+                      {...field}
+                      id="plan-extra-user"
+                      inputMode="decimal"
+                      placeholder={ex("12,00")}
+                      aria-invalid={fieldState.invalid}
+                    />
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupText>$ / mois</InputGroupText>
+                    </InputGroupAddon>
+                  </InputGroup>
+                  {fieldState.invalid ? (
+                    <FieldError errors={[fieldState.error]} />
+                  ) : (
+                    <FieldDescription>
+                      Ce que coûte chaque utilisateur au-delà du maximum. Vide : impossible de dépasser
+                      le maximum, la case « Accès » ne peut plus être cochée.
+                    </FieldDescription>
+                  )}
+                </Field>
+              )}
+            />
 
             <Controller
               name="monthlyReceiptScans"

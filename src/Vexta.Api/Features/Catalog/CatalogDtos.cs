@@ -60,7 +60,9 @@ public record PlanDto(
     IReadOnlyList<ModuleDto> Modules,
     /// <summary>What the plan lets a company do, as opposed to what it lets them open.</summary>
     IReadOnlyList<FeatureDto> Features,
-    int TenantCount);
+    int TenantCount,
+    /// <summary>Each user past the maximum, a month, in cents. Null: the maximum is a ceiling.</summary>
+    long? ExtraUserAmountCents = null);
 
 /// <summary>What the public site needs: no Stripe ids, no unpublished rows.</summary>
 public record PublicModuleDto(Guid Id, string Icon, string Title, string Description);
@@ -83,7 +85,9 @@ public record PublicPlanDto(
     int DiscountPercent,
     int DiscountMonths,
     IReadOnlyList<PublicModuleDto> Modules,
-    IReadOnlyList<PublicFeatureDto> Features);
+    IReadOnlyList<PublicFeatureDto> Features,
+    /// <summary>Each user past the maximum, a month. Null: the maximum is a ceiling.</summary>
+    long? ExtraUserAmountCents = null);
 
 public record SaveModuleRequest(
     string Icon,
@@ -114,7 +118,9 @@ public record SavePlanRequest(
     /// Optional so a caller written before features existed keeps working: null leaves the
     /// plan's features alone rather than silently emptying them.
     /// </summary>
-    IReadOnlyList<Guid>? FeatureIds = null);
+    IReadOnlyList<Guid>? FeatureIds = null,
+    /// <summary>Each user past the maximum, a month, in cents. Null: no user past it.</summary>
+    long? ExtraUserAmountCents = null);
 
 /// <summary>
 /// The modules in the order they should appear, parents and children together.

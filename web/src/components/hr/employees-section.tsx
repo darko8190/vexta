@@ -33,6 +33,7 @@ import {
   useTeamQuery,
 } from "@/hooks/use-team";
 import { ApiError } from "@/lib/api";
+import { formatAmount } from "@/lib/money";
 import { userRoleLabels } from "@/lib/labels";
 import type { AccessGranted, Employee } from "@/lib/types";
 import { SortableHead } from "@/components/layout/sortable-head";
@@ -287,9 +288,11 @@ export function EmployeesSection() {
           </span>
           <span className="text-muted-foreground">
             {seats.limitReason ??
-              (seats.remaining === 0
-                ? "Retirez un accès ou changez de forfait pour en ajouter."
-                : `${seats.remaining} encore ${seats.remaining > 1 ? "disponibles" : "disponible"}, vous compris.`)}
+              (seats.remaining > 0
+                ? `${seats.remaining} encore ${seats.remaining > 1 ? "disponibles" : "disponible"}, vous compris.`
+                : seats.extraUserAmountCents != null
+                  ? `${seats.extra ? `${seats.extra} de plus que le forfait. ` : ""}Chaque accès de plus coûte ${formatAmount(seats.extraUserAmountCents / 100)} par mois.`
+                  : "Retirez un accès ou changez de forfait pour en ajouter.")}
           </span>
         </div>
       )}

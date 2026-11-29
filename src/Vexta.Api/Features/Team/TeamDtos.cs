@@ -41,7 +41,9 @@ public record EmployeeTeamDto(Guid Id, string Name, bool IsLead);
 /// Sent with every employee list so the page can show "3 / 5" and disable the access boxes it
 /// has no room for, without a second round trip.
 /// </summary>
-public record SeatUsageDto(int Used, int Limit, int Remaining, bool HasRoom, string? LimitReason);
+/// <param name="ExtraUserAmountCents">Each user past the limit, a month. Null: no user past it.</param>
+public record SeatUsageDto(int Used, int Limit, int Remaining, bool HasRoom, string? LimitReason,
+    long? ExtraUserAmountCents = null, int Extra = 0);
 
 public record TeamListDto(IReadOnlyList<EmployeeDto> Employees, SeatUsageDto Seats);
 

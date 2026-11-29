@@ -109,7 +109,7 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
     [HttpGet("emplois")]
     public async Task<ActionResult<List<MyJobDto>>> Jobs(CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
 
         // Also the employee files that carry this person's address, once they have proved the
         // address is theirs: a company that put somebody on its team who already had a Vexta
@@ -168,7 +168,7 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
     [HttpGet("soumissions")]
     public async Task<ActionResult<List<MyQuoteDto>>> MyQuotes(CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
         var mine = await MyClientIdsAsync(userId, ct);
         if (mine.Count == 0) return Ok(new List<MyQuoteDto>());
 
@@ -223,7 +223,7 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
     [HttpGet("factures")]
     public async Task<ActionResult<List<MyInvoiceDto>>> Invoices(CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
 
         var mine = await MyClientIdsAsync(userId, ct);
 
@@ -378,7 +378,7 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
     public async Task<IActionResult> InvoicePdf(
         Guid id, [FromServices] IServiceScopeFactory scopes, [FromServices] IHttpContextAccessor accessor, CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
         var mine = await MyClientIdsAsync(userId, ct);
         var found = await db.Invoices.IgnoreQueryFilters().AsNoTracking()
             .Where(i => i.Id == id && mine.Contains(i.ClientId) && i.Status != InvoiceStatus.Brouillon && i.DeletedAt == null)
@@ -420,7 +420,7 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
     [HttpGet("factures/{id:guid}")]
     public async Task<ActionResult<MyInvoiceDetailDto>> InvoiceDetail(Guid id, CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
         var mine = await MyClientIdsAsync(userId, ct);
 
         var invoice = await db.Invoices.IgnoreQueryFilters()
@@ -487,7 +487,7 @@ public class PersonalDeskController(VextaDbContext db, ICurrentUserService curre
     [HttpGet("commandes")]
     public async Task<ActionResult<List<MyOrderDto>>> Orders(CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Forbid();
+        if (await PersonalViewer.UserIdAsync(db, currentUser, ct) is not { } userId) return Forbid();
 
         var rows = await db.CustomerOrders.IgnoreQueryFilters().AsNoTracking()
             .Where(o => o.PlacedByUserId == userId)

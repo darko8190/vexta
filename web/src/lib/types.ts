@@ -675,6 +675,8 @@ export interface PlanRecord {
   minUsers: number;
   /** Seats the plan allows, the owner included. This one is enforced. */
   maxUsers: number;
+  /** Each user past the maximum, a month, in cents. Null: the maximum is a ceiling. */
+  extraUserAmountCents?: number | null;
   /** Receipts a month this plan may have read by a model. Zero turns the feature off. */
   monthlyReceiptScans: number;
   /** Days of free trial. Zero asks for the card at signup. */
@@ -707,6 +709,8 @@ export interface PublicPlan {
   minUsers: number;
   /** Seats the plan allows, the owner included. */
   maxUsers: number;
+  /** Each user past the maximum, a month, in cents. Null: the maximum is a ceiling. */
+  extraUserAmountCents?: number | null;
   /** Days of free trial. Above zero, signing up asks for no card. */
   trialDays: number;
   /** A percentage off the first months. Both zero means no discount. */
@@ -794,6 +798,10 @@ export interface SeatUsage {
   hasRoom: boolean;
   /** Why the limit is what it is, when it is not simply the plan's number. */
   limitReason: string | null;
+  /** Each user past the limit, a month, in cents. Null: no user past it. */
+  extraUserAmountCents?: number | null;
+  /** Users past the limit, each billed at the extra amount. */
+  extra?: number;
 }
 
 export interface TeamList {

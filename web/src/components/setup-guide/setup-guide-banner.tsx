@@ -5,6 +5,7 @@ import { Compass, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { visibleSteps } from "@/components/setup-guide/guide-steps";
 import { useBillingStateQuery } from "@/hooks/use-billing";
+import { useBillingSettingsQuery } from "@/hooks/use-billing-settings";
 import { emptyGuideState, useSaveSetupGuide, useSetupGuideQuery } from "@/hooks/use-setup-guide";
 import { cn } from "@/lib/utils";
 
@@ -17,12 +18,13 @@ export function SetupGuideBanner() {
   const canManage = billing?.kind === "Business" && billing.canManage;
   const { data: saved, isSuccess } = useSetupGuideQuery(canManage === true);
   const save = useSaveSetupGuide();
+  const { data: billingSettings } = useBillingSettingsQuery(canManage === true);
 
   if (!canManage || !isSuccess) return null;
   const state = saved ?? emptyGuideState;
   if (state.closedAt) return null;
 
-  const steps = visibleSteps(state.answers);
+  const steps = visibleSteps(state.answers, billingSettings);
   const seen = steps.filter((step) => state.seen.includes(step.key)).length;
   if (seen >= steps.length) return null;
 

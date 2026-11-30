@@ -9,9 +9,9 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { AnswerField } from "@/components/forms/fill-form-sheet";
 import { BrandTheme } from "@/components/layout/brand-theme";
 import { SignInToFill } from "@/components/public/public-account-bar";
+import { PublicFormQuestions } from "@/components/public/public-form-questions";
 import { UseMyInfoButton } from "@/components/public/use-my-info-button";
 import { usePublicFormFill } from "@/components/public/use-public-form";
 import { useAuth } from "@/lib/auth-context";
@@ -45,7 +45,7 @@ function SharedFormContent() {
     (payload) => payload.form,
     invitation,
   );
-  const { payload, fields, answers, loading, sending, error, gone, done } = fill;
+  const { payload, fields, loading, sending, error, gone, done } = fill;
 
   useEffect(() => {
     void fill.load();
@@ -138,16 +138,7 @@ function SharedFormContent() {
                   >
                     <UseMyInfoButton fields={fields ?? []} onFill={fill.setAnswer} />
                     <FieldGroup>
-                      {(fields ?? []).map((field) => (
-                        <AnswerField
-                          key={field.id}
-                          field={field}
-                          value={answers[field.id] ?? ""}
-                          onChange={(value) => fill.setAnswer(field.id, value)}
-                assets={fill.assets}
-                          invalid={false}
-                        />
-                      ))}
+                      <PublicFormQuestions fill={fill} />
                     </FieldGroup>
 
                     {error && (

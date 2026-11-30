@@ -76,4 +76,63 @@ public static class ClientFiles
         db.Clients.Add(client);
         return client;
     }
+
+    /// <summary>
+    /// A prospect made from a request's answers — name, telephone, courriel and the address of
+    /// the work — with that person as its first contact. Null when the answers name nobody. Added
+    /// to the context, not saved, like <see cref="OpenForUserAsync"/>.
+    /// </summary>
+    public static async Task<Client?> ProspectFromAnswersAsync(
+        VextaDbContext db, Guid tenantId, Func<FormFieldTarget, string?> value, CancellationToken ct)
+    {
+        var first = value(FormFieldTarget.Prenom);
+        var last = value(FormFieldTarget.Nom);
+        var name = $"{first} {last}".Trim();
+        if (name.Length == 0) return null;
+
+        var number = (await db.Clients.IgnoreQueryFilters()
+            .Where(c => c.TenantId == tenantId)
+            .MaxAsync(c => (int?)c.Number, ct) ?? 0) + 1;
+        var client = new Client
+        {
+            TenantId = tenantId,
+            Number = number,
+            Name = name,
+            Type = ClientType.Particulier,
+            Status = ClientStatus.Prospect,
+            FirstName = first,
+            LastName = last,
+            Phone = value(FormFieldTarget.Telephone),
+            Email = value(FormFieldTarget.Courriel),
+        };
+        db.Clients.Add(client);
+
+        if (value(FormFieldTarget.AdresseRue) is { } line1)
+        {
+            db.Addresses.Add(new Address
+            {
+                TenantId = tenantId,
+                ClientId = client.Id,
+                Type = AddressType.Facturation,
+                IsPrimary = true,
+                Line1 = line1,
+                Line2 = value(FormFieldTarget.AdresseComplement),
+                City = value(FormFieldTarget.AdresseVille) ?? "",
+                Province = value(FormFieldTarget.AdresseProvince),
+                PostalCode = value(FormFieldTarget.AdresseCodePostal)?.ToUpperInvariant() ?? "",
+                Country = value(FormFieldTarget.AdressePays) ?? "Canada"
+            });
+        }
+
+        db.ClientContacts.Add(new ClientContact
+        {
+            TenantId = tenantId,
+            ClientId = client.Id,
+            FirstName = first ?? "",
+            LastName = last ?? "",
+            Email = client.Email,
+            Phone = client.Phone
+        });
+        return client;
+    }
 }

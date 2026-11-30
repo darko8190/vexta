@@ -6,8 +6,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { AnswerField } from "@/components/forms/fill-form-sheet";
 import { SignInToFill } from "@/components/public/public-account-bar";
+import { PublicFormQuestions } from "@/components/public/public-form-questions";
 import { UseMyInfoButton } from "@/components/public/use-my-info-button";
 import { usePublicFormFill } from "@/components/public/use-public-form";
 import { useAuth } from "@/lib/auth-context";
@@ -36,7 +36,7 @@ export function PublicFormInline({
     `/api/public/formulaires/${encodeURIComponent(slug)}/${encodeURIComponent(form.id)}`,
     (payload) => payload,
   );
-  const { fields, answers, loading, sending, error, done } = fill;
+  const { fields, loading, sending, error, done } = fill;
   const mustSignIn = fill.requiresIdentification && !authLoading && !user;
 
   useEffect(() => {
@@ -78,16 +78,7 @@ export function PublicFormInline({
               </Alert>
             )}
 
-            {(fields ?? []).map((field) => (
-              <AnswerField
-                key={field.id}
-                field={field}
-                value={answers[field.id] ?? ""}
-                onChange={(value) => fill.setAnswer(field.id, value)}
-                assets={fill.assets}
-                invalid={false}
-              />
-            ))}
+            <PublicFormQuestions fill={fill} />
 
             {fields && fields.length > 0 && (
               <div>

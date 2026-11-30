@@ -36,7 +36,10 @@ public class PublicFormsController(
     IFormActionRunner actions,
     IPublicSubmissionLimiter limiter,
     ICurrentUserService currentUser,
-    FormInvitation invitation) : ControllerBase
+    FormInvitation invitation,
+    FormAssetCode assetCode,
+    IMailgunService mail,
+    ILogger<PublicFormsController> logger) : ControllerBase
 {
     /// <summary>
     /// The questions to fill.
@@ -179,6 +182,19 @@ public class PublicFormsController(
             .GroupBy(a => a.FieldId)
             .ToDictionary(g => g.Key, g => g.Last().Value);
 
+        // A request about an address only has no asset, and one about an asset only has no work
+        // site: what the page hid is dropped here too, whatever came back for it.
+        if (fields.FirstOrDefault(f => f.Type == FormFieldType.ObjetDemande) is { } subjectField
+            && RequestSubject.Read(given.GetValueOrDefault(subjectField.Id)) is { } subject)
+        {
+            foreach (var field in fields)
+            {
+                var hidden = field.Type == FormFieldType.ActifClient ? !subject.Asset
+                    : IsAddress(field.Target) && !subject.Address;
+                if (hidden) given[field.Id] = null;
+            }
+        }
+
         // Validated against the questions and not against what arrived: a field left out of the
         // payload altogether is a field left empty, and a required one has to say so.
         foreach (var field in fields)
@@ -221,15 +237,78 @@ public class PublicFormsController(
             if (client.WorkRefusal() is { } barred) return BadRequest(new { message = barred });
         }
 
+        // Without an account, a quote request still lands on the file of the client who owns the
+        // address typed in: the company knows them already. Proved by the code sent there when an
+        // asset was picked from their list; taken at its word otherwise, as the asset action is.
+        Client? byEmail = null;
+        if (client is null && context.Kind == FormKind.Soumission)
+        {
+            var typed = fields.Where(f => f.Target == FormFieldTarget.Courriel)
+                .Select(f => Clean(given.GetValueOrDefault(f.Id))).FirstOrDefault(v => v is not null);
+            var proved = assetCode.OpenProof(context.FormId, request.AssetProof);
+            if ((proved ?? typed) is { } email)
+            {
+                byEmail = await FormInvitation.ClientForAsync(db, context.TenantId, email, ct);
+                if (byEmail?.WorkRefusal() is not null) byEmail = null;
+            }
+
+            // An asset picked from a list is only taken from the list the code opened.
+            var picksListed = fields.Any(f => f.Type == FormFieldType.ActifClient && Guid.TryParse(given.GetValueOrDefault(f.Id), out _));
+            if (picksListed && (proved is null || byEmail is null))
+                return BadRequest(new { message = "Confirmez votre courriel avec le code reçu pour choisir un de vos actifs." });
+
+            client = byEmail;
+        }
+
         // An asset is one of this client's, or it is not taken: the id came from the browser.
         var assets = new Dictionary<Guid, ClientAsset>();
+        var described = new Dictionary<Guid, NewAsset>();
         foreach (var field in fields.Where(f => f.Type == FormFieldType.ActifClient))
         {
-            if (!Guid.TryParse(given.GetValueOrDefault(field.Id), out var assetId)) continue;
-            var asset = client is null ? null : await db.ClientAssets.IgnoreQueryFilters().AsNoTracking()
+            var value = given.GetValueOrDefault(field.Id);
+            if (NewAsset.Read(value) is { } fresh)
+            {
+                described[field.Id] = fresh;
+                continue;
+            }
+            if (!Guid.TryParse(value, out var assetId)) continue;
+            var asset = client is null ? null : await db.ClientAssets.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(a => a.Id == assetId && a.TenantId == context.TenantId && a.ClientId == client.Id, ct);
             if (asset is null) return BadRequest(new { message = $"L'actif choisi pour « {field.Label} » n'est pas dans votre dossier." });
             assets[field.Id] = asset;
+        }
+
+        // A new asset is filed straight away on the client's record — opened as a prospect from
+        // the answers when the company does not know them yet — so it is already there for the
+        // quote, and in the person's own space once they sign up with this address.
+        if (described.Count > 0)
+        {
+            if (client is null && context.Kind == FormKind.Soumission)
+            {
+                client = await ClientFiles.ProspectFromAnswersAsync(db, context.TenantId,
+                    target => fields.Where(f => f.Target == target)
+                        .Select(f => Clean(given.GetValueOrDefault(f.Id))).FirstOrDefault(v => v is not null),
+                    ct);
+            }
+            if (client is null)
+                return BadRequest(new { message = "Donnez votre prénom et votre nom : l'actif s'ajoute à votre dossier." });
+
+            foreach (var (fieldId, fresh) in described)
+            {
+                var asset = new ClientAsset
+                {
+                    TenantId = context.TenantId,
+                    ClientId = client.Id,
+                    Label = fresh.Label!.Trim(),
+                    Make = Clean(fresh.Make),
+                    Model = Clean(fresh.Model),
+                    Year = fresh.Year,
+                    SerialNumber = Clean(fresh.SerialNumber),
+                    Notes = $"Ajouté par le formulaire « {context.Title} » le {BusinessDay.Today:yyyy-MM-dd}."
+                };
+                db.ClientAssets.Add(asset);
+                assets[fieldId] = asset;
+            }
         }
 
         var submission = new FormSubmission
@@ -238,7 +317,7 @@ public class PublicFormsController(
             FormTemplateId = context.FormId,
             // The account when the form asked for one; otherwise nobody, and the name is taken
             // from the answers themselves below, which is the only name there is.
-            SubmittedByUserId = (client is not null && invited is null) || createsAccount ? userId : null,
+            SubmittedByUserId = (client is not null && invited is null && byEmail is null) || createsAccount ? userId : null,
             SubmittedByName = client?.Name ?? NameFrom(fields, given),
             // The file it belongs to, which is what the asset action attaches to.
             CreatedClientId = client?.Id,
@@ -260,8 +339,10 @@ public class PublicFormsController(
                 // question next spring must not rewrite what a visitor answered today.
                 Label = field.Label,
                 Type = field.Type,
-                Value = assets.TryGetValue(field.Id, out var picked) ? picked.Label : Clean(given.GetValueOrDefault(field.Id)),
-                ClientAssetId = picked?.Id,
+                Value = described.TryGetValue(field.Id, out var fresh) ? fresh.Text()
+                    : assets.TryGetValue(field.Id, out var picked) ? picked.Label
+                    : Clean(given.GetValueOrDefault(field.Id)),
+                ClientAssetId = assets.GetValueOrDefault(field.Id)?.Id,
                 SortOrder = index
             });
         }
@@ -312,8 +393,75 @@ public class PublicFormsController(
         }
         if (client is null) return Ok(new List<PublicFormAssetDto>());
 
-        var assets = await db.ClientAssets.IgnoreQueryFilters().AsNoTracking()
-            .Where(a => a.TenantId == shared.Form.TenantId && a.ClientId == client.Id && a.IsActive)
+        return Ok(await AssetsOfAsync(shared.Form.TenantId, client.Id, ct));
+    }
+
+    /// <summary>
+    /// Sends a code to the address typed on a quote request, when it belongs to one of the
+    /// company's clients, so the person can pick among the assets the company keeps for them.
+    /// The answer is the same whether or not the address is known: the page must not tell a
+    /// stranger who the company's clients are.
+    /// </summary>
+    [HttpPost("~/api/public/formulaires/{formId:guid}/actifs/code")]
+    public async Task<ActionResult<AssetCodeChallengeDto>> SendAssetCode(
+        Guid formId, AssetCodeRequest request, CancellationToken ct)
+    {
+        var shared = await PublicFormGate.ResolveSharedAsync(db, formId, ct);
+        if (shared is null || shared.Form.Kind != FormKind.Soumission) return NotFound();
+
+        var email = request.Email?.Trim() ?? "";
+        if (!System.Net.Mail.MailAddress.TryCreate(email, out _) || email.Length > 254)
+            return BadRequest(new { message = "Inscrivez un courriel valide." });
+
+        var caller = HttpContext.Connection.RemoteIpAddress?.ToString();
+        if (assetCode.Problem(caller) is { } refusal)
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = refusal });
+
+        var (code, challenge) = assetCode.Issue(formId, email, caller);
+
+        if (await FormInvitation.ClientForAsync(db, shared.Form.TenantId, email, ct) is not null)
+        {
+            var company = System.Net.WebUtility.HtmlEncode(shared.CompanyName);
+            try
+            {
+            await mail.SendAsync(
+                email, email,
+                $"Votre code : {code}",
+                $"<p>Voici le code pour retrouver vos actifs chez {company} :</p>"
+                + $"<p style=\"font-size:28px;font-weight:600;letter-spacing:6px\">{code}</p>"
+                + "<p>Il est valide 15 minutes. Si vous n'avez rien demandé, ignorez ce message.</p>",
+                ct,
+                shared.CompanyName);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                logger.LogWarning(error, "Le code d'actifs du formulaire {Form} n'a pas pu partir", formId);
+                return StatusCode(StatusCodes.Status502BadGateway, new { message = "Le code n'a pas pu être envoyé. Réessayez dans un instant." });
+            }
+        }
+
+        return Ok(new AssetCodeChallengeDto(challenge));
+    }
+
+    /// <summary>The code typed back: the assets of that address's file, and the proof to send with the request.</summary>
+    [HttpPost("~/api/public/formulaires/{formId:guid}/actifs/verifier")]
+    public async Task<ActionResult<AssetCodeResultDto>> VerifyAssetCode(
+        Guid formId, VerifyAssetCodeRequest request, CancellationToken ct)
+    {
+        var shared = await PublicFormGate.ResolveSharedAsync(db, formId, ct);
+        if (shared is null || shared.Form.Kind != FormKind.Soumission) return NotFound();
+
+        if (assetCode.Verify(formId, request.Challenge, request.Code) is not { } email)
+            return BadRequest(new { message = "Ce code n'est pas le bon, ou il a expiré. Demandez-en un autre." });
+
+        var client = await FormInvitation.ClientForAsync(db, shared.Form.TenantId, email, ct);
+        var assets = client is null ? [] : await AssetsOfAsync(shared.Form.TenantId, client.Id, ct);
+        return Ok(new AssetCodeResultDto(assetCode.Prove(formId, email), assets));
+    }
+
+    private Task<List<PublicFormAssetDto>> AssetsOfAsync(Guid tenantId, Guid clientId, CancellationToken ct) =>
+        db.ClientAssets.IgnoreQueryFilters().AsNoTracking()
+            .Where(a => a.TenantId == tenantId && a.ClientId == clientId && a.IsActive)
             .OrderBy(a => a.Label)
             .Select(a => new PublicFormAssetDto(
                 a.Id, a.Label,
@@ -324,8 +472,6 @@ public class PublicFormsController(
                 a.Address == null ? null : a.Address.PostalCode,
                 a.Address == null ? null : a.Address.Country))
             .ToListAsync(ct);
-        return Ok(assets);
-    }
 
     private async Task<Client?> InvitedClientAsync(PublicFormContext form, string? token, CancellationToken ct)
     {
@@ -367,6 +513,9 @@ public class PublicFormsController(
         return name.Length > 200 ? name[..200] : name;
     }
 
+    private static bool IsAddress(FormFieldTarget target) =>
+        target is >= FormFieldTarget.AdresseRue and <= FormFieldTarget.AdressePays;
+
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
@@ -400,7 +549,17 @@ public record SharedFormDto(
 public record PublicFormAnswer(Guid FieldId, string? Value);
 
 /// <param name="Invitation">The token from an e-mailed link (/f/{id}?jeton=…), when there is one.</param>
-public record SubmitPublicFormRequest(List<PublicFormAnswer>? Answers, string? Invitation = null);
+/// <param name="AssetProof">From a code typed back on a quote request: which address's assets were opened.</param>
+public record SubmitPublicFormRequest(List<PublicFormAnswer>? Answers, string? Invitation = null, string? AssetProof = null);
+
+public record AssetCodeRequest(string? Email);
+
+/// <summary>Kept by the page and sent back with the code.</summary>
+public record AssetCodeChallengeDto(string Challenge);
+
+public record VerifyAssetCodeRequest(string? Challenge, string? Code);
+
+public record AssetCodeResultDto(string Proof, List<PublicFormAssetDto> Assets);
 
 /// <summary>What to say back. One sentence, the company's own if it wrote one.</summary>
 public record PublicFormResultDto(string Message);

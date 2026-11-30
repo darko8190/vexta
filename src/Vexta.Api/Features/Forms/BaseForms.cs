@@ -102,8 +102,11 @@ public static class BaseForms
                 Field("Téléphone pour vous joindre", FormFieldType.Telephone, false, FormFieldTarget.Telephone),
                 Field("Travaux à faire", FormFieldType.TexteLong, true, FormFieldTarget.Aucun,
                     "Ce qu'il faut faire, et ce qui vous a amené à nous écrire."),
+                // Shows the asset question, the address questions, or both: see QuoteRequestSubject.
+                Field("Cette demande concerne", FormFieldType.ObjetDemande, true, FormFieldTarget.Aucun,
+                    "Un actif, une adresse, ou les deux."),
                 Field("Actif", FormFieldType.ActifClient, false, FormFieldTarget.Aucun,
-                    "Le véhicule, le bâtiment ou l'appareil visé, s'il est dans votre dossier."),
+                    "Le véhicule, le bâtiment ou l'appareil visé : choisi dans votre dossier, ou décrit ici."),
                 // The work site, in the account's own address fields: filled from the account,
                 // and changed when the work is somewhere else. Kept in step with the migration
                 // QuoteRequestPersonAndAddress and QuoteRequestEmail, which reshaped the forms made before.

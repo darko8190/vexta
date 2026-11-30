@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { visibleFields } from "@/lib/request-subject";
 import type { FormField, PublicForm } from "@/lib/types";
 
 /** One of the filler's assets, with its address when it has one. */
@@ -36,6 +37,10 @@ export function usePublicFormFill<T>(
   const [done, setDone] = useState<string | null>(null);
   // Null until read, or for somebody with no file here: the question then says so.
   const [assets, setAssets] = useState<PublicFormAsset[] | null>(null);
+  // Without an account: the code sent to the address typed in, then the proof it was typed back.
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [assetProof, setAssetProof] = useState<string | null>(null);
+  const formId = payload ? toForm(payload).id : null;
 
   const createsAccount = payload ? Boolean(toForm(payload).createsAccount) : false;
   // A form that opens a client file asks for an account just the same: the file is theirs.
@@ -101,7 +106,9 @@ export function usePublicFormFill<T>(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           invitation,
-          answers: (fields ?? []).map((field) => ({
+          assetProof,
+          // Only what is on the screen: a question the request is not about goes back empty.
+          answers: visibleFields(fields ?? [], answers).map((field) => ({
             fieldId: field.id,
             value: answers[field.id]?.trim() || null,
           })),
@@ -141,6 +148,49 @@ export function usePublicFormFill<T>(
     }
   }
 
+  /**
+   * Sends a code to the address typed in, so somebody without an account can open the assets
+   * the company keeps for them. The answer is the same whether the address is known or not.
+   */
+  async function requestCode(email: string): Promise<string | null> {
+    if (!formId) return "Le formulaire n'est pas encore chargé.";
+    try {
+      const response = await fetch(`/api/proxy/public/formulaires/${encodeURIComponent(formId)}/actifs/code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const result = (await response.json().catch(() => null)) as { challenge?: string; message?: string } | null;
+      if (!response.ok || !result?.challenge) return result?.message ?? "Le code n'a pas pu être envoyé.";
+      setChallenge(result.challenge);
+      return null;
+    } catch {
+      return "Le code n'a pas pu être envoyé. Réessayez dans un instant.";
+    }
+  }
+
+  /** The code typed back: the assets on that address's file open. */
+  async function verifyCode(code: string): Promise<string | null> {
+    if (!formId || !challenge) return "Demandez d'abord un code.";
+    try {
+      const response = await fetch(`/api/proxy/public/formulaires/${encodeURIComponent(formId)}/actifs/verifier`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challenge, code }),
+      });
+      const result = (await response.json().catch(() => null)) as
+        | { proof?: string; assets?: PublicFormAsset[]; message?: string }
+        | null;
+      if (!response.ok || !result?.proof) return result?.message ?? "Ce code n'a pas pu être vérifié.";
+      setAssetProof(result.proof);
+      setAssets(result.assets ?? []);
+      setChallenge(null);
+      return null;
+    } catch {
+      return "Ce code n'a pas pu être vérifié. Réessayez dans un instant.";
+    }
+  }
+
   /** Picking an asset with an address puts that address in the address questions: the work is there. */
   function setAnswer(fieldId: string, value: string) {
     const field = fields?.find((candidate) => candidate.id === fieldId);
@@ -171,6 +221,11 @@ export function usePublicFormFill<T>(
     answers,
     setAnswer,
     assets: assets ?? undefined,
+    /** Whether the asset list was opened by a code, rather than by an account or a link. */
+    assetsByCode: assetProof !== null,
+    codeSent: challenge !== null,
+    requestCode,
+    verifyCode,
     loading,
     sending,
     error,

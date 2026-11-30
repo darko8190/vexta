@@ -493,55 +493,8 @@ public class QuotesController(
         string? Value(FormFieldTarget target) =>
             answers.FirstOrDefault(a => a.Target == target && !string.IsNullOrWhiteSpace(a.Value))?.Value?.Trim();
 
-        var first = Value(FormFieldTarget.Prenom);
-        var last = Value(FormFieldTarget.Nom);
-        var name = $"{first} {last}".Trim();
-        if (name.Length == 0) return null;
-
-        var tenantId = submission.TenantId;
-        var number = (await db.Clients.IgnoreQueryFilters()
-            .Where(c => c.TenantId == tenantId)
-            .MaxAsync(c => (int?)c.Number, ct) ?? 0) + 1;
-        var client = new Client
-        {
-            TenantId = tenantId,
-            Number = number,
-            Name = name,
-            Type = ClientType.Particulier,
-            Status = ClientStatus.Prospect,
-            FirstName = first,
-            LastName = last,
-            Phone = Value(FormFieldTarget.Telephone),
-            Email = Value(FormFieldTarget.Courriel),
-        };
-        db.Clients.Add(client);
-
-        if (Value(FormFieldTarget.AdresseRue) is { } line1)
-        {
-            db.Addresses.Add(new Address
-            {
-                TenantId = tenantId,
-                ClientId = client.Id,
-                Type = AddressType.Facturation,
-                IsPrimary = true,
-                Line1 = line1,
-                Line2 = Value(FormFieldTarget.AdresseComplement),
-                City = Value(FormFieldTarget.AdresseVille) ?? "",
-                Province = Value(FormFieldTarget.AdresseProvince),
-                PostalCode = Value(FormFieldTarget.AdresseCodePostal)?.ToUpperInvariant() ?? "",
-                Country = Value(FormFieldTarget.AdressePays) ?? "Canada"
-            });
-        }
-
-        db.ClientContacts.Add(new ClientContact
-        {
-            TenantId = tenantId,
-            ClientId = client.Id,
-            FirstName = first ?? "",
-            LastName = last ?? "",
-            Email = client.Email,
-            Phone = client.Phone
-        });
+        var client = await Vexta.Api.Features.Clients.ClientFiles.ProspectFromAnswersAsync(db, submission.TenantId, Value, ct);
+        if (client is null) return null;
 
         var tracked = await db.FormSubmissions.FirstAsync(x => x.Id == submission.Id, ct);
         tracked.CreatedClientId = client.Id;

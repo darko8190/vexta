@@ -2509,7 +2509,8 @@ export type FormFieldType =
   | "Courriel"
   | "Telephone"
   | "Fichier"
-  | "ActifClient";
+  | "ActifClient"
+  | "ObjetDemande";
 
 /**
  * What a form is about.

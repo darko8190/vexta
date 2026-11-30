@@ -15,8 +15,8 @@ import {
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { AnswerField } from "@/components/forms/fill-form-sheet";
 import { SignInToFill } from "@/components/public/public-account-bar";
+import { PublicFormQuestions } from "@/components/public/public-form-questions";
 import { UseMyInfoButton } from "@/components/public/use-my-info-button";
 import { useAuth } from "@/lib/auth-context";
 import { usePublicFormFill } from "@/components/public/use-public-form";
@@ -44,7 +44,7 @@ export function PublicFormDialog({ slug, form }: { slug: string; form: PublicPag
     `/api/public/formulaires/${encodeURIComponent(slug)}/${encodeURIComponent(form.id)}`,
     (payload) => payload,
   );
-  const { fields, answers, loading, sending, error, done } = fill;
+  const { fields, loading, sending, error, done } = fill;
 
   // Asked before any question is shown: filling a whole form and only then being told to sign
   // in loses the answers on the way to the sign-in page.
@@ -99,16 +99,7 @@ export function PublicFormDialog({ slug, form }: { slug: string; form: PublicPag
                 </Alert>
               )}
 
-              {(fields ?? []).map((field) => (
-                <AnswerField
-                  key={field.id}
-                  field={field}
-                  value={answers[field.id] ?? ""}
-                  onChange={(value) => fill.setAnswer(field.id, value)}
-                assets={fill.assets}
-                  invalid={false}
-                />
-              ))}
+              <PublicFormQuestions fill={fill} />
             </FieldGroup>
           )}
         </div>

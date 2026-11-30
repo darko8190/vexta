@@ -76,6 +76,7 @@ builder.Services.AddScoped<ISecretProtector, SecretProtector>();
 builder.Services.AddScoped<IPlatformSettingsService, PlatformSettingsService>();
 builder.Services.AddScoped<IMailgunService, MailgunService>();
 builder.Services.AddSingleton<Vexta.Api.Features.Forms.FormInvitation>();
+builder.Services.AddSingleton<Vexta.Api.Features.Public.FormAssetCode>();
 builder.Services.AddScoped<IStripeService, StripeService>();
 builder.Services.AddScoped<IStripeConnectService, StripeConnectService>();
 builder.Services.AddScoped<IPayPalService, PayPalService>();

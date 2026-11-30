@@ -82,8 +82,17 @@ public static class FormAnswerRules
                 break;
 
             case FormFieldType.ActifClient:
-                // Whose asset it is is checked where the client is known; here, only its shape.
-                if (!Guid.TryParse(answer, out _)) return $"« {field.Label} » attend un actif de la liste.";
+                // Whose asset it is is checked where the client is known; here, only its shape:
+                // one from the list, or a new one described.
+                if (Guid.TryParse(answer, out _)) break;
+                if (NewAsset.Read(answer) is not { } described)
+                    return $"« {field.Label} » attend un actif de la liste ou un actif décrit.";
+                if (described.Problem() is { } wrong) return $"« {field.Label} » : {wrong}";
+                break;
+
+            case FormFieldType.ObjetDemande:
+                if (RequestSubject.Read(answer) is not { } subject || (!subject.Asset && !subject.Address))
+                    return $"« {field.Label} » attend « Actif », « Adresse » ou les deux.";
                 break;
 
             case FormFieldType.OuiNon:

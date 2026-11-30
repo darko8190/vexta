@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AnswerFileInput } from "@/components/forms/answer-file-input";
 import { useFormQuery, useSubmitForm } from "@/hooks/use-forms";
 import { ApiError } from "@/lib/api";
+import { SUBJECT_ADDRESS, SUBJECT_ASSET, readSubject, visibleFields } from "@/lib/request-subject";
 import type { FormField } from "@/lib/types";
 
 /** The answers as the server stores them: one string per question, whatever its type. */
@@ -86,7 +87,7 @@ export function FillFormSheet({
   }
 
   async function send() {
-    const fields = data?.fields ?? [];
+    const fields = visibleFields(data?.fields ?? [], answers);
 
     const blank = fields
       .filter((field) => field.isRequired && !(answers[field.id] ?? "").trim())
@@ -163,7 +164,7 @@ export function FillFormSheet({
             </Alert>
           ) : (
             <FieldGroup>
-              {data.fields.map((field) => (
+              {visibleFields(data.fields, answers).map((field) => (
                 <AnswerField
                   key={field.id}
                   field={field}
@@ -321,6 +322,42 @@ export function AnswerField({
             ))}
           </SelectContent>
         </Select>
+        {help}
+      </Field>
+    );
+  }
+
+  if (field.type === "ObjetDemande") {
+    const subject = readSubject(value);
+    const choices = [
+      { value: SUBJECT_ASSET, label: "Un actif", on: subject.asset },
+      { value: SUBJECT_ADDRESS, label: "Une adresse", on: subject.address },
+    ];
+
+    return (
+      <Field data-invalid={invalid}>
+        {label}
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          {choices.map((choice) => (
+            <div key={choice.value} className="flex items-center gap-3">
+              <Checkbox
+                id={`${id}-${choice.value}`}
+                checked={choice.on}
+                onCheckedChange={(checked) =>
+                  onChange(
+                    choices
+                      .filter((candidate) => (candidate.value === choice.value ? checked === true : candidate.on))
+                      .map((candidate) => candidate.value)
+                      .join(", "),
+                  )
+                }
+              />
+              <FieldLabel htmlFor={`${id}-${choice.value}`} className="font-normal">
+                {choice.label}
+              </FieldLabel>
+            </div>
+          ))}
+        </div>
         {help}
       </Field>
     );

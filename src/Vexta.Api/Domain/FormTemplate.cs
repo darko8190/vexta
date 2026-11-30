@@ -70,7 +70,14 @@ public enum FormFieldType
     /// file. The answer keeps the asset's name as its text and points at the asset, so a quote
     /// made from the request is for that truck.
     /// </summary>
-    ActifClient = 10
+    ActifClient = 10,
+
+    /// <summary>
+    /// What a quote request is about: an asset, an address, or both — « Actif », « Adresse », or
+    /// « Actif, Adresse ». The page shows the asset question and the address questions only for
+    /// what was ticked, and what was not ticked is dropped when the answers come back.
+    /// </summary>
+    ObjetDemande = 11
 }
 
 /// <summary>

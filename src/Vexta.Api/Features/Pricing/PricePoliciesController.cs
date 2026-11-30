@@ -54,6 +54,9 @@ public class PricePoliciesController(VextaDbContext db, ICurrentUserService curr
             return BadRequest(new { message = problem });
         }
 
+        // The company's first policy is its default: a projet then starts with it, not with none.
+        var isDefault = request.IsDefault || !await db.PricePolicies.AnyAsync(p => p.TenantId == tenantId, ct);
+
         var policy = new PricePolicy
         {
             TenantId = tenantId,
@@ -61,7 +64,7 @@ public class PricePoliciesController(VextaDbContext db, ICurrentUserService curr
             Kind = request.ResolvedKind,
             MarginPercent = request.ResolvedKind == PricePolicyKind.Produit ? 0m : request.MarginPercent,
             Description = Clean(request.Description),
-            IsDefault = request.IsDefault
+            IsDefault = isDefault
         };
 
         policy.Tiers.AddRange(TiersOf(request, tenantId, policy.Id));
@@ -69,11 +72,11 @@ public class PricePoliciesController(VextaDbContext db, ICurrentUserService curr
         db.PricePolicies.Add(policy);
 
         // Done before the new row exists, so it only touches the policies already saved.
-        if (request.IsDefault) await ApplyDefaultAsync(tenantId, policy.Id, ct);
+        if (isDefault) await ApplyDefaultAsync(tenantId, policy.Id, ct);
 
         await db.SaveChangesAsync(ct);
 
-        return Ok(ToDto(policy, request.IsDefault ? policy.Id : await DefaultIdAsync(tenantId, null, ct)));
+        return Ok(ToDto(policy, isDefault ? policy.Id : await DefaultIdAsync(tenantId, null, ct)));
     }
 
     [HttpPut("{id:guid}")]

@@ -138,8 +138,8 @@ const lists: Record<EditableList, { title: string; description: string; placehol
   categories: {
     title: "Catégories de projet",
     description:
-      "Pour classer vos projets : Résidentiel, Commercial, Entretien… Elles seront déjà là à votre premier projet, et une ligne automatique peut viser une catégorie.",
-    placeholder: "Résidentiel",
+      "Pour classer vos projets : Rénovation, Construction neuve, Service… Elles seront déjà là à votre premier projet, et une ligne automatique peut viser une catégorie.",
+    placeholder: "Rénovation",
     add: "Ajouter une catégorie",
     empty: "Aucune catégorie pour l'instant.",
     icon: FolderTree,

@@ -418,8 +418,10 @@ public class QuotesController(
             return BadRequest(new { message = "Seule une demande de soumission devient une soumission." });
         if (submission.CreatedQuote is { } existing)
             return BadRequest(new { message = $"Cette demande a déjà sa soumission, {existing.Label}." });
-        if (submission.CreatedClient is not { } client)
-            return BadRequest(new { message = "Cette demande n'est rattachée à aucun client. Créez la soumission depuis la fiche du client." });
+        // A request filled without an account belongs to nobody yet: its answers open a prospect.
+        var client = submission.CreatedClient ?? await ProspectFromAsync(submission, ct);
+        if (client is null)
+            return BadRequest(new { message = "Cette demande ne donne ni prénom ni nom. Créez la soumission depuis la fiche du client." });
         if (client.WorkRefusal() is { } refusal) return BadRequest(new { message = refusal });
 
         var answers = await db.FormAnswers.AsNoTracking()
@@ -476,6 +478,74 @@ public class QuotesController(
         submission.CreatedQuoteId = quote.Id;
         await db.SaveChangesAsync(ct);
         return CreatedAtAction(nameof(Get), new { id = quote.Id }, await GetDtoAsync(quote.Id));
+    }
+
+    /// <summary>
+    /// A prospect made from a request's answers — name, telephone, courriel and the address of the
+    /// work — with that person as its first contact. Null when the answers name nobody.
+    /// </summary>
+    private async Task<Client?> ProspectFromAsync(FormSubmission submission, CancellationToken ct)
+    {
+        var answers = await db.FormAnswers.AsNoTracking()
+            .Where(a => a.SubmissionId == submission.Id && a.FormField != null && a.Value != null)
+            .Select(a => new { a.FormField!.Target, a.Value })
+            .ToListAsync(ct);
+        string? Value(FormFieldTarget target) =>
+            answers.FirstOrDefault(a => a.Target == target && !string.IsNullOrWhiteSpace(a.Value))?.Value?.Trim();
+
+        var first = Value(FormFieldTarget.Prenom);
+        var last = Value(FormFieldTarget.Nom);
+        var name = $"{first} {last}".Trim();
+        if (name.Length == 0) return null;
+
+        var tenantId = submission.TenantId;
+        var number = (await db.Clients.IgnoreQueryFilters()
+            .Where(c => c.TenantId == tenantId)
+            .MaxAsync(c => (int?)c.Number, ct) ?? 0) + 1;
+        var client = new Client
+        {
+            TenantId = tenantId,
+            Number = number,
+            Name = name,
+            Type = ClientType.Particulier,
+            Status = ClientStatus.Prospect,
+            FirstName = first,
+            LastName = last,
+            Phone = Value(FormFieldTarget.Telephone),
+            Email = Value(FormFieldTarget.Courriel),
+        };
+        db.Clients.Add(client);
+
+        if (Value(FormFieldTarget.AdresseRue) is { } line1)
+        {
+            db.Addresses.Add(new Address
+            {
+                TenantId = tenantId,
+                ClientId = client.Id,
+                Type = AddressType.Facturation,
+                IsPrimary = true,
+                Line1 = line1,
+                Line2 = Value(FormFieldTarget.AdresseComplement),
+                City = Value(FormFieldTarget.AdresseVille) ?? "",
+                Province = Value(FormFieldTarget.AdresseProvince),
+                PostalCode = Value(FormFieldTarget.AdresseCodePostal)?.ToUpperInvariant() ?? "",
+                Country = Value(FormFieldTarget.AdressePays) ?? "Canada"
+            });
+        }
+
+        db.ClientContacts.Add(new ClientContact
+        {
+            TenantId = tenantId,
+            ClientId = client.Id,
+            FirstName = first ?? "",
+            LastName = last ?? "",
+            Email = client.Email,
+            Phone = client.Phone
+        });
+
+        var tracked = await db.FormSubmissions.FirstAsync(x => x.Id == submission.Id, ct);
+        tracked.CreatedClientId = client.Id;
+        return client;
     }
 
     /// <summary>

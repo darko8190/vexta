@@ -167,13 +167,14 @@ function money(value: number): string {
   return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" }).format(value);
 }
 
-function toFormValues(policy?: PricePolicy): FormValues {
+function toFormValues(policy?: PricePolicy, first = false): FormValues {
   return {
     name: policy?.name ?? "",
     kind: policy?.kind ?? (policy && policy.tiers.length > 0 ? "Paliers" : "Marge"),
     marginPercent: policy ? percent(policy.marginPercent) : "",
     description: policy?.description ?? "",
-    isDefault: policy?.isDefault ?? false,
+    // The first one is the default: the server makes it so, and the box says it.
+    isDefault: policy?.isDefault ?? first,
     tiers: (policy?.tiers ?? []).map((tier) => ({
       from: amount(tier.fromAmount),
       to: tier.toAmount == null ? "" : amount(tier.toAmount),
@@ -337,22 +338,25 @@ function PolicyFormSheet({
   open,
   onOpenChange,
   policy,
+  first = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   policy?: PricePolicy;
+  /** No policy yet: this one becomes the default. */
+  first?: boolean;
 }) {
   const isEditing = Boolean(policy);
   const save = useSavePricePolicy();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: toFormValues(policy),
+    defaultValues: toFormValues(policy, first),
   });
 
   useEffect(() => {
-    if (open) form.reset(toFormValues(policy));
-  }, [open, policy, form]);
+    if (open) form.reset(toFormValues(policy, first));
+  }, [open, policy, first, form]);
   const kind = useWatch({ control: form.control, name: "kind" });
 
   async function onSubmit(values: FormValues) {
@@ -735,7 +739,7 @@ export function PricePoliciesCard() {
         )}
       </CardContent>
 
-      <PolicyFormSheet open={formOpen} onOpenChange={setFormOpen} policy={editing} />
+      <PolicyFormSheet open={formOpen} onOpenChange={setFormOpen} policy={editing} first={policies.length === 0} />
 
       <ConfirmDeleteDialog
         open={Boolean(deleteTarget)}

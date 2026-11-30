@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeft, Columns3, List } from "lucide-react";
 import { toast } from "sonner";
@@ -86,6 +87,25 @@ export function StatusBoard<T, K extends string>({
 
   const movable = (row: T, target: K) =>
     Boolean(onMove) && columnOf(row) !== target && (canMove?.(row, target) ?? true);
+
+  // A card opens on a click and moves only after being held: a quick press is a click, never a
+  // drag started by accident while scrolling or picking a card.
+  const router = useRouter();
+  const pressedAt = useRef(0);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [held, setHeld] = useState<string | null>(null);
+
+  function press(id: string, at: number) {
+    pressedAt.current = at;
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = setTimeout(() => setHeld(id), HOLD_MS);
+  }
+
+  function release() {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    setHeld(null);
+  }
 
   async function move(row: T, target: K) {
     if (!onMove || !movable(row, target)) return;
@@ -177,7 +197,23 @@ export function StatusBoard<T, K extends string>({
                         <article
                           key={id}
                           draggable={Boolean(onMove)}
+                          onPointerDown={(event) => {
+                            if (event.button === 0) press(id, event.timeStamp);
+                          }}
+                          onPointerUp={release}
+                          onPointerCancel={release}
+                          onClick={(event) => {
+                            // The checkbox, the title link and the move menu do their own thing.
+                            if ((event.target as HTMLElement).closest("a, button, input, [role=checkbox], [role=menuitem]")) return;
+                            // Held without moving: that was the start of a drag, not a click.
+                            if (event.timeStamp - pressedAt.current >= HOLD_MS) return;
+                            router.push(href(row));
+                          }}
                           onDragStart={(event) => {
+                            if (event.timeStamp - pressedAt.current < HOLD_MS) {
+                              event.preventDefault();
+                              return;
+                            }
                             event.dataTransfer.effectAllowed = "move";
                             event.dataTransfer.setData("text/plain", id);
                             setDragged(row);
@@ -185,10 +221,11 @@ export function StatusBoard<T, K extends string>({
                           onDragEnd={() => {
                             setDragged(null);
                             setOver(null);
+                            release();
                           }}
                           className={cn(
-                            "rounded-md border border-border bg-card p-3 shadow-xs",
-                            onMove && "cursor-grab active:cursor-grabbing",
+                            "cursor-pointer rounded-md border border-border bg-card p-3 shadow-xs transition-[box-shadow,transform] hover:border-primary/40",
+                            held === id && onMove && "cursor-grabbing shadow-md ring-2 ring-primary/40 motion-safe:scale-[1.01]",
                             selection.isSelected(row) && "border-primary/50 bg-primary/5",
                             (moving === id || (dragged && getId(dragged) === id)) && "opacity-50",
                           )}
@@ -245,6 +282,9 @@ export function StatusBoard<T, K extends string>({
     </div>
   );
 }
+
+/** How long a card is held before it can be dragged. */
+const HOLD_MS = 250;
 
 const VIEW_EVENT = "vexta-board-view";
 

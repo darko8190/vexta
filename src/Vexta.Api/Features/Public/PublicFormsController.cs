@@ -201,8 +201,10 @@ public class PublicFormsController(
             client = invited;
             if (client.WorkRefusal() is { } barred) return BadRequest(new { message = barred });
         }
-        else if (context.RequiresIdentification)
+        else if (context.RequiresIdentification || (context.Kind == FormKind.Soumission && userId is not null))
         {
+            // A quote request asks for no account, but one that is signed in still files it on
+            // their record: the office then prices it for a client it knows.
             if (userId is not { } signedIn)
             {
                 return StatusCode(StatusCodes.Status401Unauthorized, new

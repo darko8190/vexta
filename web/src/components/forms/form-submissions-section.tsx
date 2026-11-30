@@ -161,8 +161,8 @@ export function FormSubmissionsSection({ formId }: { formId: string }) {
                       Soumission {formatQuoteNumber(submission.createdQuoteNumber)}
                     </Link>
                   ) : (
+                    // Without a client too: the answers then open a prospect.
                     submission.formKind === "Soumission" &&
-                    submission.createdClientId &&
                     canManage && (
                       <Button
                         variant="outline"

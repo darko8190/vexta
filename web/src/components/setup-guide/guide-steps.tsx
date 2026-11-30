@@ -25,7 +25,6 @@ import { PricePoliciesCard } from "@/components/settings/price-policies-card";
 import { InvoiceReminderCard, QuoteReminderCard, QuoteTermsCard } from "@/components/settings/quote-settings-cards";
 import { QuoteResponsesCard } from "@/components/settings/quote-responses-card";
 import { MenuVisibilityCard } from "@/components/settings/menu-visibility-card";
-import { WageClassificationsCard } from "@/components/settings/wage-classifications-card";
 import {
   GuidedCompanyContact,
   GuidedCompanyName,
@@ -331,17 +330,6 @@ export const guideSteps: GuideStep[] = [
     render: () => <HourlyRateCard withClassifications />,
   },
   {
-    key: "taux-classements",
-    group: "Taux et prix",
-    title: "Classements",
-    question: "Payez-vous vos employés selon leur classement ?",
-    explain: "Par exemple apprenti, compagnon ou contremaître, chacun avec son salaire et le prix que vous chargez. Vous choisissez le classement sur le projet.",
-    ask: { yes: "Oui", no: "Non" },
-    // Charging by classification fills them in the Taux horaire step itself.
-    skip: (settings) => settings?.hourlyRateMode === "Classement",
-    render: () => <WageClassificationsCard />,
-  },
-  {
     key: "marge-mode",
     group: "Taux et prix",
     title: "Calcul de la marge",
@@ -415,14 +403,9 @@ export const guideSteps: GuideStep[] = [
     title: "Lignes automatiques",
     question: "Ajoutez-vous toujours la même ligne à vos projets ?",
     explain:
-      "Par exemple des frais de déplacement à chaque nouveau projet, ou une heure de main-d'œuvre à chaque inspection. Choisissez quand la ligne est ajoutée, pour quelle catégorie de projet et dans quelle section du projet. Créez vos catégories ici : elles seront déjà là à votre premier projet.",
+      "Par exemple des frais de déplacement à chaque nouveau projet, ou une heure de main-d'œuvre à chaque inspection. Choisissez quand la ligne est ajoutée, pour quelle catégorie de projet et dans quelle section du projet. Une catégorie qui manque s'ajoute directement depuis la ligne.",
     ask: { yes: "Oui", no: "Non" },
-    render: () => (
-      <div className="space-y-4">
-        <NamedListCard list="categories" />
-        <AutoLinesCard />
-      </div>
-    ),
+    render: () => <AutoLinesCard />,
   },
 
   // ---- Emplois ----

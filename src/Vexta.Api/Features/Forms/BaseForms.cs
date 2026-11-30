@@ -85,13 +85,14 @@ public static class BaseForms
             ],
             actions: [new FormAction { TenantId = tenantId, Kind = FormActionKind.CreerActifClient }]);
 
-        // Identified too, so the request arrives attached to a customer file rather than as an
-        // address to call back. The answers land in Réponses, priced by the office.
+        // Open to anybody: a stranger asking for a price is not made to open an account first.
+        // Signed in, the request still lands on their file; otherwise the office's « Créer la
+        // soumission » opens a prospect from the answers. Priced by the office from Réponses.
         yield return Form(tenantId,
             "Demande de soumission",
             "Décrivez les travaux : nous vous revenons avec un prix.",
             FormKind.Soumission,
-            requiresIdentification: true,
+            requiresIdentification: false,
             successMessage: "Merci ! Nous étudions votre demande et vous revenons avec une soumission.",
             fields:
             [

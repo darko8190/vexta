@@ -28,7 +28,7 @@ export default function BrandingPage() {
             <ColorCard
               value={platformColor.data.color}
               pending={saveColor.isPending}
-              description="La couleur du site par défaut : les boutons, les liens et les pages publiques. Une entreprise qui choisit la sienne garde la sienne. Visible partout d'ici une minute."
+              description="La couleur du site par défaut : les boutons, les liens et les pages publiques. Une entreprise qui choisit la sienne garde la sienne. Visible partout d'ici quelques minutes."
               onSave={async (next) => {
                 await saveColor.mutateAsync(next);
               }}

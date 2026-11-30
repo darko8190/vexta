@@ -5,8 +5,9 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ServiceWorker } from "@/components/pwa/service-worker";
 import { Providers } from "@/lib/providers";
+import { Suspense } from "react";
+import { cacheLife } from "next/cache";
 import { BrandTheme } from "@/components/layout/brand-theme";
-import { apiBaseUrl } from "@/lib/session";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -50,12 +51,15 @@ export const viewport: Viewport = {
 };
 
 /**
- * The site's default colour, chosen by the super admin in Apparence. Read once a minute rather
- * than on every page, and Vexta's own blue whenever the API cannot be reached.
+ * The site's default colour, chosen by the super admin in Apparence. Cached for a few minutes
+ * rather than read on every page, and Vexta's own blue whenever the API cannot be reached.
  */
 async function platformColor(): Promise<string | null> {
+  "use cache";
+  cacheLife("minutes");
   try {
-    const response = await fetch(`${apiBaseUrl()}/api/branding/couleur`, { next: { revalidate: 60 } });
+    const base = process.env.API_INTERNAL_URL ?? "http://localhost:5241";
+    const response = await fetch(`${base}/api/branding/couleur`, { signal: AbortSignal.timeout(3000) });
     if (!response.ok) return null;
     return ((await response.json()) as { color: string | null }).color;
   } catch {
@@ -63,8 +67,12 @@ async function platformColor(): Promise<string | null> {
   }
 }
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const color = await platformColor();
+/** Behind Suspense, so a page that is otherwise static is still prerendered. */
+async function PlatformTheme() {
+  return <BrandTheme color={await platformColor()} />;
+}
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // suppressHydrationWarning: next-themes writes the theme class onto <html> before
     // React hydrates, so the server markup and the client tree differ by design.
@@ -75,7 +83,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         {/* First in the page, so a company's own colour, loaded later, still wins. */}
-        <BrandTheme color={color} />
+        <Suspense fallback={null}>
+          <PlatformTheme />
+        </Suspense>
         <Providers>
           <TooltipProvider>{children}</TooltipProvider>
         </Providers>

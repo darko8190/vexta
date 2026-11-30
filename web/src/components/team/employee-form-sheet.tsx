@@ -31,6 +31,7 @@ import { useSaveEmployee } from "@/hooks/use-team";
 import { ApiError } from "@/lib/api";
 import { userRoleHints, userRoleLabels } from "@/lib/labels";
 import { assignableRoles, type AssignableRole, type Employee } from "@/lib/types";
+import { useTenantRolesQuery, type TenantRole } from "@/hooks/use-tenant-roles";
 import { ex } from "@/lib/placeholders";
 
 const formSchema = z.object({
@@ -39,7 +40,8 @@ const formSchema = z.object({
   email: z.string().trim().min(1, "Le courriel est requis.").email("Courriel invalide."),
   jobTitle: z.string().trim().max(100, "100 caractères maximum."),
   phone: z.string().trim().max(40, "40 caractères maximum."),
-  role: z.enum(["TenantAdmin", "ProjectManager", "TenantUser"]),
+  // A built-in role, or « role:<id> » for one the company made.
+  role: z.string().min(1),
   isActive: z.boolean(),
 });
 
@@ -54,9 +56,16 @@ function toFormValues(employee?: Employee): FormValues {
     phone: employee?.phone ?? "",
     // Employé by default, which can do the least: a form someone closes without thinking about
     // the question must not hand out an administrator.
-    role: employee?.role ?? "TenantUser",
+    role: employee?.tenantRoleId ? `role:${employee.tenantRoleId}` : (employee?.role ?? "TenantUser"),
     isActive: employee?.isActive ?? true,
   };
+}
+
+/** The built-in role to sign in with, and the company role when one is chosen. */
+function roleValues(choice: string, roles: TenantRole[] | undefined): { role: AssignableRole; tenantRoleId: string | null } {
+  if (!choice.startsWith("role:")) return { role: choice as AssignableRole, tenantRoleId: null };
+  const role = roles?.find((item) => `role:${item.id}` === choice);
+  return { role: role?.canManage ? "ProjectManager" : "TenantUser", tenantRoleId: role?.id ?? null };
 }
 
 export function EmployeeFormSheet({
@@ -70,6 +79,7 @@ export function EmployeeFormSheet({
 }) {
   const isEditing = Boolean(employee);
   const save = useSaveEmployee();
+  const { data: companyRoles } = useTenantRolesQuery(open);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -98,7 +108,7 @@ export function EmployeeFormSheet({
           email: values.email,
           jobTitle: values.jobTitle ? values.jobTitle : null,
           phone: values.phone ? values.phone : null,
-          role: values.role,
+          ...roleValues(values.role, companyRoles),
           isActive: values.isActive,
         },
       });
@@ -229,7 +239,13 @@ export function EmployeeFormSheet({
                     disabled={ownerLocked}
                   >
                     <SelectTrigger id="employee-role" className="w-full">
-                      <SelectValue>{(role: AssignableRole) => userRoleLabels[role]}</SelectValue>
+                      <SelectValue>
+                        {(value: string) =>
+                          value.startsWith("role:")
+                            ? (companyRoles?.find((role) => `role:${role.id}` === value)?.name ?? "Rôle")
+                            : userRoleLabels[value as AssignableRole]
+                        }
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {assignableRoles.map((role) => (
@@ -237,12 +253,19 @@ export function EmployeeFormSheet({
                           {userRoleLabels[role]}
                         </SelectItem>
                       ))}
+                      {(companyRoles ?? []).map((role) => (
+                        <SelectItem key={role.id} value={`role:${role.id}`}>
+                          {role.name}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   <FieldDescription>
                     {ownerLocked
                       ? "Le propriétaire de l'entreprise reste administrateur."
-                      : userRoleHints[field.value]}
+                      : field.value.startsWith("role:")
+                        ? "Un rôle de votre entreprise (Paramètres › Employés et rôles)."
+                        : userRoleHints[field.value as AssignableRole]}
                   </FieldDescription>
                 </Field>
               )}

@@ -37,7 +37,7 @@ import type { LeaveKind } from "@/lib/types";
 
 const kinds = Object.keys(leaveKindLabels) as LeaveKind[];
 
-function LeaveSheet({
+export function LeaveSheet({
   employeeId,
   open,
   onOpenChange,
@@ -199,7 +199,16 @@ function LeaveSheet({
  * history the moment it is answered. The decision note is shown beside the answer: a refusal
  * without a reason is the kind of thing that gets asked about again in March.
  */
-export function LeavesSection({ employeeId, canDecide }: { employeeId?: string; canDecide: boolean }) {
+export function LeavesSection({
+  employeeId,
+  canDecide,
+  hideAdd = false,
+}: {
+  employeeId?: string;
+  canDecide: boolean;
+  /** When the page already offers the request button at its top. */
+  hideAdd?: boolean;
+}) {
   const { data, isLoading, isError, error, refetch } = useLeavesQuery({ employeeId });
   const decide = useDecideLeave();
   const cancel = useCancelLeave();
@@ -243,7 +252,7 @@ export function LeavesSection({ employeeId, canDecide }: { employeeId?: string; 
             Les demandes en attente d&apos;abord, puis celles qui ont été répondues.
           </p>
         </div>
-        {addButton}
+        {!hideAdd && addButton}
       </div>
 
       {isLoading ? (

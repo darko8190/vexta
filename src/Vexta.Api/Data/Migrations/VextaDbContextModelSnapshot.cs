@@ -618,6 +618,17 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<int>("LabourMode")
                         .HasColumnType("integer");
 
+                    b.PrimitiveCollection<List<string>>("LeaveRequestEmails")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<List<Guid>>("LeaveRequestEmployeeIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<bool>("LeaveRequestsEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("MarginMode")
                         .HasColumnType("integer");
 
@@ -1567,6 +1578,9 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("TenantRoleId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1576,6 +1590,8 @@ namespace Vexta.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("InvitationTokenHash");
+
+                    b.HasIndex("TenantRoleId");
 
                     b.HasIndex("UserId");
 
@@ -6069,6 +6085,40 @@ namespace Vexta.Api.Data.Migrations
                     b.ToTable("TenantMemberships");
                 });
 
+            modelBuilder.Entity("Vexta.Api.Domain.TenantRole", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("BaseRole")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.PrimitiveCollection<List<string>>("Views")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("TenantRoles");
+                });
+
             modelBuilder.Entity("Vexta.Api.Domain.TermsAcceptance", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6841,12 +6891,19 @@ namespace Vexta.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Vexta.Api.Domain.TenantRole", "TenantRole")
+                        .WithMany()
+                        .HasForeignKey("TenantRoleId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Vexta.Api.Domain.ApplicationUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Tenant");
+
+                    b.Navigation("TenantRole");
 
                     b.Navigation("User");
                 });

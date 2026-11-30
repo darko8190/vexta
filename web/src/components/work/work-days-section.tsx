@@ -1,5 +1,7 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search-text";
+
 import { useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -13,12 +15,16 @@ import { useWorkDaysQuery } from "@/hooks/use-work-days";
 import { dayIso, todayIso } from "@/lib/dates";
 
 /** Every employee's days, for the office: who started when, and how the day compares to the poinçons. */
-export function WorkDaysSection() {
+export function WorkDaysSection({ search = "" }: { search?: string } = {}) {
   const [from, setFrom] = useState(dayIso(-13));
   const [to, setTo] = useState(todayIso());
   const [employees, setEmployees] = useState<string[]>([]);
   const { data: all, isLoading, isError, error, refetch } = useWorkDaysQuery(from, to);
-  const data = all?.filter((day) => employees.length === 0 || employees.includes(day.employeeId));
+  const data = all?.filter(
+    (day) =>
+      (employees.length === 0 || employees.includes(day.employeeId)) &&
+      matchesSearch(search, day.employeeName, day.date, day.note),
+  );
 
   return (
     <div>
@@ -47,7 +53,7 @@ export function WorkDaysSection() {
         <EmptyState
           icon={CalendarDays}
           title="Aucune journée"
-          description="Les employés commencent leur journée depuis « Mes assignations »."
+          description="Les employés commencent leur journée depuis « Mes bons de travail »."
         />
       ) : (
         <WorkDaysTable days={data} showEmployee />

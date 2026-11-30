@@ -80,15 +80,19 @@ public class EmployeesController(
             return Conflict(new { message = "Un employé utilise déjà ce courriel." });
         }
 
+        var (role, tenantRoleId, roleError) = await ResolveRoleAsync(request, ct);
+        if (roleError is not null) return BadRequest(new { message = roleError });
+
         var employee = new Employee
         {
             TenantId = tenantId,
+            TenantRoleId = tenantRoleId,
             FirstName = request.FirstName.Trim(),
             LastName = request.LastName.Trim(),
             Email = email,
             JobTitle = Clean(request.JobTitle),
             Phone = Clean(request.Phone),
-            Role = request.Role,
+            Role = role,
             IsActive = request.IsActive ?? true
         };
 
@@ -124,8 +128,11 @@ public class EmployeesController(
 
         // The founder stays an administrator. Demoting them would leave a company whose owner
         // cannot reach its own settings, and nobody left who can put it back.
-        if (request.Role != employee.Role
-            && request.Role != UserRole.TenantAdmin
+        var resolved = await ResolveRoleAsync(request, ct);
+        if (resolved.Error is { } resolveError) return BadRequest(new { message = resolveError });
+
+        if (resolved.Role != employee.Role
+            && resolved.Role != UserRole.TenantAdmin
             && await IsOwnerAsync(employee, ct))
         {
             return BadRequest(new
@@ -150,7 +157,8 @@ public class EmployeesController(
         employee.IsActive = request.IsActive ?? employee.IsActive;
         employee.JobTitle = Clean(request.JobTitle);
         employee.Phone = Clean(request.Phone);
-        employee.Role = request.Role;
+        employee.Role = resolved.Role;
+        employee.TenantRoleId = resolved.TenantRoleId;
         employee.UpdatedAt = DateTimeOffset.UtcNow;
 
         // The membership is what the token is signed from, so a role changed here has to reach
@@ -160,7 +168,7 @@ public class EmployeesController(
             .FirstOrDefaultAsync(m => m.UserId == employee.UserId && m.TenantId == employee.TenantId, ct);
         if (membership is not null && membership.Role != UserRole.Client)
         {
-            membership.Role = request.Role;
+            membership.Role = resolved.Role;
         }
 
         await db.SaveChangesAsync(ct);
@@ -314,7 +322,19 @@ public class EmployeesController(
             e.InvitationExpiresAt,
             e.UserId is { } ownerId && owners.Contains(ownerId),
             e.CreatedAt,
-            e.IsActive);
+            e.IsActive,
+            e.TenantRoleId);
+    }
+
+    /// <summary>The role to sign the person in with: the company role's base when one is chosen.</summary>
+    private async Task<(UserRole Role, Guid? TenantRoleId, string? Error)> ResolveRoleAsync(
+        SaveEmployeeRequest request, CancellationToken ct)
+    {
+        if (request.TenantRoleId is not { } id) return (request.Role, null, null);
+        var role = await db.TenantRoles.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
+        return role is null
+            ? (request.Role, null, "Ce rôle n'existe plus.")
+            : (role.BaseRole, role.Id, null);
     }
 
     private static SeatUsageDto ToDto(SeatUsage s) =>

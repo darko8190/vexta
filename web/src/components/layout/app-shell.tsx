@@ -23,7 +23,7 @@ import { AssistantButton } from "@/components/assistant/assistant-panel";
 import { VextaIcon, VextaLockup } from "@/components/brand/vexta-logo";
 import { isCrewHiddenRoute } from "@/hooks/use-can-create";
 import { GlobalSearch } from "@/components/layout/global-search";
-import { crewOwnNav, dashboardNavItem, EMPLOYEE_MODE_HREFS, employeeModeNavItems, getNavItems, type NavItem } from "@/components/layout/nav-config";
+import { crewOwnNav, dashboardNavItem, EMPLOYEE_MODE_HREFS, employeeModeNavItems, getNavItems, type NavItem, roleShows } from "@/components/layout/nav-config";
 import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 import { useViewMode } from "@/lib/view-mode";
 import { NavGrid, NavLinks } from "@/components/layout/nav-links";
@@ -34,6 +34,7 @@ import { TrialBanner } from "@/components/layout/trial-banner";
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { useNavigationQuery, type NavigationItem } from "@/hooks/use-navigation";
+import { useLeaveSettingsQuery, useMyTenantRoleQuery } from "@/hooks/use-tenant-roles";
 import { useHiddenNavigation } from "@/hooks/use-hidden-navigation";
 import { useQuoteStatusCountsQuery } from "@/hooks/use-quotes";
 import { moduleIcon } from "@/lib/module-icons";
@@ -87,6 +88,10 @@ function useTenantNavItems(): { items: NavItem[]; pending: boolean } {
   // An employee's own hours and assignments stay in their menu even when the company hid them
   // from the office's: hiding them is about the admin's menu, not the crew's.
   const isCrew = user?.role === "TenantUser" && user.tenantKind !== "Personal";
+  const { data: myRole } = useMyTenantRoleQuery();
+  const roleViews = myRole?.views ?? null;
+  const { data: leaveSettings } = useLeaveSettingsQuery();
+  const leaveOff = leaveSettings?.enabled === false;
   const companyHidden = useHiddenNavigation();
   const hidden = isCrew
     ? new Set([...companyHidden].filter((href) => !EMPLOYEE_MODE_HREFS.includes(href)))
@@ -109,11 +114,16 @@ function useTenantNavItems(): { items: NavItem[]; pending: boolean } {
 
   // An employee never gets the dashboard, the project list or the tools, whichever menu applies.
   // ... and gets their own leave, week and expenses right after their assignments.
+  // A role the company made shows its own views (and the person's own tabs); otherwise the
+  // crew's rules. Leave requests the company turned off leave the crew's menu.
   const crewFilter = (items: NavItem[]) => {
-    if (!isCrew) return items;
-    const kept = items.filter((item) => !isCrewHiddenRoute(item.href));
+    if (!isCrew && !roleViews) return items;
+    const own = crewOwnNav.filter((item) => !(leaveOff && item.href === "/mes-conges"));
+    const kept = roleViews
+      ? items.filter((item) => roleShows(item.href, roleViews) && !own.some((o) => o.href === item.href))
+      : items.filter((item) => !isCrewHiddenRoute(item.href));
     const at = kept.findIndex((item) => item.href === "/mes-assignations");
-    return at < 0 ? [...crewOwnNav, ...kept] : [...kept.slice(0, at + 1), ...crewOwnNav, ...kept.slice(at + 1)];
+    return at < 0 ? [...own, ...kept] : [...kept.slice(0, at + 1), ...own, ...kept.slice(at + 1)];
   };
 
   // A fixed menu has nothing in flight, so it draws at once.

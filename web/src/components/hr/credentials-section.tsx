@@ -46,6 +46,27 @@ import { cn } from "@/lib/utils";
 
 const kinds = Object.keys(credentialKindLabels) as CredentialKind[];
 
+/** Within this many days, a card is « bientôt expirée »: time enough to book the course. */
+const SOON_DAYS = 60;
+
+/** The list in the groups it is read by: what already stopped counting first, what never does last. */
+const CREDENTIAL_GROUPS: {
+  key: string;
+  label: string;
+  variant: "destructive" | "secondary" | "outline";
+  test: (credential: EmployeeCredential) => boolean;
+}[] = [
+  { key: "expire", label: "Expirées", variant: "destructive", test: (c) => c.daysUntilExpiry !== null && c.daysUntilExpiry < 0 },
+  {
+    key: "bientot",
+    label: `Expirent d'ici ${SOON_DAYS} jours`,
+    variant: "secondary",
+    test: (c) => c.daysUntilExpiry !== null && c.daysUntilExpiry >= 0 && c.daysUntilExpiry <= SOON_DAYS,
+  },
+  { key: "valide", label: "Valides", variant: "outline", test: (c) => c.daysUntilExpiry !== null && c.daysUntilExpiry > SOON_DAYS },
+  { key: "permanent", label: "Sans expiration", variant: "outline", test: (c) => c.daysUntilExpiry === null },
+];
+
 function CredentialFormSheet({
   open,
   onOpenChange,
@@ -386,70 +407,82 @@ export function CredentialsSection({ employeeId }: { employeeId?: string }) {
           action={addButton}
         />
       ) : (
-        <ul className="space-y-2">
-          {items.map((credential) => {
-            const expiry = credentialExpiryLabel(credential.daysUntilExpiry);
+        <div className="space-y-6">
+          {CREDENTIAL_GROUPS.map((group) => ({ ...group, items: items.filter(group.test) }))
+            .filter((group) => group.items.length > 0)
+            .map((group) => (
+              <section key={group.key} aria-label={group.label}>
+                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
+                  {group.label}
+                  <Badge variant={group.variant} className="tabular-nums">{group.items.length}</Badge>
+                </h3>
+                <ul className="space-y-2">
+                {group.items.map((credential) => {
+                  const expiry = credentialExpiryLabel(credential.daysUntilExpiry);
 
-            return (
-              <li
-                key={credential.id}
-                {...rowOpenProps(() => { setEditing(credential); setFormOpen(true); }, "Ouvrir la fiche")}
-                className={cn("flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3", rowOpenClassName)}
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-foreground">{credential.name}</span>
-                    <Badge variant="secondary">{credentialKindLabels[credential.kind]}</Badge>
-                    <Badge variant={expiry.variant}>{expiry.text}</Badge>
-                    {credential.fromCv && <Badge variant="outline">Du CV de l&apos;employé</Badge>}
-                  </div>
-
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    {[
-                      employeeId ? null : credential.employeeName,
-                      credential.issuer,
-                      credential.reference,
-                      credential.expiresOn ? `jusqu'au ${formatDateOnly(credential.expiresOn)}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-
-                  {credential.note && (
-                    <p className="mt-1 text-sm text-muted-foreground">{credential.note}</p>
-                  )}
-
-                  <AttachedFile credential={credential} />
-                </div>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button variant="ghost" size="icon" className="shrink-0" aria-label="Actions sur cette entrée">
-                        <MoreHorizontal />
-                      </Button>
-                    }
-                  />
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      onClick={() => {
-                        setEditing(credential);
-                        setFormOpen(true);
-                      }}
+                  return (
+                    <li
+                      key={credential.id}
+                      {...rowOpenProps(() => { setEditing(credential); setFormOpen(true); }, "Ouvrir la fiche")}
+                      className={cn("flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3", rowOpenClassName)}
                     >
-                      <Pencil />
-                      Modifier
-                    </DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(credential)}>
-                      <Trash2 />
-                      Retirer
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </li>
-            );
-          })}
-        </ul>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-foreground">{credential.name}</span>
+                          <Badge variant="secondary">{credentialKindLabels[credential.kind]}</Badge>
+                          <Badge variant={expiry.variant}>{expiry.text}</Badge>
+                          {credential.fromCv && <Badge variant="outline">Du CV de l&apos;employé</Badge>}
+                        </div>
+
+                        <p className="mt-0.5 text-sm text-muted-foreground">
+                          {[
+                            employeeId ? null : credential.employeeName,
+                            credential.issuer,
+                            credential.reference,
+                            credential.expiresOn ? `jusqu'au ${formatDateOnly(credential.expiresOn)}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+
+                        {credential.note && (
+                          <p className="mt-1 text-sm text-muted-foreground">{credential.note}</p>
+                        )}
+
+                        <AttachedFile credential={credential} />
+                      </div>
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button variant="ghost" size="icon" className="shrink-0" aria-label="Actions sur cette entrée">
+                              <MoreHorizontal />
+                            </Button>
+                          }
+                        />
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setEditing(credential);
+                              setFormOpen(true);
+                            }}
+                          >
+                            <Pencil />
+                            Modifier
+                          </DropdownMenuItem>
+                          <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(credential)}>
+                            <Trash2 />
+                            Retirer
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </li>
+                  );
+                })}
+                </ul>
+              </section>
+            ))}
+        </div>
       )}
 
       <CredentialFormSheet

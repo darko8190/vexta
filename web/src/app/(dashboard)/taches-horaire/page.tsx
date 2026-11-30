@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CalendarRange, ListChecks } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionNav, type NavSection } from "@/components/layout/section-nav";
+import { SearchInput } from "@/components/layout/search-input";
 import { PlanningCalendar } from "@/components/schedule/planning-calendar";
 import { WorkTasksSection } from "@/components/work/tasks-section";
 import { useIsOwner } from "@/hooks/use-can-create";
@@ -22,6 +23,7 @@ import { useIsOwner } from "@/hooks/use-can-create";
 export default function TasksAndSchedulePage() {
   const isOwner = useIsOwner();
   const [section, setSection] = useState("horaire");
+  const [search, setSearch] = useState("");
 
   const sections: NavSection[] = [
     { key: "horaire", label: "Horaire", icon: CalendarRange },
@@ -33,6 +35,14 @@ export default function TasksAndSchedulePage() {
       <PageHeader
         title="Tâches et horaire"
         description="Qui est attendu où, et ce qu'il reste à faire sur les chantiers."
+        action={
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder={section === "horaire" ? "Rechercher un employé…" : "Rechercher une tâche, un employé…"}
+            className="w-full sm:w-80"
+          />
+        }
       />
 
       {/* The rail sits beside the content from md up and becomes a scrollable row below it. */}
@@ -50,8 +60,8 @@ export default function TasksAndSchedulePage() {
 
               Writing a shift is the owner's: an employee who could schedule themselves could
               schedule themselves out of a Saturday. */}
-          {section === "horaire" && <PlanningCalendar canEdit={isOwner} />}
-          {section === "taches" && <WorkTasksSection />}
+          {section === "horaire" && <PlanningCalendar canEdit={isOwner} search={search} />}
+          {section === "taches" && <WorkTasksSection search={search} />}
         </div>
       </div>
     </div>

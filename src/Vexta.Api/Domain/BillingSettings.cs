@@ -81,6 +81,16 @@ public class BillingSettings
     public List<string> JobApplicationEmails { get; set; } = [];
     public List<Guid> JobApplicationEmployeeIds { get; set; } = [];
 
+    /// <summary>
+    /// Whether employees may ask for leave here. Off, « Mes demandes de congés » leaves their
+    /// menu and the API refuses new requests.
+    /// </summary>
+    public bool LeaveRequestsEnabled { get; set; } = true;
+
+    /// <summary>Who is e-mailed each new leave request. Both empty: the company's own courriel.</summary>
+    public List<string> LeaveRequestEmails { get; set; } = [];
+    public List<Guid> LeaveRequestEmployeeIds { get; set; } = [];
+
     /// <summary>How the crew records its hours on a job: typed in, or punched. Paramètres › Projets.</summary>
     public LabourEntryMode LabourMode { get; set; } = LabourEntryMode.Manuel;
 

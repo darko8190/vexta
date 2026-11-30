@@ -30,7 +30,9 @@ public record EmployeeDto(
     bool IsOwner,
     DateTimeOffset CreatedAt,
     /// <summary>Still works here. An inactive employee cannot enter the company.</summary>
-    bool IsActive = true);
+    bool IsActive = true,
+    /// <summary>A role the company made, when theirs is one. <see cref="Role"/> is then its base.</summary>
+    Guid? TenantRoleId = null);
 
 /// <summary>One employee's own page: the record, plus the teams they are on.</summary>
 public record EmployeeDetailDto(EmployeeDto Employee, IReadOnlyList<EmployeeTeamDto> Teams);
@@ -59,7 +61,9 @@ public record SaveEmployeeRequest(
     /// </summary>
     UserRole Role = UserRole.TenantUser,
     /// <summary>Null leaves it as it is, so an older form that does not send it changes nothing.</summary>
-    bool? IsActive = null);
+    bool? IsActive = null,
+    /// <summary>A role the company made. Set, it replaces <see cref="Role"/> with its base.</summary>
+    Guid? TenantRoleId = null);
 
 /// <summary>
 /// The link is returned even when the email went out, so the admin can hand it over directly

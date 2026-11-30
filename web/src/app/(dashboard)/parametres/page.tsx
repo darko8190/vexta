@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Briefcase, Building2, ClipboardPen, Clock, Compass, CreditCard, FolderKanban, Globe, KeyRound, Mail, PanelLeft, Percent, Receipt, Sparkles, Trash2, Wallet } from "lucide-react";
+import { Briefcase, Building2, ClipboardPen, Clock, Compass, CreditCard, FolderKanban, Globe, KeyRound, Mail, PanelLeft, Percent, Receipt, Sparkles, Trash2, UsersRound, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,6 +33,8 @@ import {
   QuoteTermsCard,
 } from "@/components/settings/quote-settings-cards";
 import { JobApplicationRecipientsCard } from "@/components/hr/application-recipients";
+import { useIsOwner } from "@/hooks/use-can-create";
+import { LeaveSettingsCard, RolesCard } from "@/components/settings/roles-card";
 import { WageClassificationsCard } from "@/components/settings/wage-classifications-card";
 import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { McpKeysCard } from "@/components/settings/mcp-keys-card";
@@ -353,6 +355,8 @@ export default function SettingsPage() {
   // and terms, what an hour costs and what a margin means. Everyone else gets the one section
   // they can read rather than a rail of empty panels.
   const canManage = data?.kind === "Business" && data.canManage;
+  // Roles and leave belong to the administrator: handing out what people see is theirs.
+  const isOwner = useIsOwner() && canManage;
 
   // Read here only to say, on each section, whether it is set up. The cards read the same
   // queries, so this costs no request of its own.
@@ -459,6 +463,7 @@ export default function SettingsPage() {
           },
           { key: "marge", label: "Marge et prix", icon: Percent, status: marginModeStatus },
           { key: "emplois", label: "Emplois", icon: Briefcase },
+          ...(isOwner ? [{ key: "employes-roles", label: "Employés et rôles", icon: UsersRound }] : []),
           // Last, because it is the one section that is set up once and then forgotten.
           {
             key: "assistant",
@@ -584,6 +589,14 @@ export default function SettingsPage() {
               />
             )}
             {active === "emplois" && <JobApplicationRecipientsCard />}
+            {active === "employes-roles" && (
+              <SettingsTabs
+                tabs={[
+                  { value: "roles", label: "Rôles", content: <RolesCard /> },
+                  { value: "conges", label: "Congés", content: <LeaveSettingsCard /> },
+                ]}
+              />
+            )}
             {active === "projets" && (
               <SettingsTabs
                 tabs={[

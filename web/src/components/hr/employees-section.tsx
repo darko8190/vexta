@@ -34,6 +34,7 @@ import {
 } from "@/hooks/use-team";
 import { ApiError } from "@/lib/api";
 import { formatAmount } from "@/lib/money";
+import { useRoleLabel } from "@/hooks/use-tenant-roles";
 import { userRoleLabels } from "@/lib/labels";
 import type { AccessGranted, Employee } from "@/lib/types";
 import { SortableHead } from "@/components/layout/sortable-head";
@@ -89,6 +90,7 @@ function AccessCell({
 }
 
 export function EmployeesSection() {
+  const roleLabel = useRoleLabel();
   const router = useRouter();
   const { data, isLoading, isError, isPlaceholderData, error: loadError, refetch } = useTeamQuery();
   const grantAccess = useGrantAccess();
@@ -249,7 +251,7 @@ export function EmployeesSection() {
       key: "role",
       label: "Rôle",
       cell: (employee) => (
-        <Badge variant={employee.role === "TenantUser" ? "outline" : "secondary"}>{userRoleLabels[employee.role]}</Badge>
+        <Badge variant={employee.role === "TenantUser" ? "outline" : "secondary"}>{roleLabel(employee, userRoleLabels[employee.role])}</Badge>
       ),
     },
     { key: "acces", label: "Accès", cell: accessCell },
@@ -375,7 +377,7 @@ export function EmployeesSection() {
                         different things, and a staff list that shows only the first leaves the
                         owner guessing who can reach the company's settings. */}
                     <Badge variant={employee.role === "TenantUser" ? "outline" : "secondary"}>
-                      {userRoleLabels[employee.role]}
+                      {roleLabel(employee, userRoleLabels[employee.role])}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-center">

@@ -1,5 +1,7 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search-text";
+
 import { useState } from "react";
 import Link from "next/link";
 import { CircleCheck, ListChecks, Play, Plus, Users } from "lucide-react";
@@ -61,7 +63,7 @@ function asProjectTask(task: WorkTask): ProjectTask {
  * It opens on what is still open rather than on everything. A list that led with three years of
  * finished work would be a list nobody reads twice.
  */
-export function WorkTasksSection() {
+export function WorkTasksSection({ search = "" }: { search?: string } = {}) {
   const [status, setStatus] = useState<string>(OPEN);
   const canManage = useCanManage();
   const { data, isLoading, isError, error, refetch } = useWorkTasksQuery({
@@ -71,7 +73,17 @@ export function WorkTasksSection() {
   const { data: finished } = useWorkTasksQuery({ status: "Terminee" });
   const [editing, setEditing] = useState<ProjectTask | "new" | null>(null);
 
-  const tasks = status === ALL ? [...(data ?? []), ...(finished ?? [])] : (data ?? []);
+  const tasks = (status === ALL ? [...(data ?? []), ...(finished ?? [])] : (data ?? [])).filter((task) =>
+    matchesSearch(
+      search,
+      task.title,
+      task.description,
+      task.clientName,
+      task.projectNumber,
+      task.assignedTeamName,
+      ...task.assigneeNames,
+    ),
+  );
   const late = tasks.filter((task) => task.isLate).length;
   const queryClient = useQueryClient();
   const selection = useRowSelection(tasks, (task) => task.id);

@@ -394,6 +394,83 @@ public class ProjectsController(VextaDbContext db, ICurrentUserService currentUs
         return Ok(await GetDtoAsync(id));
     }
 
+    /// <summary>
+    /// A new project made from this one: the client, the information, the filing, the
+    /// settings and the tasks, under a new number and back to « À faire ». Nothing that was
+    /// attached to the job comes along -- equipment, hours, products, expenses, charges,
+    /// documents, notes, invoices: those happened on the first job, not on this one.
+    /// </summary>
+    [Authorize(Roles = Roles.Managers)]
+    [HttpPost("{id:guid}/dupliquer")]
+    [StaffOnly]
+    public async Task<ActionResult<ProjectDto>> Duplicate(Guid id, CancellationToken ct)
+    {
+        var source = await db.Projects.AsNoTracking()
+            .Include(p => p.Tasks).ThenInclude(t => t.Assignees)
+            .FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (source is null) return NotFound();
+
+        var client = await db.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == source.ClientId, ct);
+        if (client?.WorkRefusal() is { } refusal) return BadRequest(new { message = refusal });
+
+        var tenantId = currentUser.TenantId!.Value;
+        var copy = new Project
+        {
+            TenantId = tenantId,
+            Number = await NextNumberAsync(tenantId),
+            ClientId = source.ClientId,
+            PoNumber = source.PoNumber,
+            Description = source.Description,
+            Status = ProjectStatus.AFaire,
+            StartDate = source.StartDate,
+            EndDate = source.EndDate,
+            Budget = source.Budget,
+            EstimatedHours = source.EstimatedHours,
+            IsTaxExempt = source.IsTaxExempt,
+            PricePolicyId = source.PricePolicyId,
+            ClientAssetId = source.ClientAssetId,
+            ClientAddressId = source.ClientAddressId,
+            SameAddressAsClient = source.SameAddressAsClient,
+            SiteAddressId = source.SiteAddressId,
+            PriorityId = source.PriorityId,
+            ResponsibleEmployeeId = source.ResponsibleEmployeeId,
+            CategoryId = source.CategoryId,
+            SubCategoryId = source.SubCategoryId,
+            WageClassificationId = source.WageClassificationId,
+            ContactId = source.ContactId,
+            BillingContactId = source.BillingContactId
+        };
+        db.Projects.Add(copy);
+
+        // The people are attached through the tracked set, not the untracked copies read above.
+        var assigneeIds = source.Tasks.SelectMany(t => t.Assignees.Select(a => a.Id)).Distinct().ToList();
+        var assignees = await db.Employees.Where(e => assigneeIds.Contains(e.Id)).ToListAsync(ct);
+
+        foreach (var task in source.Tasks.OrderBy(t => t.SortOrder))
+        {
+            var ids = task.Assignees.Select(a => a.Id).ToHashSet();
+            db.ProjectTasks.Add(new ProjectTask
+            {
+                TenantId = tenantId,
+                ProjectId = copy.Id,
+                ClientId = task.ClientId,
+                Title = task.Title,
+                Description = task.Description,
+                TaskTypeId = task.TaskTypeId,
+                Priority = task.Priority,
+                StartDate = task.StartDate,
+                DueDate = task.DueDate,
+                EstimatedHours = task.EstimatedHours,
+                AssignedTeamId = task.AssignedTeamId,
+                Assignees = assignees.Where(e => ids.Contains(e.Id)).ToList(),
+                SortOrder = task.SortOrder
+            });
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Ok(await GetDtoAsync(copy.Id));
+    }
+
     [Authorize(Roles = Roles.Managers)]
     [HttpDelete("{id:guid}")]
     [StaffOnly]

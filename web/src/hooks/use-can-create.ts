@@ -76,7 +76,21 @@ export function useIsCrewView() {
 }
 
 /** Routes the crew does not open. A project's own page stays reachable from an assignment. */
-export const CREW_HIDDEN_ROUTES = ["/tableau-de-bord", "/outils"];
+export const CREW_HIDDEN_ROUTES = [
+  "/tableau-de-bord",
+  "/outils",
+  // The office's screens: an employee works from their work orders and their own hours.
+  "/clients",
+  "/soumissions",
+  "/factures",
+  "/commandes",
+  "/temps",
+  "/taches-horaire",
+  "/inventaire",
+  "/approvisionnement",
+  "/achats",
+  "/rapports",
+];
 export const CREW_HIDDEN_EXACT = ["/projets"];
 
 export function isCrewHiddenRoute(pathname: string) {

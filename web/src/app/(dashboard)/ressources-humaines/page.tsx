@@ -16,6 +16,8 @@ import { TeamsSection } from "@/components/hr/teams-section";
 import { useHrSectionCountsQuery } from "@/hooks/use-employee-file";
 import { useJobPostingsQuery } from "@/hooks/use-job-postings";
 import { useIsOwner } from "@/hooks/use-can-create";
+import { SearchInput } from "@/components/layout/search-input";
+import { HrSearchResults } from "@/components/hr/hr-search";
 
 /**
  * Everything about the people who work here.
@@ -38,6 +40,17 @@ export default function HumanResourcesPage() {
   // worked from, and opening on whichever section was left behind last week means reading the
   // page before you can use it.
   const [section, setSection] = useState("employes");
+  const [search, setSearch] = useState("");
+
+  function openFromSearch(next: string, candidateId?: string) {
+    if (candidateId) {
+      // The candidates list opens the file named in the address as it mounts.
+      window.history.replaceState(window.history.state, "", `/ressources-humaines?section=candidats&candidat=${candidateId}`);
+    }
+    setPostingFilter(undefined);
+    setSection(next);
+    setSearch("");
+  }
 
   // Set when somebody follows a posting's application count. Held here rather than inside the
   // candidates list because it is the rail that moves: the number is in one section and the
@@ -67,7 +80,21 @@ export default function HumanResourcesPage() {
       <PageHeader
         title="Ressources humaines"
         description="Vos employés, vos équipes, et tout ce qui se garde à leur dossier."
+        action={
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Rechercher un employé, un candidat, une formation…"
+            className="w-full sm:w-80"
+          />
+        }
       />
+
+      {search.trim() && (
+        <div className="mb-6">
+          <HrSearchResults query={search} onOpenSection={openFromSearch} />
+        </div>
+      )}
 
       {/* The rail sits beside the content from md up and becomes a scrollable row below it. */}
       <div className="flex flex-col gap-4 md:flex-row md:gap-6">

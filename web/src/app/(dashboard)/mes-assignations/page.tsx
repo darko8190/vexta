@@ -55,7 +55,7 @@ export default function MyAssignmentsPage() {
   return (
     <div>
       <PageHeader
-        title="Mes assignations"
+        title="Mes bons de travail"
         description="Les tâches qui vous ont été confiées, par votre nom ou par votre équipe."
       />
 

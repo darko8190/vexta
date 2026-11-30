@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Briefcase, Mail, Paperclip, Pencil, Phone, Plus, Trash2, Upload, UserPlus, UserSearch, UserX } from "lucide-react";
+import { Briefcase, CalendarClock, Mail, Paperclip, Pencil, Phone, Plus, Trash2, Upload, UserPlus, UserSearch, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -449,6 +449,7 @@ function CandidateActions({
   onRefuse,
   onDelete,
   refusing,
+  onInterview,
   compact = false,
 }: {
   candidate: Candidate;
@@ -456,6 +457,8 @@ function CandidateActions({
   onRefuse: () => void;
   onDelete: () => void;
   refusing: boolean;
+  /** Offered in the detail: moves a new application to « Entrevue ». */
+  onInterview?: () => void;
   /** Icons only under sm, for the list. */
   compact?: boolean;
 }) {
@@ -464,6 +467,12 @@ function CandidateActions({
 
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-1.5" onClick={(event) => event.stopPropagation()}>
+      {canDecide && onInterview && candidate.status === "Nouveau" && (
+        <Button size="sm" variant="outline" onClick={onInterview} disabled={refusing} aria-label="Passer en entrevue">
+          <CalendarClock />
+          {label("Passer en entrevue")}
+        </Button>
+      )}
       {canDecide && (
         <Button size="sm" onClick={onHire} aria-label="Embaucher">
           <UserPlus />
@@ -526,6 +535,7 @@ function CandidateDetailSheet({
   onEdit,
   onHire,
   onRefuse,
+  onInterview,
   onDelete,
   refusing,
 }: {
@@ -534,6 +544,7 @@ function CandidateDetailSheet({
   onEdit: () => void;
   onHire: () => void;
   onRefuse: () => void;
+  onInterview: () => void;
   onDelete: () => void;
   refusing: boolean;
 }) {
@@ -583,6 +594,7 @@ function CandidateDetailSheet({
                     candidate={candidate}
                     onHire={onHire}
                     onRefuse={onRefuse}
+                    onInterview={onInterview}
                     onDelete={onDelete}
                     refusing={refusing}
                   />
@@ -642,7 +654,7 @@ export function CandidatesSection({
   // Read from the list so the detail follows a refusal or a hire without being reopened.
   const viewing = viewingId ? data?.find((candidate) => candidate.id === viewingId) : undefined;
 
-  async function refuse(candidate: Candidate) {
+  async function setStatus(candidate: Candidate, status: CandidateStatus) {
     try {
       await save.mutateAsync({
         id: candidate.id,
@@ -653,16 +665,20 @@ export function CandidatesSection({
           phone: candidate.phone,
           desiredJobTitle: candidate.desiredJobTitle,
           source: candidate.source,
-          status: "Refuse",
+          status,
           appliedOn: candidate.appliedOn,
           resumeMediaAssetId: candidate.resumeMediaAssetId,
           notes: candidate.notes,
           jobPostingId: candidate.jobPostingId,
         },
       });
-      toast.success(`${candidate.firstName} ${candidate.lastName} est marqué refusé.`);
+      toast.success(
+        status === "Entrevue"
+          ? `${candidate.firstName} ${candidate.lastName} passe en entrevue.`
+          : `${candidate.firstName} ${candidate.lastName} est marqué refusé.`,
+      );
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Impossible de refuser ce candidat.");
+      toast.error(error instanceof ApiError ? error.message : "Impossible de changer l'étape de ce candidat.");
     }
   }
 
@@ -832,7 +848,7 @@ export function CandidatesSection({
                 candidate={candidate}
                 compact
                 onHire={() => setHiring(candidate)}
-                onRefuse={() => void refuse(candidate)}
+                onRefuse={() => void setStatus(candidate, "Refuse")}
                 onDelete={() => setDeleteTarget(candidate)}
                 refusing={save.isPending && save.variables?.id === candidate.id}
               />
@@ -857,7 +873,8 @@ export function CandidatesSection({
           setFormOpen(true);
         }}
         onHire={() => setHiring(viewing)}
-        onRefuse={() => viewing && void refuse(viewing)}
+        onRefuse={() => viewing && void setStatus(viewing, "Refuse")}
+        onInterview={() => viewing && void setStatus(viewing, "Entrevue")}
         onDelete={() => setDeleteTarget(viewing)}
         refusing={save.isPending && save.variables?.id === viewing?.id}
       />

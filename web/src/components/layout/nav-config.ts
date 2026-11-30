@@ -60,7 +60,7 @@ const tenantNav: NavItem[] = [
   // The two an employee opens first, and the only two that are about them rather than about the
   // company. High on the list on purpose: for most of the payroll, these are the application.
   { href: "/mes-feuilles-de-temps", label: "Mes feuilles de temps", icon: CalendarClock },
-  { href: "/mes-assignations", label: "Mes assignations", icon: ListChecks },
+  { href: "/mes-assignations", label: "Mes bons de travail", icon: ListChecks },
   { href: "/clients", label: "Clients", icon: Users },
   { href: "/projets", label: "Projets", icon: FolderKanban },
   // Before Facturation, because that is the order the money happens in: a price is given,
@@ -199,4 +199,34 @@ export function getNavItems(
   const isOwner = role === "TenantAdmin" || (role === "SuperAdmin" && isImpersonating);
 
   return isOwner ? [...tenantNav, ...tenantAdminNav] : tenantNav;
+}
+
+/** The tabs a person always keeps, whatever their role shows: what is about them. */
+export const OWN_HREFS = ["/mes-feuilles-de-temps", "/mes-assignations", ...crewOwnNav.map((item) => item.href)];
+
+/**
+ * The tabs a company role can show or hide (Paramètres › Employés et rôles): the company's
+ * menu, without the person's own tabs, which every role keeps.
+ */
+export function roleViewOptions(): NavItem[] {
+  return tenantNav.filter((item) => !OWN_HREFS.includes(item.href));
+}
+
+/** Whether a company role with these views shows this tab. */
+export function roleShows(href: string, views: string[]) {
+  const path = href.split("?")[0];
+  return OWN_HREFS.includes(path) || views.some((view) => path === view || path.startsWith(`${view}/`));
+}
+
+/**
+ * Whether a company role keeps somebody out of this screen. Only the menu's own screens are
+ * guarded; a project's page stays open from a work order even when the project list is not shown.
+ */
+export function roleBlocksRoute(pathname: string, views: string[]) {
+  if (OWN_HREFS.some((href) => pathname === href || pathname.startsWith(`${href}/`))) return false;
+  return tenantNav.some((item) => {
+    if (views.includes(item.href)) return false;
+    if (item.href === "/projets") return pathname === "/projets";
+    return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  });
 }

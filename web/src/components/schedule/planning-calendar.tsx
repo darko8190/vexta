@@ -1,5 +1,7 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search-text";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
@@ -200,7 +202,16 @@ const SNAP = 15;
  * day or person, copied with Alt or Ctrl held, copied and pasted with the keyboard. Every change
  * goes to the API in one save, and the last ones can be undone.
  */
-export function PlanningCalendar({ canEdit, employeeId }: { canEdit: boolean; employeeId?: string }) {
+export function PlanningCalendar({
+  canEdit,
+  employeeId,
+  search = "",
+}: {
+  canEdit: boolean;
+  employeeId?: string;
+  /** Narrows the rows to the employees whose name holds it. */
+  search?: string;
+}) {
   // One person's calendar (« Mon horaire ») reads best as an agenda.
   const [view, setView] = useState<View>(employeeId ? "agenda" : "employes");
   const [period, setPeriod] = useState<Period>("semaine");
@@ -231,7 +242,10 @@ export function PlanningCalendar({ canEdit, employeeId }: { canEdit: boolean; em
   const batch = useScheduleBatch();
   const decide = useDecideLeave();
 
-  const employees = useMemo(() => data?.employees ?? [], [data]);
+  const employees = useMemo(
+    () => (data?.employees ?? []).filter((employee) => matchesSearch(search, employee.name)),
+    [data, search],
+  );
   const allShifts = useMemo(() => data?.shifts ?? [], [data]);
   const shifts = useMemo(
     () => (projectFilter ? allShifts.filter((shift) => shift.projectId === projectFilter) : allShifts),

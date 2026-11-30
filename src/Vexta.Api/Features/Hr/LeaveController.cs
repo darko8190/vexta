@@ -5,6 +5,7 @@ using Vexta.Api.Auth;
 using Vexta.Api.Common;
 using Vexta.Api.Data;
 using Vexta.Api.Domain;
+using Vexta.Api.Services;
 
 namespace Vexta.Api.Features.Hr;
 
@@ -20,8 +21,51 @@ namespace Vexta.Api.Features.Hr;
 [StaffOnly]
 [Authorize(Roles = Roles.Staff)]
 [RequireActiveSubscription]
-public class LeaveController(VextaDbContext db, ICurrentUserService currentUser) : ControllerBase
+public class LeaveController(
+    VextaDbContext db,
+    ICurrentUserService currentUser,
+    IMailgunService mailgun,
+    IConfiguration configuration,
+    ILogger<LeaveController> logger) : ControllerBase
 {
+    private string FrontendUrl => configuration["Frontend:BaseUrl"]?.TrimEnd('/') ?? "http://localhost:3000";
+
+    /// <summary>Whether employees may ask for leave, and who is told of each request (Paramètres › Employés et rôles).</summary>
+    [HttpGet("reglages")]
+    public async Task<ActionResult<LeaveSettingsDto>> Settings(CancellationToken ct)
+    {
+        var tenantId = currentUser.TenantId;
+        var settings = await db.BillingSettings.AsNoTracking().FirstOrDefaultAsync(b => b.TenantId == tenantId, ct);
+        return Ok(new LeaveSettingsDto(
+            settings?.LeaveRequestsEnabled ?? true,
+            settings?.LeaveRequestEmails ?? [],
+            settings?.LeaveRequestEmployeeIds ?? []));
+    }
+
+    [HttpPut("reglages")]
+    [Authorize(Roles = Roles.Owner)]
+    public async Task<ActionResult<LeaveSettingsDto>> SaveSettings(LeaveSettingsDto request, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+        if (JobApplicationNotifier.BadEmail(request.Emails) is { } bad)
+            return BadRequest(new { message = $"« {bad} » n'est pas un courriel valide." });
+
+        var wanted = (request.EmployeeIds ?? []).Distinct().ToList();
+        var known = await db.Employees.Where(e => wanted.Contains(e.Id)).Select(e => e.Id).ToListAsync(ct);
+
+        var settings = await db.BillingSettings.FirstOrDefaultAsync(b => b.TenantId == tenantId, ct);
+        if (settings is null)
+        {
+            settings = new Domain.BillingSettings { TenantId = tenantId };
+            db.BillingSettings.Add(settings);
+        }
+        settings.LeaveRequestsEnabled = request.Enabled;
+        settings.LeaveRequestEmails = JobApplicationNotifier.CleanEmails(request.Emails);
+        settings.LeaveRequestEmployeeIds = [.. wanted.Where(known.Contains)];
+        settings.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await Settings(ct);
+    }
     /// <param name="employe">
     /// Whose requests. Ignored for anyone who is not a manager: they get their own, whatever
     /// they ask for.
@@ -58,6 +102,13 @@ public class LeaveController(VextaDbContext db, ICurrentUserService currentUser)
     {
         if (currentUser.TenantId is not { } tenantId) return Forbid();
 
+        // Turned off by the company: only a manager filing for somebody else gets through.
+        var leaveSettings = await db.BillingSettings.AsNoTracking().FirstOrDefaultAsync(b => b.TenantId == tenantId, ct);
+        if (leaveSettings is { LeaveRequestsEnabled: false } && !IsManager)
+        {
+            return BadRequest(new { message = "Votre entreprise ne reçoit pas de demandes de congé ici." });
+        }
+
         var employeeId = IsManager
             ? request.EmployeeId ?? await MyEmployeeIdAsync(ct)
             : await MyEmployeeIdAsync(ct);
@@ -86,6 +137,7 @@ public class LeaveController(VextaDbContext db, ICurrentUserService currentUser)
 
         db.LeaveRequests.Add(leave);
         await db.SaveChangesAsync(ct);
+        await NotifyAsync(leave, leaveSettings, ct);
 
         return Ok(await DtoAsync(leave.Id, ct));
     }
@@ -263,4 +315,58 @@ public class LeaveController(VextaDbContext db, ICurrentUserService currentUser)
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// Tells the people the company named that a request is waiting. Never throws: a message
+    /// that cannot leave must not cost the employee their request.
+    /// </summary>
+    private async Task NotifyAsync(LeaveRequest leave, Domain.BillingSettings? settings, CancellationToken ct)
+    {
+        try
+        {
+            var emails = new List<string>(settings?.LeaveRequestEmails ?? []);
+            var ids = settings?.LeaveRequestEmployeeIds ?? [];
+            if (ids.Count > 0)
+            {
+                emails.AddRange(await db.Employees.AsNoTracking()
+                    .Where(e => ids.Contains(e.Id) && e.IsActive)
+                    .Select(e => e.Email)
+                    .ToListAsync(ct));
+            }
+            emails = JobApplicationNotifier.CleanEmails(emails);
+            if (emails.Count == 0)
+            {
+                var company = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
+                    .Where(t => t.Id == leave.TenantId).Select(t => t.ContactEmail).FirstOrDefaultAsync(ct);
+                if (!string.IsNullOrWhiteSpace(company)) emails.Add(company.Trim());
+            }
+            if (emails.Count == 0) return;
+
+            var who = await db.Employees.AsNoTracking()
+                .Where(e => e.Id == leave.EmployeeId)
+                .Select(e => e.FirstName + " " + e.LastName)
+                .FirstOrDefaultAsync(ct) ?? "Un employé";
+            var companyName = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
+                .Where(t => t.Id == leave.TenantId).Select(t => t.Name).FirstOrDefaultAsync(ct) ?? "Vexta";
+
+            static string H(string? v) => System.Net.WebUtility.HtmlEncode(v ?? "");
+            var dates = leave.StartDate == leave.EndDate
+                ? leave.StartDate.ToString("d MMMM yyyy", new System.Globalization.CultureInfo("fr-CA"))
+                : $"{leave.StartDate.ToString("d MMMM yyyy", new System.Globalization.CultureInfo("fr-CA"))} au {leave.EndDate.ToString("d MMMM yyyy", new System.Globalization.CultureInfo("fr-CA"))}";
+            var body =
+                $"<p><strong>{H(who)}</strong> demande un congé : {H(dates)}.</p>" +
+                (string.IsNullOrWhiteSpace(leave.Note) ? "" : $"<p>{H(leave.Note)}</p>") +
+                $"<p><a href=\"{FrontendUrl}/ressources-humaines?section=conges\">Répondre à la demande dans Vexta</a></p>";
+
+            await mailgun.SendWithAttachmentsAsync(
+                emails[0], companyName, $"Demande de congé — {who}", body, emails.Skip(1).ToList(), [], ct, companyName);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not tell tenant {TenantId} about leave {LeaveId}", leave.TenantId, leave.Id);
+        }
+    }
 }
+
+/// <summary>Whether employees may ask for leave, and who is e-mailed each request.</summary>
+public record LeaveSettingsDto(bool Enabled, List<string>? Emails, List<Guid>? EmployeeIds);

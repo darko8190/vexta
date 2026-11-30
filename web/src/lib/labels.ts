@@ -48,7 +48,7 @@ export const userRoleLabels: Record<UserRole, string> = {
 export const userRoleHints: Record<"TenantAdmin" | "ProjectManager" | "TenantUser", string> = {
   TenantAdmin: "Tout, y compris les employés, la fiche entreprise et le forfait.",
   ProjectManager: "Les clients, les projets, l'inventaire et les factures. Pas les employés ni les paramètres.",
-  TenantUser: "Consulte les dossiers, et saisit son temps, ses dépenses et ses tâches.",
+  TenantUser: "Ses bons de travail, ses feuilles de temps, ses congés et ses dépenses.",
 };
 
 /**

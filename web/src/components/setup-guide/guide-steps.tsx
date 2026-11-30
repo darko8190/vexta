@@ -12,6 +12,7 @@ import { BrandColorCard } from "@/components/settings/brand-color-card";
 import { DefaultEmailPreview, EmailTemplateCard } from "@/components/settings/email-template-card";
 import type { BillingSettings } from "@/hooks/use-billing-settings";
 import { JobApplicationRecipientsCard } from "@/components/hr/application-recipients";
+import { LeaveSettingsCard, RolesCard } from "@/components/settings/roles-card";
 import { HourlyRateCard } from "@/components/settings/hourly-rate-card";
 import { InvoiceAutoFeesCard } from "@/components/settings/invoice-auto-fees-card";
 import { SendCopiesCard } from "@/components/settings/send-copies-card";
@@ -434,6 +435,27 @@ export const guideSteps: GuideStep[] = [
       "Vos offres paraissent sur votre page publique et dans la recherche d'emploi de Vexta. Choisissez qui reçoit un courriel à chaque candidature : un ou plusieurs courriels, ou des employés. Chaque offre pourra nommer ses propres personnes.",
     ask: { yes: "Oui", no: "Non", noNote: "Vous pourrez en publier plus tard dans Ressources humaines › Offres d'emploi." },
     render: () => <JobApplicationRecipientsCard />,
+  },
+
+  // ---- Employés et rôles ----
+  {
+    key: "employes-conges",
+    group: "Employés et rôles",
+    title: "Demandes de congés",
+    question: "Vos employés demandent-ils leurs congés dans Vexta ?",
+    explain:
+      "Si oui, ils font leurs demandes dans « Mes demandes de congés » et les personnes choisies reçoivent un courriel à chaque demande. Si non, cet onglet disparaît de leur menu.",
+    render: () => <LeaveSettingsCard />,
+  },
+  {
+    key: "employes-roles",
+    group: "Employés et rôles",
+    title: "Rôles",
+    question: "Avez-vous besoin d'un rôle autre qu'administrateur, chargé de projet ou employé ?",
+    explain:
+      "Un rôle choisit ce que ses employés voient dans le menu et s'ils peuvent créer, modifier et supprimer. Les trois rôles par défaut ne se modifient pas. Donnez ensuite le rôle à vos employés dans leur fiche.",
+    ask: { yes: "Oui", no: "Non", noNote: "Vous pourrez en créer plus tard dans Paramètres › Employés et rôles." },
+    render: () => <RolesCard />,
   },
 
   // ---- Outils ----

@@ -44,6 +44,13 @@ public class Employee : IInvitable
     public UserRole Role { get; set; } = UserRole.TenantUser;
 
     /// <summary>
+    /// A role the company made (Paramètres › Employés et rôles). When set, <see cref="Role"/> is
+    /// its base and the menu shows its views.
+    /// </summary>
+    public Guid? TenantRoleId { get; set; }
+    public TenantRole? TenantRole { get; set; }
+
+    /// <summary>
     /// The sign-in account, or null when the employee is only on file. Revoking access deletes
     /// the account and clears this, which frees the seat; the employee record stays untouched.
     /// </summary>

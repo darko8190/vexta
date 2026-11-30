@@ -106,6 +106,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<PersonalExperience> PersonalExperiences => Set<PersonalExperience>();
     public DbSet<PersonalEducation> PersonalEducation => Set<PersonalEducation>();
     public DbSet<PersonalCredential> PersonalCredentials => Set<PersonalCredential>();
+    public DbSet<TenantRole> TenantRoles => Set<TenantRole>();
     public DbSet<JobPostingDocument> JobPostingDocuments => Set<JobPostingDocument>();
     public DbSet<ProjectTask> ProjectTasks => Set<ProjectTask>();
     public DbSet<Report> Reports => Set<Report>();
@@ -1922,6 +1923,17 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
 
             e.HasIndex(x => new { x.UserId, x.SortOrder });
         });
+
+        builder.Entity<TenantRole>(e =>
+        {
+            e.Property(r => r.Name).HasMaxLength(80);
+            e.HasIndex(r => r.TenantId);
+            e.HasQueryFilter(r => r.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<Employee>()
+            .HasOne(x => x.TenantRole).WithMany()
+            .HasForeignKey(x => x.TenantRoleId).OnDelete(DeleteBehavior.SetNull);
 
         builder.Entity<PersonalCredential>(e =>
         {

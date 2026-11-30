@@ -41,9 +41,12 @@ const OTHER = "Autres";
  * Every class written out in full, so the stylesheet generator can find it.
  */
 export function itemsGridClass(perRow: number): string {
-  if (perRow >= 5) return "grid gap-4 @sm:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-[repeat(var(--per),minmax(0,1fr))]";
-  if (perRow >= 3) return "grid gap-4 @sm:grid-cols-2 @2xl:grid-cols-[repeat(var(--per),minmax(0,1fr))]";
-  if (perRow === 2) return "grid gap-4 @sm:grid-cols-2";
+  // Past the chosen count on a page that runs the full width of a large screen: as many cards
+  // as fit at a readable size, rather than a few stretched ones.
+  const wide = "@7xl:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]";
+  if (perRow >= 5) return `grid gap-4 @sm:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-[repeat(var(--per),minmax(0,1fr))] ${wide}`;
+  if (perRow >= 3) return `grid gap-4 @sm:grid-cols-2 @2xl:grid-cols-[repeat(var(--per),minmax(0,1fr))] ${wide}`;
+  if (perRow === 2) return `grid gap-4 @sm:grid-cols-2 @5xl:grid-cols-3 ${wide}`;
   return "grid gap-4";
 }
 

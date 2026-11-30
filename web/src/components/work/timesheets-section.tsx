@@ -1,5 +1,7 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search-text";
+
 import { useState } from "react";
 import Link from "next/link";
 import { CalendarClock, ChevronLeft, ChevronRight } from "lucide-react";
@@ -68,7 +70,7 @@ function weekday(iso: string): string {
  * table stops at 200 lines, and a footer that added up a truncated page would understate a busy
  * fortnight without saying so.
  */
-export function WorkTimesheetsSection() {
+export function WorkTimesheetsSection({ search = "" }: { search?: string } = {}) {
   // A period, the current week to start: Monday to Sunday, both ends inclusive — the API filters
   // with >= and <=, so handing it the next Monday would quietly bill eight days as a week.
   const [from, setFrom] = useState(() => mondayOf(todayIso()));
@@ -77,10 +79,12 @@ export function WorkTimesheetsSection() {
   const { data, isLoading, isError, error, refetch } = useWorkTimesheetsQuery({ from, to });
 
   const rows = (data?.rows ?? []).filter(
-    (row) => employees.length === 0 || (row.employeeId != null && employees.includes(row.employeeId)),
+    (row) =>
+      (employees.length === 0 || (row.employeeId != null && employees.includes(row.employeeId))) &&
+      matchesSearch(search, row.employeeName, row.clientName, row.projectNumber, row.startDate, row.note),
   );
-  // With people picked, the total is theirs; otherwise the server's, which counts past 200 rows.
-  const total = employees.length > 0 ? rows.reduce((sum, row) => sum + row.hours, 0) : (data?.totalHours ?? 0);
+  // With people picked or a search, the total is theirs; otherwise the server's, which counts past 200 rows.
+  const total = employees.length > 0 || search.trim() ? rows.reduce((sum, row) => sum + row.hours, 0) : (data?.totalHours ?? 0);
   const week = mondayOf(from);
 
   function moveWeek(weeks: number) {

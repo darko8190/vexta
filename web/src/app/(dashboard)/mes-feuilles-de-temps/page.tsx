@@ -204,7 +204,7 @@ function MyWorkDays({ from, to }: { from?: string; to?: string }) {
       <h2 className="mb-2 text-base font-semibold text-foreground">Mes journées</h2>
       {data.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
-          Aucune journée cette semaine. Elles se commencent depuis « Mes assignations ».
+          Aucune journée cette semaine. Elles se commencent depuis « Mes bons de travail ».
         </p>
       ) : (
         <WorkDaysTable days={data} />

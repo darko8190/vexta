@@ -20,6 +20,8 @@ export interface SaveEmployeeValues {
   phone: string | null;
   /** What they may do. The API refuses anything but the three a company can hand out. */
   role: AssignableRole;
+  /** A role the company made; its base replaces `role`. */
+  tenantRoleId?: string | null;
 }
 
 export function useTeamQuery() {

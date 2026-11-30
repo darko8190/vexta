@@ -23,6 +23,7 @@ import {
   Wrench,
   UsersRound,
   ClipboardList,
+  Copy,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ProjectAssignmentsSection } from "@/components/projects/detail/project-assignments-section";
@@ -59,7 +60,8 @@ import { ProjectTimesheetsSection } from "@/components/projects/detail/project-t
 import { ProjectInvoicesSection } from "@/components/projects/detail/project-invoices-section";
 import { ProjectAssembliesSection } from "@/components/projects/detail/project-assemblies-section";
 import { useCanManage, useIsClientUser, useIsCrewView } from "@/hooks/use-can-create";
-import { useProjectQuery, useProjectSummaryQuery } from "@/hooks/use-projects";
+import { useDuplicateProject, useProjectQuery, useProjectSummaryQuery } from "@/hooks/use-projects";
+import { useRouter } from "next/navigation";
 import { useWorkTask } from "@/hooks/use-work-task";
 import { projectStatusBadgeVariant, projectStatusLabels } from "@/lib/labels";
 import { formatProjectNumber, type ProjectAddress } from "@/lib/types";
@@ -116,6 +118,20 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   // The crew's own view of a job: what to do and where, never what it is worth.
   const crew = useIsCrewView();
   const canManage = useCanManage();
+  const duplicate = useDuplicateProject();
+  const router = useRouter();
+
+  // A new number, the same information and tasks; what was attached stays on this one.
+  async function duplicateProject() {
+    if (!project) return;
+    try {
+      const copy = await duplicate.mutateAsync(project.id);
+      toast.success(`Projet dupliqué : ${formatProjectNumber(copy.number)}.`);
+      router.push(`/projets/${copy.id}`);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Impossible de dupliquer ce projet.");
+    }
+  }
   const [viewingClient, setViewingClient] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const { data: project, isLoading, isError } = useProjectQuery(id);
@@ -301,6 +317,12 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                   <ClipboardPen />
                   Soumission {summary.quoteLabel}
                 </Link>
+              )}
+              {canManage && (
+                <Button variant="outline" size="sm" onClick={() => void duplicateProject()} disabled={duplicate.isPending}>
+                  {duplicate.isPending ? <Spinner /> : <Copy />}
+                  Dupliquer
+                </Button>
               )}
               {canManage && (
                 <Button variant="outline" size="sm" onClick={() => setSavingTemplate(true)}>

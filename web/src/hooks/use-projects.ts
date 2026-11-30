@@ -78,6 +78,18 @@ export function useCreateProject() {
   });
 }
 
+/** A new project with the same information and tasks, nothing attached. */
+export function useDuplicateProject() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post<ProjectRecord>(`projects/${id}/dupliquer`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+    },
+  });
+}
+
 export function useUpdateProject() {
   const queryClient = useQueryClient();
   return useMutation({

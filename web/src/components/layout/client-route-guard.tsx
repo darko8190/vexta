@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { isCrewHiddenRoute, useIsCrewView } from "@/hooks/use-can-create";
+import { useLeaveSettingsQuery, useMyTenantRoleQuery } from "@/hooks/use-tenant-roles";
+import { roleBlocksRoute } from "@/components/layout/nav-config";
+import { useViewMode } from "@/lib/view-mode";
 import { Lock } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,7 +32,17 @@ export function ClientRouteGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const isCrew = useIsCrewView();
-  const crewBlocked = isCrew && isCrewHiddenRoute(pathname);
+  const viewMode = useViewMode();
+  const myRole = useMyTenantRoleQuery();
+  const leave = useLeaveSettingsQuery();
+  // A role the company made decides on its own views; « mode employé » is the crew's menu
+  // whatever the role.
+  const views = viewMode === "employe" ? null : (myRole.data?.views ?? null);
+  const leaveOff = isCrew && leave.data?.enabled === false && pathname.startsWith("/mes-conges");
+  const crewBlocked =
+    leaveOff || (views ? roleBlocksRoute(pathname, views) : isCrew && isCrewHiddenRoute(pathname));
+  // Until the role is known, a guarded screen waits rather than flashing open and closing.
+  const waiting = myRole.isLoading;
 
   // The crew's day starts from their assignments: the dashboard, the project list and the tools
   // belong to the office, and a bookmark or the logo should not land them there.
@@ -37,7 +50,7 @@ export function ClientRouteGuard({ children }: { children: React.ReactNode }) {
     if (crewBlocked) router.replace("/mes-assignations");
   }, [crewBlocked, router]);
 
-  if (crewBlocked) return null;
+  if (crewBlocked || waiting) return null;
   if (user?.role !== "Client") return children;
   if (CLIENT_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
     return children;

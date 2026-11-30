@@ -777,6 +777,8 @@ export interface Employee {
   createdAt: string;
   /** Still works here. An inactive employee cannot enter the company from their account. */
   isActive: boolean;
+  /** A role the company made, when theirs is one. `role` is then its base. */
+  tenantRoleId?: string | null;
 }
 
 /** One employee's own page: the record, plus the teams they are on. */

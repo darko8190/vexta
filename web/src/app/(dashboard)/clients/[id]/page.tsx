@@ -1,5 +1,9 @@
 ﻿"use client";
 
+import { useQuery } from "@tanstack/react-query";
+import { useFormSharesQuery } from "@/hooks/use-forms";
+import { api } from "@/lib/api";
+
 import { use, useState } from "react";
 import Link from "next/link";
 import {
@@ -58,6 +62,13 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   // telephone number or an address far more often than for their list of invoices.
   const [section, setSection] = useState("details");
   const [blockScope, setBlockScope] = useState<"client" | "account" | null>(null);
+  // The same requests the two sections make, so the counts beside them come from the cache.
+  const { data: catalog } = useQuery({
+    queryKey: ["clients", id, "catalogue"],
+    queryFn: () => api.get<{ isEnabled: boolean; items: unknown[] }>(`clients/${id}/catalogue`),
+    enabled: Boolean(id),
+  });
+  const { data: shares } = useFormSharesQuery({ clientId: id });
 
   if (isLoading) {
     return (
@@ -93,8 +104,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     { key: "projets", label: "Projets", count: client.projectCount, icon: FolderKanban },
     { key: "factures", label: "Factures", count: client.invoiceCount, icon: FileText },
     // The products this client may order, at their own prices.
-    { key: "produits", label: "Produits", icon: Package },
-    { key: "formulaires", label: "Formulaires", icon: Send },
+    { key: "produits", label: "Produits", count: catalog ? (catalog.isEnabled ? catalog.items.length : 0) : undefined, icon: Package },
+    { key: "formulaires", label: "Formulaires", count: shares?.length, icon: Send },
     // No count: a balance is one figure, not a number of things, and it is shown on the card
     // above rather than squeezed into a badge.
     { key: "compte", label: "Compte", icon: Wallet },

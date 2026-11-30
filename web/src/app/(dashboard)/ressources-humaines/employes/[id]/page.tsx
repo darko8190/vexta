@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { useRoleLabel } from "@/hooks/use-tenant-roles";
 import { userRoleLabels } from "@/lib/labels";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -67,6 +68,7 @@ function message(error: unknown, fallback: string) {
  * account the space belongs to.
  */
 export default function EmployeeDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const roleLabel = useRoleLabel();
   const { id } = use(params);
   const { data, isLoading, isError } = useEmployeeQuery(id);
   const { data: counts } = useEmployeeFileCountsQuery(id);
@@ -192,7 +194,7 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
               {/* Shown beside the state of their access, because the two answer the same
                   question together: can this person get in, and what can they do once in. */}
               <Badge variant={employee.role === "TenantUser" ? "outline" : "secondary"}>
-                {userRoleLabels[employee.role]}
+                {roleLabel(employee, userRoleLabels[employee.role])}
               </Badge>
             </div>
             <h1 className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">

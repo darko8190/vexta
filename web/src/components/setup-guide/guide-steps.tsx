@@ -290,7 +290,7 @@ export const guideSteps: GuideStep[] = [
     key: "courriels-copies",
     group: "Courriels",
     title: "En copie",
-    question: "Voulez-vous qu'un employé reçoive une copie des factures et des soumissions envoyées ?",
+    question: "Voulez-vous qu'un administrateur/employé reçoive une copie des factures et des soumissions envoyées ?",
     explain: "Par exemple votre comptable ou la personne qui fait le suivi. Elle reçoit aussi une copie des relances. Vous pourrez toujours la décocher au moment d'envoyer.",
     ask: { yes: "Oui", no: "Non" },
     render: () => (

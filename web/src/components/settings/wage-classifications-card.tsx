@@ -131,7 +131,20 @@ function hourly(value: number | null): string {
  * sector's own sheet — so a company reads its whole rate table on one screen without opening
  * anything. Editing a classification edits its whole table at once.
  */
-export function WageClassificationsCard() {
+function CardFrame({ children }: { children: React.ReactNode }) {
+  return <Card className="max-w-2xl">{children}</Card>;
+}
+
+function EmbeddedFrame({ children }: { children: React.ReactNode }) {
+  return <div className="space-y-3">{children}</div>;
+}
+
+export function WageClassificationsCard({
+  embedded = false,
+}: {
+  /** Inside another card (the guide's Taux horaire): no frame and no title of its own. */
+  embedded?: boolean;
+} = {}) {
   const canManage = useCanManage();
   const { data, isLoading, isError, error, refetch } = useWageClassificationsQuery();
   const remove = useDeleteWageClassification();
@@ -185,8 +198,14 @@ export function WageClassificationsCard() {
     </Button>
   ) : undefined;
 
+  const Frame = embedded ? EmbeddedFrame : CardFrame;
+  const Body = embedded ? "div" : CardContent;
+
   return (
-    <Card className="max-w-2xl">
+    <Frame>
+      {embedded ? (
+        classifications.length > 0 && <div className="flex justify-end">{createButton}</div>
+      ) : (
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -203,8 +222,9 @@ export function WageClassificationsCard() {
           {classifications.length > 0 && createButton}
         </div>
       </CardHeader>
+      )}
 
-      <CardContent>
+      <Body>
         {isLoading ? (
           <Skeleton className="h-32 w-full" />
         ) : isError && !data ? (
@@ -307,7 +327,7 @@ export function WageClassificationsCard() {
             <p className="text-xs text-muted-foreground">Tous les taux sont à l&apos;heure.</p>
           </div>
         )}
-      </CardContent>
+      </Body>
 
       {formOpen && (
         <ClassificationSheet
@@ -330,7 +350,7 @@ export function WageClassificationsCard() {
         pending={remove.isPending}
         onConfirm={confirmDelete}
       />
-    </Card>
+    </Frame>
   );
 }
 

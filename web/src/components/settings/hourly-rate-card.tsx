@@ -216,17 +216,21 @@ export function HourlyRateCard({
                           : " Remplissez l'onglet Classements (Paramètres › Taux › Classements), puis choisissez l'échelon dans le salaire de chaque employé."}
                       </FieldDescription>
                     )}
+                    {field.value === "Classement" && withClassifications && (
+                      // Its own sheet saves on its own: kept from submitting the rate form around it.
+                      <div className="mt-2" onSubmit={(event) => event.stopPropagation()}>
+                        <WageClassificationsCard embedded />
+                      </div>
+                    )}
                     {field.value === "Classement" &&
+                      !withClassifications &&
                       classifications &&
                       classifications.length === 0 && (
                         <Alert variant="destructive" className="mt-2">
                           <AlertTitle>Aucun classement</AlertTitle>
                           <AlertDescription>
-                            Ajoutez au moins un classement
-                            {withClassifications
-                              ? " ci-dessous"
-                              : " dans l'onglet Classements"}
-                            , sinon vos heures n&apos;auront pas de prix.
+                            Ajoutez au moins un classement dans l&apos;onglet
+                            Classements, sinon vos heures n&apos;auront pas de prix.
                           </AlertDescription>
                         </Alert>
                       )}
@@ -321,7 +325,6 @@ export function HourlyRateCard({
           </CardFooter>
         </form>
       </Card>
-      {withClassifications && byClass && <WageClassificationsCard />}
     </div>
   );
 }

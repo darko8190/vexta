@@ -4,7 +4,14 @@ using Vexta.Api.Services;
 namespace Vexta.Api.Features.ImportExport;
 
 /// <param name="Problems">One line per row that could not be taken, saying which row and why.</param>
-public record ImportReport(int Created, int Updated, int Skipped, IReadOnlyList<string> Problems);
+public record ImportReport(int Created, int Updated, int Skipped, IReadOnlyList<string> Problems)
+{
+    /// <summary>Pictures named by an address in the file, fetched once the rows are saved.</summary>
+    public IReadOnlyList<PendingImage> Images { get; init; } = [];
+}
+
+/// <summary>An image to download from the web and attach to a product.</summary>
+public record PendingImage(Vexta.Api.Domain.Product Product, Uri Url, int Line);
 
 /// <summary>
 /// One importable list, and the sheets that travel with it.

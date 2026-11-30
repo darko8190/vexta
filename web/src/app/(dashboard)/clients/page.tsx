@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ClientFormSheet } from "@/components/clients/client-form-sheet";
+import { ClientsBoard } from "@/components/clients/clients-board";
+import { BoardViewToggle, useBoardView } from "@/components/layout/status-board";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { DataTable, type DataColumn } from "@/components/layout/data-table";
@@ -51,6 +53,8 @@ export default function ClientsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("Tous");
   const debouncedSearch = useDebouncedValue(search);
+  // The list, or the board with a column per state. Remembered on this device.
+  const [view, setView] = useBoardView("clients");
 
   const [filters, setFilters] = useState<TableFilters>({});
   const [sort, setSort] = useState<SortState>(NUMBER_DESC);
@@ -266,6 +270,7 @@ export default function ClientsPage() {
         description="Gérez le répertoire de vos clients."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            <BoardViewToggle view={view} onChange={setView} />
             <WorkbookMenu entity="clients" label="clients" />
             {canCreate ? (
               <Button onClick={openCreate}>
@@ -279,17 +284,19 @@ export default function ClientsPage() {
         }
       />
 
-      <StatusPills
-        options={(Object.keys(statusFilterLabels) as StatusFilter[])
-          .filter((value) => value !== "Tous")
-          .map((value) => ({ value: value as Exclude<StatusFilter, "Tous">, label: statusFilterLabels[value] }))}
-        value={statusFilter === "Tous" ? "" : (statusFilter as Exclude<StatusFilter, "Tous">)}
-        onChange={(next) => {
-          setStatusFilter(next === "" ? "Tous" : next);
-          setPage(1);
-        }}
-        counts={statusCounts}
-      />
+      {view === "liste" && (
+        <StatusPills
+          options={(Object.keys(statusFilterLabels) as StatusFilter[])
+            .filter((value) => value !== "Tous")
+            .map((value) => ({ value: value as Exclude<StatusFilter, "Tous">, label: statusFilterLabels[value] }))}
+          value={statusFilter === "Tous" ? "" : (statusFilter as Exclude<StatusFilter, "Tous">)}
+          onChange={(next) => {
+            setStatusFilter(next === "" ? "Tous" : next);
+            setPage(1);
+          }}
+          counts={statusCounts}
+        />
+      )}
 
       <div className="mb-4 flex flex-col gap-2 sm:flex-row">
         <div className="min-w-0 flex-1">
@@ -297,7 +304,9 @@ export default function ClientsPage() {
         </div>
       </div>
 
-      {isLoading ? (
+      {view === "tableau" ? (
+        <ClientsBoard search={debouncedSearch} bulkActions={canCreate ? bulkActions : undefined} />
+      ) : isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 5 }).map((_, i) => (
             <Skeleton key={i} className="h-12 w-full" />
@@ -370,7 +379,7 @@ export default function ClientsPage() {
         />
       )}
 
-      <PaginationBar result={data} onPageChange={setPage} />
+      {view === "liste" && <PaginationBar result={data} onPageChange={setPage} />}
 
       <ClientFormSheet open={formOpen} onOpenChange={setFormOpen} client={editingClient} />
 

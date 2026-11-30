@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Play, Square } from "lucide-react";
+import { Pause, Play, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { hoursText, timeOfDay } from "@/components/work/work-days-table";
-import { useEndDay, useStartDay, type MyDay } from "@/hooks/use-work-days";
+import { useDayBreak, useEndDay, useStartDay, type MyDay } from "@/hooks/use-work-days";
 import { ApiError } from "@/lib/api";
 
 /**
@@ -29,11 +29,29 @@ import { ApiError } from "@/lib/api";
 export function MyDayCard({ day }: { day: MyDay }) {
   const start = useStartDay();
   const end = useEndDay();
+  const pauseStep = useDayBreak();
   const [endOpen, setEndOpen] = useState(false);
   const [pause, setPause] = useState("30");
   const [note, setNote] = useState("");
   const today = day.today;
   const running = today && !today.endedAt;
+  const paused = Boolean(running && today.pausedAt);
+
+  async function onBreak(step: "pause" | "reprendre") {
+    try {
+      await pauseStep.mutateAsync(step);
+      toast.success(step === "pause" ? "Bonne pause !" : "Journée reprise.");
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Impossible de changer la pause.");
+    }
+  }
+
+  function openEnd() {
+    // The breaks taken with the button are already counted; the 30 minutes is only a guess
+    // for a day that took none.
+    if (today && today.breakMinutes > 0) setPause(String(today.breakMinutes));
+    setEndOpen(true);
+  }
 
   async function onStart() {
     try {
@@ -59,7 +77,13 @@ export function MyDayCard({ day }: { day: MyDay }) {
     <div className="mb-4 flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
         <p className="font-medium text-foreground">
-          {!today ? "Votre journée n'est pas commencée" : running ? "Journée en cours" : "Journée terminée"}
+          {!today
+            ? "Votre journée n'est pas commencée"
+            : paused
+              ? `En pause depuis ${timeOfDay(today.pausedAt!)}`
+              : running
+                ? "Journée en cours"
+                : "Journée terminée"}
         </p>
         <p className="text-sm text-muted-foreground">
           {!today
@@ -67,11 +91,23 @@ export function MyDayCard({ day }: { day: MyDay }) {
             : `Depuis ${timeOfDay(today.startedAt)}${today.endedAt ? ` jusqu'à ${timeOfDay(today.endedAt)}` : ""} · ${hoursText(today.hours)} · ${hoursText(today.projectHours)} pointées sur des projets`}
         </p>
       </div>
-      {running ? (
-        <Button variant="outline" onClick={() => setEndOpen(true)}>
-          <Square />
-          Terminer ma journée
+      {paused ? (
+        // On a break the day cannot be ended: the break is resumed first.
+        <Button size="lg" onClick={() => void onBreak("reprendre")} disabled={pauseStep.isPending}>
+          {pauseStep.isPending ? <Spinner /> : <Play />}
+          Reprendre ma journée
         </Button>
+      ) : running ? (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button variant="outline" onClick={() => void onBreak("pause")} disabled={pauseStep.isPending}>
+            {pauseStep.isPending ? <Spinner /> : <Pause />}
+            Mettre en pause
+          </Button>
+          <Button variant="outline" onClick={openEnd}>
+            <Square />
+            Terminer ma journée
+          </Button>
+        </div>
       ) : (
         <Button size="lg" onClick={onStart} disabled={start.isPending}>
           {start.isPending ? <Spinner /> : <Play />}

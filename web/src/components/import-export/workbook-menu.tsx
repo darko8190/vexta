@@ -25,6 +25,7 @@ import {
   useDownloadTemplate,
   useExportWorkbook,
   useImportWorkbook,
+  usePreviewImport,
   type ImportableEntity,
   type ImportResult,
 } from "@/hooks/use-import-export";
@@ -56,16 +57,29 @@ export function WorkbookMenu({
   const template = useDownloadTemplate(entity);
   const exportWorkbook = useExportWorkbook(entity);
   const importWorkbook = useImportWorkbook(entity);
+  const preview = usePreviewImport(entity);
+  // A file that would write over what is there waits here for a yes.
+  const [pending, setPending] = useState<{ file: File; updates: string[] } | null>(null);
 
   const fileInput = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
 
-  const busy = template.isPending || exportWorkbook.isPending || importWorkbook.isPending;
+  const busy = template.isPending || exportWorkbook.isPending || importWorkbook.isPending || preview.isPending;
+
+  async function run(file: File) {
+    try {
+      setResult(await importWorkbook.mutateAsync(file));
+    } catch (error) {
+      toast.error(message(error, "L'importation a échoué."));
+    }
+  }
 
   async function onFile(file: File | undefined) {
     if (!file) return;
     try {
-      setResult(await importWorkbook.mutateAsync(file));
+      const updates = await preview.mutateAsync(file);
+      if (updates.length > 0) setPending({ file, updates });
+      else await run(file);
     } catch (error) {
       toast.error(message(error, "L'importation a échoué."));
     } finally {
@@ -123,6 +137,43 @@ export function WorkbookMenu({
         hidden
         onChange={(event) => onFile(event.target.files?.[0])}
       />
+
+      <Dialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Écraser les données ?</DialogTitle>
+            <DialogDescription>
+              Ces {label} vont être mis à jour, voulez-vous vraiment écraser les données ? Les autres lignes du fichier
+              seront ajoutées.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-64 overflow-y-auto rounded-lg border border-border p-3">
+            <p className="mb-2 text-sm font-medium text-foreground">
+              {pending?.updates.length} à mettre à jour
+            </p>
+            <ul className="space-y-1 text-sm text-muted-foreground">
+              {pending?.updates.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </div>
+          <DialogFooter>
+            <DialogClose render={<Button type="button" variant="outline" />}>Annuler</DialogClose>
+            <Button
+              variant="destructive"
+              disabled={importWorkbook.isPending}
+              onClick={async () => {
+                const file = pending?.file;
+                setPending(null);
+                if (file) await run(file);
+              }}
+            >
+              {importWorkbook.isPending && <Spinner />}
+              Écraser et importer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={result !== null} onOpenChange={(open) => !open && setResult(null)}>
         <DialogContent className="sm:max-w-lg">

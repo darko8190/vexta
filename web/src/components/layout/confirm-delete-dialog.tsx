@@ -18,6 +18,7 @@ export function ConfirmDeleteDialog({
   description,
   onConfirm,
   pending,
+  confirmLabel = "Supprimer",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -25,6 +26,8 @@ export function ConfirmDeleteDialog({
   description: string;
   onConfirm: () => void;
   pending?: boolean;
+  /** The button's verb, for a confirmation that is not a deletion (« Envoyer »). */
+  confirmLabel?: string;
 }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -42,7 +45,7 @@ export function ConfirmDeleteDialog({
               onConfirm();
             }}
           >
-            Supprimer
+            {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -12,6 +12,8 @@ namespace Vexta.Api.Features.Me;
 public record WorkDayDto(
     Guid Id, Guid EmployeeId, string EmployeeName, DateOnly Date,
     DateTimeOffset StartedAt, DateTimeOffset? EndedAt, int BreakMinutes, string? Note, decimal Hours,
+    /// <summary>Set while the employee is on a break.</summary>
+    DateTimeOffset? PausedAt,
     /// <summary>Hours put on projects that day (the poinçons), to compare with the day.</summary>
     decimal ProjectHours);
 
@@ -67,6 +69,41 @@ public class WorkDaysController(VextaDbContext db, ICurrentUserService currentUs
         return await Today(ct);
     }
 
+    /// <summary>A break begins; the clock stops until it is resumed.</summary>
+    [HttpPost("moi/pause")]
+    public async Task<ActionResult<MyDayDto>> Pause(CancellationToken ct)
+    {
+        if (await MyEmployeeAsync(ct) is not { } employee) return BadRequest(new { message = "Aucune fiche d'employé." });
+        var day = await db.WorkDays.FirstOrDefaultAsync(d => d.EmployeeId == employee.Id && d.Date == BusinessDay.Today, ct);
+        if (day is null || day.EndedAt is not null) return BadRequest(new { message = "Votre journée n'est pas en cours." });
+
+        day.PausedAt ??= DateTimeOffset.UtcNow;
+        day.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await Today(ct);
+    }
+
+    /// <summary>Back from a break: its length joins the day's unpaid breaks.</summary>
+    [HttpPost("moi/reprendre")]
+    public async Task<ActionResult<MyDayDto>> Resume(CancellationToken ct)
+    {
+        if (await MyEmployeeAsync(ct) is not { } employee) return BadRequest(new { message = "Aucune fiche d'employé." });
+        var day = await db.WorkDays.FirstOrDefaultAsync(d => d.EmployeeId == employee.Id && d.Date == BusinessDay.Today, ct);
+        if (day is null) return BadRequest(new { message = "Votre journée n'est pas commencée." });
+
+        CloseBreak(day, DateTimeOffset.UtcNow);
+        day.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await Today(ct);
+    }
+
+    private static void CloseBreak(WorkDay day, DateTimeOffset now)
+    {
+        if (day.PausedAt is not { } since) return;
+        day.BreakMinutes = Math.Min(600, day.BreakMinutes + (int)Math.Round(Math.Max(0, (now - since).TotalMinutes)));
+        day.PausedAt = null;
+    }
+
     [HttpPost("moi/terminer")]
     public async Task<ActionResult<MyDayDto>> End(EndWorkDayRequest request, CancellationToken ct)
     {
@@ -77,6 +114,8 @@ public class WorkDaysController(VextaDbContext db, ICurrentUserService currentUs
         var day = await db.WorkDays.FirstOrDefaultAsync(d => d.EmployeeId == employee.Id && d.Date == today, ct);
         if (day is null) return BadRequest(new { message = "Votre journée n'est pas commencée." });
 
+        // Ended during a break: the break closes at the end of the day.
+        CloseBreak(day, DateTimeOffset.UtcNow);
         day.EndedAt = DateTimeOffset.UtcNow;
         if (request.BreakMinutes is { } pause) day.BreakMinutes = pause;
         if (request.Note is not null) day.Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
@@ -153,11 +192,12 @@ public class WorkDaysController(VextaDbContext db, ICurrentUserService currentUs
 
     private static WorkDayDto Map(WorkDay d, decimal projectHours)
     {
-        var until = d.EndedAt ?? DateTimeOffset.UtcNow;
+        // On a break, the clock stands still at the moment it began.
+        var until = d.EndedAt ?? d.PausedAt ?? DateTimeOffset.UtcNow;
         var minutes = Math.Max(0, (until - d.StartedAt).TotalMinutes - d.BreakMinutes);
         return new WorkDayDto(
             d.Id, d.EmployeeId, d.Employee?.FullName ?? "", d.Date, d.StartedAt, d.EndedAt, d.BreakMinutes, d.Note,
-            Math.Round((decimal)minutes / 60m, 2), projectHours);
+            Math.Round((decimal)minutes / 60m, 2), d.PausedAt, projectHours);
     }
 
     private async Task<Employee?> MyEmployeeAsync(CancellationToken ct) =>

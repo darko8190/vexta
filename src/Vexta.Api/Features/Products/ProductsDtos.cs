@@ -90,6 +90,24 @@ public record ProductPriceEntryDto(
     string? ChangedByName,
     DateTimeOffset CreatedAt);
 
+public record ProductSupplierDto(
+    Guid Id,
+    Guid SupplierId,
+    string SupplierName,
+    string? SupplierCode,
+    decimal? Cost,
+    int? LeadTimeDays,
+    bool IsPreferred,
+    string? Note);
+
+public record SaveProductSupplierRequest(
+    Guid SupplierId,
+    string? SupplierCode,
+    decimal? Cost,
+    int? LeadTimeDays,
+    bool IsPreferred,
+    string? Note);
+
 public record ProductStockEntryDto(
     Guid Id,
     decimal QuantityChange,

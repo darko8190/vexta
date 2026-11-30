@@ -1,5 +1,9 @@
 "use client";
 
+import { useState } from "react";
+import { Barcode } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { code128Svg } from "@/lib/barcode";
 
 /**
@@ -29,5 +33,48 @@ export function ProductBarcode({ value, className }: { value: string; className?
         {value}
       </div>
     </div>
+  );
+}
+
+/**
+ * Opens the barcode large, to check it reads or to scan it off the screen. Disabled while there
+ * is no code to show.
+ */
+export function BarcodeViewButton({
+  value,
+  label = false,
+}: {
+  value: string | null | undefined;
+  /** With its words (« Code à barres »), or an icon alone beside a field. */
+  label?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const code = value?.trim() ?? "";
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size={label ? "default" : "icon"}
+        disabled={!code}
+        aria-label="Voir le code à barres"
+        title="Voir le code à barres"
+        onClick={() => setOpen(true)}
+      >
+        <Barcode />
+        {label && "Code à barres"}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Code à barres</DialogTitle>
+          </DialogHeader>
+          <div className="flex justify-center rounded-lg bg-white p-6 text-black">
+            {code && <ProductBarcode value={code} className="w-full [&>div]:mx-auto [&>div]:max-w-80 [&>div:first-child]:h-24 [&>div:first-child]:text-black" />}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

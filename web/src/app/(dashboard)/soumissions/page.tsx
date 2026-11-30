@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleCheck, CircleX, ClipboardPen, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { CircleCheck, CircleX, ClipboardPen, MoreHorizontal, Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,17 @@ import { filtersToQuery, type TableFilters } from "@/lib/table-filters";
 import { NUMBER_DESC, sortToQuery, type SortState } from "@/lib/table-sort";
 import { useClientSummaryQuery } from "@/hooks/use-clients";
 import { StatusPills } from "@/components/layout/status-pills";
+import { BoardViewToggle, StatusBoard, useBoardView, type BoardColumn } from "@/components/layout/status-board";
+import { sendWithDefaults } from "@/lib/bulk-send";
+import { buildQuery } from "@/lib/api";
+
+/** The board's columns. Remplacée is left out: a replaced version is history, not work. */
+const QUOTE_COLUMNS: BoardColumn<QuoteStatus>[] = (
+  ["Brouillon", "Envoyee", "Acceptee", "Refusee", "Expiree", "EnProjet"] as QuoteStatus[]
+).map((key) => ({ key, label: quoteStatusLabels[key] }));
+
+/** Where a quote may be dragged: an answer (or its expiry). Sending goes through « Envoyer ». */
+const QUOTE_TARGETS: QuoteStatus[] = ["Acceptee", "Refusee", "Expiree"];
 
 // Acceptée is listed so a converted quote reads right in edit mode; choosing it on one that is
 // not converted is refused by the API with the reason.
@@ -64,6 +75,8 @@ export default function QuotesPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<QuoteStatus | "Toutes">("Toutes");
   const debouncedSearch = useDebouncedValue(search);
+  const [boardView, setBoardView] = useBoardView("soumissions");
+  const view = isClient ? "liste" : boardView;
 
   const [filters, setFilters] = useState<TableFilters>({});
   const [sort, setSort] = useState<SortState>(NUMBER_DESC);
@@ -184,6 +197,20 @@ export default function QuotesPage() {
 
   const bulkActions: BulkAction<QuoteRecord>[] = [
     {
+      key: "envoyer",
+      label: "Envoyer",
+      icon: Send,
+      applies: (quote) => quote.status !== "Remplacee" && quote.status !== "EnProjet",
+      confirm: {
+        title: "Envoyer les soumissions sélectionnées ?",
+        description: (count) =>
+          `${count} soumission(s) partiront par courriel au client, avec le message habituel et le PDF.`,
+        label: "Envoyer",
+      },
+      run: (quote) => sendWithDefaults("soumissions", quote.id, formatQuoteNumber(quote.number, quote.revision)),
+      done: (count) => (count > 1 ? `${count} soumissions envoyées.` : "Soumission envoyée."),
+    },
+    {
       key: "acceptee",
       label: "Marquer acceptée",
       icon: CircleCheck,
@@ -261,6 +288,7 @@ export default function QuotesPage() {
             addButton
           ) : (
             <div className="flex flex-wrap gap-2">
+              <BoardViewToggle view={view} onChange={setBoardView} />
               <TemplateLibraryButton kind="soumission" />
               {addButton}
             </div>
@@ -268,6 +296,35 @@ export default function QuotesPage() {
         }
       />
 
+      {view === "tableau" ? (
+        <>
+          <div className="mb-4">{searchBox}</div>
+          <StatusBoard
+            queryKey="quotes"
+            columns={QUOTE_COLUMNS}
+            search={debouncedSearch}
+            path={(status, term, paging) => `soumissions${buildQuery({ ...paging, search: term, status })}`}
+            getId={(quote: QuoteRecord) => quote.id}
+            getTitle={(quote) => `${formatQuoteNumber(quote.number, quote.revision)} · ${quote.clientName}`}
+            href={(quote) => `/soumissions/${quote.id}`}
+            columnOf={(quote) => quote.status}
+            bulkActions={canCreate ? bulkActions : undefined}
+            canMove={(quote, target) =>
+              canCreate && QUOTE_TARGETS.includes(target) && quote.status !== "Remplacee" && quote.status !== "EnProjet"}
+            onMove={canCreate ? (quote, target) => setQuoteStatus(quote, target) : undefined}
+            renderCard={(quote) => (
+              <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                {quote.description && <p className="line-clamp-2">{quote.description}</p>}
+                <p className="flex justify-between gap-2">
+                  <span className="truncate">{quote.validUntil ? `Valide jusqu'au ${formatDateOnly(quote.validUntil)}` : ""}</span>
+                  <span className="shrink-0 font-medium text-foreground tabular-nums">{formatAmount(quote.subtotal)}</span>
+                </p>
+              </div>
+            )}
+          />
+        </>
+      ) : (
+      <>
       <StatusPills
         options={filterOptions.filter((o) => o !== "Toutes").map((o) => ({ value: o as QuoteStatus, label: quoteStatusLabels[o as QuoteStatus] }))}
         value={statusFilter === "Toutes" ? "" : statusFilter}
@@ -343,6 +400,8 @@ export default function QuotesPage() {
       )}
 
       <PaginationBar result={data} onPageChange={setPage} />
+      </>
+      )}
 
       {/* Not mounted for a customer: closed, it still asks for the company's wage scales. */}
       {!isClient && (

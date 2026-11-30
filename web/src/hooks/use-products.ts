@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBillingSettingsQuery } from "@/hooks/use-billing-settings";
 import { api, buildQuery } from "@/lib/api";
 import type {
+  ProductSupplier,
+  SaveProductSupplierValues,
   MarginMode,
   PagedResult,
   ProductCategory,
@@ -148,6 +150,24 @@ export function useProductPricesQuery(id: string | undefined) {
     queryKey: ["product", id, "prices"],
     queryFn: () => api.get<ProductPriceEntry[]>(`products/${id}/prices`),
     enabled: Boolean(id),
+  });
+}
+
+export function useProductSuppliersQuery(id: string | undefined) {
+  return useQuery({
+    queryKey: ["product", id, "suppliers"],
+    queryFn: () => api.get<ProductSupplier[]>(`products/${id}/fournisseurs`),
+    enabled: Boolean(id),
+  });
+}
+
+/** Replaces the product's whole list of suppliers. */
+export function useSaveProductSuppliers(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (values: SaveProductSupplierValues[]) =>
+      api.put<ProductSupplier[]>(`products/${id}/fournisseurs`, values),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["product", id] }),
   });
 }
 

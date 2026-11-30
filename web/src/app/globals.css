@@ -4,6 +4,41 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Tablets get the phone's layout. A touch screen narrower than 94rem (1504px) — every iPad, from
+   the mini (744px) to the 13" Pro on its side (1376px), and Samsung's Galaxy Tabs — reads as a
+   phone: the breakpoints only open on a screen with a mouse, or one wider than any tablet.
+   Mirrored in lib/viewport.ts for the few checks made in script. */
+@custom-variant sm {
+  @media (width >= 40rem) and (pointer: fine), (width >= 40rem) and (pointer: none), (width >= 94rem) {
+    @slot;
+  }
+}
+@custom-variant md {
+  @media (width >= 48rem) and (pointer: fine), (width >= 48rem) and (pointer: none), (width >= 94rem) {
+    @slot;
+  }
+}
+@custom-variant lg {
+  @media (width >= 64rem) and (pointer: fine), (width >= 64rem) and (pointer: none), (width >= 94rem) {
+    @slot;
+  }
+}
+@custom-variant xl {
+  @media (width >= 80rem) and (pointer: fine), (width >= 80rem) and (pointer: none), (width >= 94rem) {
+    @slot;
+  }
+}
+@custom-variant 2xl {
+  @media (width >= 96rem) and (pointer: fine), (width >= 96rem) and (pointer: none), (width >= 96rem) {
+    @slot;
+  }
+}
+@custom-variant max-lg {
+  @media (width < 64rem), (pointer: coarse) and (width < 94rem) {
+    @slot;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -303,7 +338,7 @@
 
 /* A screen on a phone, while its list of sections is shown: the open section beside the
    list stays out of the way until one is chosen. See SectionNav. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-width: 1503px) {
   :has(> [data-section-nav][data-summary="open"]) > :not([data-section-nav]) {
     display: none;
   }

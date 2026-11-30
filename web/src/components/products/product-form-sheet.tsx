@@ -24,6 +24,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { decimalField, parseDecimal } from "@/components/products/product-format";
+import { BarcodeViewButton } from "@/components/products/product-barcode";
 import { RequiredMark } from "@/components/ui/required-mark";
 import {
   useCreateProductCategory,
@@ -474,12 +475,11 @@ export function ProductFormSheet({
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel htmlFor="product-barcode">Code à barres</FieldLabel>
-                    <Input {...field} id="product-barcode" aria-invalid={fieldState.invalid} />
-                    {fieldState.invalid ? (
-                      <FieldError errors={[fieldState.error]} />
-                    ) : (
-                      <FieldDescription>Celui imprimé sur la boîte.</FieldDescription>
-                    )}
+                    <div className="flex gap-2">
+                      <Input {...field} id="product-barcode" aria-invalid={fieldState.invalid} />
+                      <BarcodeViewButton value={field.value} />
+                    </div>
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
                 )}
               />

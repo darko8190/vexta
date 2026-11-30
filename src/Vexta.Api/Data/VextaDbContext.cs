@@ -94,6 +94,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<QuoteNote> QuoteNotes => Set<QuoteNote>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<ProductPriceEntry> ProductPriceEntries => Set<ProductPriceEntry>();
+    public DbSet<ProductSupplier> ProductSuppliers => Set<ProductSupplier>();
     public DbSet<ProductStockEntry> ProductStockEntries => Set<ProductStockEntry>();
     public DbSet<PricePolicy> PricePolicies => Set<PricePolicy>();
     public DbSet<PricePolicyTier> PricePolicyTiers => Set<PricePolicyTier>();
@@ -1770,6 +1771,20 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.Property(h => h.MarginPercent).HasPrecision(6, 3);
             e.HasIndex(h => new { h.ProductId, h.CreatedAt });
             e.HasQueryFilter(h => h.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<ProductSupplier>(e =>
+        {
+            e.HasOne(s => s.Product).WithMany(p => p.Suppliers)
+                .HasForeignKey(s => s.ProductId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(s => s.Supplier).WithMany()
+                .HasForeignKey(s => s.SupplierId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(s => new { s.ProductId, s.SupplierId }).IsUnique();
+            e.HasIndex(s => s.SupplierId);
+            e.Property(s => s.SupplierCode).HasMaxLength(100);
+            e.Property(s => s.Cost).HasPrecision(14, 2);
+            e.Property(s => s.Note).HasMaxLength(500);
+            e.HasQueryFilter(s => s.TenantId == CurrentTenantId);
         });
 
         builder.Entity<ProductStockEntry>(e =>

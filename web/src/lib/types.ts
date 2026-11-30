@@ -1554,6 +1554,20 @@ export interface ProductPriceEntry {
   createdAt: string;
 }
 
+/** One supplier that sells the product to the company. */
+export interface ProductSupplier {
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  supplierCode: string | null;
+  cost: number | null;
+  leadTimeDays: number | null;
+  isPreferred: boolean;
+  note: string | null;
+}
+
+export type SaveProductSupplierValues = Omit<ProductSupplier, "id" | "supplierName">;
+
 export interface ProductStockEntry {
   id: string;
   quantityChange: number;

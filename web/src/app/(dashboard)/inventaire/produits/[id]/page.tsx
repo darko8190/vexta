@@ -19,12 +19,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/layout/empty-state";
 import { SectionNav, type NavSection } from "@/components/layout/section-nav";
-import { ProductBarcode } from "@/components/products/product-barcode";
+import { BarcodeViewButton, ProductBarcode } from "@/components/products/product-barcode";
 import { DuplicateProductButton } from "@/components/products/duplicate-product-button";
 import { ProductDetailsSection } from "@/components/products/product-details-section";
 import { formatProductNumber } from "@/components/products/product-format";
 import { ProductImagesSection } from "@/components/products/product-images-section";
 import { ProductPricesSection } from "@/components/products/product-prices-section";
+import { ProductSuppliersSection } from "@/components/products/product-suppliers-section";
 import { ProductStockSection } from "@/components/products/product-stock-section";
 import { ProductVariantsSection } from "@/components/products/product-variants-section";
 import { SectionPlaceholder } from "@/components/projects/detail/section-placeholder";
@@ -139,6 +140,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 Produit parent
               </Link>
             )}
+            {product.barcode && <BarcodeViewButton value={product.barcode} label />}
             <DuplicateProductButton productId={product.id} />
           </div>
         </div>
@@ -158,13 +160,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           {section === "images" && <ProductImagesSection productId={product.id} />}
           {section === "variantes" && <ProductVariantsSection product={product} />}
 
-          {section === "fournisseurs" && (
-            <SectionPlaceholder
-              icon={Truck}
-              title="Fournisseurs du produit"
-              description="Chez qui l'acheter, à quel prix et en combien de temps."
-            />
-          )}
+          {section === "fournisseurs" && <ProductSuppliersSection productId={product.id} unit={product.unit} />}
 
           {section === "inventaire" && <ProductStockSection product={product} />}
           {section === "prix" && <ProductPricesSection productId={product.id} />}

@@ -13,6 +13,8 @@ export interface WorkDay {
   startedAt: string;
   endedAt: string | null;
   breakMinutes: number;
+  /** Set while the employee is on a break. */
+  pausedAt: string | null;
   note: string | null;
   /** Start to end (or now), less the breaks. */
   hours: number;
@@ -40,6 +42,15 @@ export function useStartDay() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api.post<MyDay>("journees/moi/commencer"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+}
+
+/** A break begins (« pause ») or ends (« reprendre »); its length joins the day's breaks. */
+export function useDayBreak() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (step: "pause" | "reprendre") => api.post<MyDay>(`journees/moi/${step}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
   });
 }

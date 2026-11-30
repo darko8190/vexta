@@ -24,6 +24,9 @@ public class WorkDay
     /// <summary>Null while the day is under way.</summary>
     public DateTimeOffset? EndedAt { get; set; }
 
+    /// <summary>Set while the employee is on a break; the break is added to BreakMinutes on resuming.</summary>
+    public DateTimeOffset? PausedAt { get; set; }
+
     /// <summary>Unpaid breaks taken during the day, in minutes.</summary>
     public int BreakMinutes { get; set; }
 

@@ -272,12 +272,12 @@ public class ProductsController(
     {
         var counts = await db.Products.AsNoTracking()
             .Where(p => p.Id == id)
-            // Suppliers and purchases have no records yet and count zero rather than being left
-            // out, so the rail says what a product will carry.
+            // Purchases have no records yet and count zero rather than being left out, so the
+            // rail says what a product will carry.
             .Select(p => new ProductSectionCountsDto(
                 p.Images.Count,
                 p.Variants.Count,
-                0,
+                p.Suppliers.Count,
                 p.StockHistory.Count,
                 p.PriceHistory.Count,
                 0))
@@ -574,6 +574,63 @@ public class ProductsController(
 
         await db.SaveChangesAsync(ct);
         return await Stock(id, ct);
+    }
+
+    /// <summary>Who sells the product, the usual one first.</summary>
+    [HttpGet("{id:guid}/fournisseurs")]
+    public async Task<ActionResult<List<ProductSupplierDto>>> Suppliers(Guid id, CancellationToken ct)
+    {
+        if (!await db.Products.AnyAsync(p => p.Id == id, ct)) return NotFound();
+        return Ok(await db.ProductSuppliers.AsNoTracking()
+            .Where(s => s.ProductId == id)
+            .OrderByDescending(s => s.IsPreferred).ThenBy(s => s.Supplier!.Name)
+            .Select(s => new ProductSupplierDto(
+                s.Id, s.SupplierId, s.Supplier!.Name, s.SupplierCode, s.Cost, s.LeadTimeDays, s.IsPreferred, s.Note))
+            .ToListAsync(ct));
+    }
+
+    /// <summary>Replaces the product's whole list of suppliers.</summary>
+    [Authorize(Roles = Roles.Managers)]
+    [HttpPut("{id:guid}/fournisseurs")]
+    public async Task<ActionResult<List<ProductSupplierDto>>> SaveSuppliers(
+        Guid id, List<SaveProductSupplierRequest> request, CancellationToken ct)
+    {
+        var product = await db.Products.Include(p => p.Suppliers).FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (product is null) return NotFound();
+        if (request.Count > 50) return BadRequest(new { message = "Au plus 50 fournisseurs par produit." });
+        if (request.Select(r => r.SupplierId).Distinct().Count() != request.Count)
+            return BadRequest(new { message = "Un fournisseur ne peut être inscrit qu'une fois." });
+        if (request.Any(r => r.Cost < 0 || r.LeadTimeDays is < 0 or > 3650))
+            return BadRequest(new { message = "Le prix et le délai ne peuvent pas être négatifs." });
+
+        var supplierIds = request.Select(r => r.SupplierId).ToList();
+        var known = await db.Suppliers.Where(s => supplierIds.Contains(s.Id)).Select(s => s.Id).ToListAsync(ct);
+        if (known.Count != supplierIds.Count) return BadRequest(new { message = "Fournisseur introuvable." });
+
+        // Only one usual supplier: the first one ticked wins.
+        var preferred = request.FirstOrDefault(r => r.IsPreferred)?.SupplierId;
+
+        foreach (var gone in product.Suppliers.Where(s => !supplierIds.Contains(s.SupplierId)).ToList())
+            db.ProductSuppliers.Remove(gone);
+
+        foreach (var item in request)
+        {
+            var row = product.Suppliers.FirstOrDefault(s => s.SupplierId == item.SupplierId);
+            if (row is null)
+            {
+                row = new ProductSupplier { TenantId = product.TenantId, ProductId = product.Id, SupplierId = item.SupplierId };
+                db.ProductSuppliers.Add(row);
+            }
+            row.SupplierCode = Clean(item.SupplierCode);
+            row.Cost = item.Cost;
+            row.LeadTimeDays = item.LeadTimeDays;
+            row.IsPreferred = item.SupplierId == preferred;
+            row.Note = Clean(item.Note);
+            row.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return await Suppliers(id, ct);
     }
 
     [HttpGet("{id:guid}/prices")]

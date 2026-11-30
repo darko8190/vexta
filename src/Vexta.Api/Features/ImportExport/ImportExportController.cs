@@ -8,6 +8,9 @@ using Vexta.Api.Services;
 
 namespace Vexta.Api.Features.ImportExport;
 
+/// <summary>What a file would write over, asked before importing it.</summary>
+public record ImportPreviewDto(IReadOnlyList<string> Updates);
+
 public record ImportResultDto(
     int Created,
     int Updated,
@@ -24,6 +27,7 @@ public class ImportExportController(
     VextaDbContext db,
     ICurrentUserService currentUser,
     IWorkbookService workbooks,
+    IR2StorageService storage,
     ILogger<ImportExportController> logger) : ControllerBase
 {
     private const string ContentType =
@@ -67,6 +71,24 @@ public class ImportExportController(
         return File(workbooks.Write(sheets), ContentType, name);
     }
 
+    /// <summary>
+    /// The rows of the file that match something already there, named, so the person confirms
+    /// before their data is written over. Nothing is saved.
+    /// </summary>
+    [HttpPost("{entity}/import/apercu")]
+    [Authorize(Roles = Roles.Managers)]
+    [RequestSizeLimit(MaxBytes)]
+    public async Task<ActionResult<ImportPreviewDto>> Preview(string entity, IFormFile? fichier, CancellationToken ct)
+    {
+        if (Resolve(entity) is not { } workbook) return NotFound();
+        if (Refuse(workbook) is { } refusal) return refusal;
+        if (workbook is not ProductWorkbook products) return Ok(new ImportPreviewDto([]));
+
+        var (sheets, error) = await ReadAsync(entity, fichier, ct);
+        if (error is not null) return error;
+        return Ok(new ImportPreviewDto(await products.PreviewUpdatesAsync(db, sheets!, ct)));
+    }
+
     [HttpPost("{entity}/import")]
     [Authorize(Roles = Roles.Managers)]
     [RequestSizeLimit(MaxBytes)]
@@ -76,50 +98,16 @@ public class ImportExportController(
         if (Refuse(workbook) is { } refusal) return refusal;
         if (currentUser.TenantId is not { } tenantId) return NotFound();
 
-        if (fichier is null || fichier.Length == 0)
-        {
-            return BadRequest(new { message = "Aucun fichier reçu." });
-        }
-
-        if (fichier.Length > MaxBytes)
-        {
-            return BadRequest(new { message = "Ce fichier est trop lourd. La limite est de 10 Mo." });
-        }
-
-        if (!fichier.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
-        {
-            return BadRequest(new
-            {
-                message = "Seuls les fichiers .xlsx sont lus. Enregistrez votre feuille au format Excel (.xlsx) et réessayez."
-            });
-        }
-
-        IReadOnlyDictionary<string, IReadOnlyList<WorkbookRow>> sheets;
-        try
-        {
-            using var stream = fichier.OpenReadStream();
-            using var memory = new MemoryStream();
-            await stream.CopyToAsync(memory, ct);
-            memory.Position = 0;
-            sheets = workbooks.Read(memory);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Classeur illisible lors de l'importation de {Entity}.", entity);
-            return BadRequest(new
-            {
-                message = "Ce fichier n'a pas pu être ouvert. Vérifiez que c'est bien un classeur Excel (.xlsx) non protégé."
-            });
-        }
-
-        if (sheets.Count == 0)
-        {
-            return BadRequest(new { message = "Ce classeur ne contient aucune feuille avec des données." });
-        }
+        var (read, error) = await ReadAsync(entity, fichier, ct);
+        if (error is not null) return error;
+        var sheets = read!;
 
         try
         {
             var report = await workbook.ImportAsync(db, tenantId, sheets, ct);
+            var allProblems = report.Problems.ToList();
+            allProblems.AddRange(await ProductImageImporter.ImportAsync(db, storage, tenantId, report.Images, ct));
+            report = report with { Problems = allProblems };
 
             var message = report switch
             {
@@ -160,6 +148,53 @@ public class ImportExportController(
                 message = "L'importation a échoué et rien n'a été enregistré. Vérifiez les colonnes du fichier."
             });
         }
+    }
+
+    private async Task<(IReadOnlyDictionary<string, IReadOnlyList<WorkbookRow>>? Sheets, ActionResult? Error)> ReadAsync(
+        string entity, IFormFile? fichier, CancellationToken ct)
+    {
+        if (fichier is null || fichier.Length == 0)
+        {
+            return (null, BadRequest(new { message = "Aucun fichier reçu." }));
+        }
+
+        if (fichier.Length > MaxBytes)
+        {
+            return (null, BadRequest(new { message = "Ce fichier est trop lourd. La limite est de 10 Mo." }));
+        }
+
+        if (!fichier.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, BadRequest(new
+            {
+                message = "Seuls les fichiers .xlsx sont lus. Enregistrez votre feuille au format Excel (.xlsx) et réessayez."
+            }));
+        }
+
+        IReadOnlyDictionary<string, IReadOnlyList<WorkbookRow>> sheets;
+        try
+        {
+            using var stream = fichier.OpenReadStream();
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory, ct);
+            memory.Position = 0;
+            sheets = workbooks.Read(memory);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Classeur illisible lors de l'importation de {Entity}.", entity);
+            return (null, BadRequest(new
+            {
+                message = "Ce fichier n'a pas pu être ouvert. Vérifiez que c'est bien un classeur Excel (.xlsx) non protégé."
+            }));
+        }
+
+        if (sheets.Count == 0)
+        {
+            return (null, BadRequest(new { message = "Ce classeur ne contient aucune feuille avec des données." }));
+        }
+
+        return (sheets, null);
     }
 
     private static IEntityWorkbook? Resolve(string entity) =>

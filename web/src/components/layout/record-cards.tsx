@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { PHONE_QUERY } from "@/lib/viewport";
 
 /**
  * A list shown as cards instead of rows, and what goes with it: the Liste / Cartes switch and
@@ -82,8 +83,8 @@ function write(key: string, value: string | null) {
   window.dispatchEvent(new Event(EVENT));
 }
 
-/** The phone width, under Tailwind's md breakpoint. */
-const PHONE = "(max-width: 767px)";
+/** A phone or a tablet: see lib/viewport.ts. */
+const PHONE = PHONE_QUERY;
 
 function subscribePhone(callback: () => void) {
   const query = window.matchMedia(PHONE);

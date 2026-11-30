@@ -12,6 +12,7 @@ import { ReorderViewsDialog } from "@/components/layout/reorder-views-dialog";
 import { applyOrder, useViewOrder } from "@/hooks/use-view-order";
 import { subTabKey, useHiddenNavigation } from "@/hooks/use-hidden-navigation";
 import { cn } from "@/lib/utils";
+import { isPhoneScreen } from "@/lib/viewport";
 
 // How a screen's list of sections looks on a phone: rows, or tiles like the phone's own apps.
 // One choice for every screen, remembered on this device.
@@ -51,9 +52,7 @@ export function requestSectionSummary(path: string) {
   summaryListeners.forEach((listener) => listener(path));
 }
 
-function isPhone() {
-  return typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
-}
+const isPhone = isPhoneScreen;
 
 /** Opened on a given section by a link (?section=…): that section, not the list. */
 function linkedToSection() {

@@ -1,3 +1,5 @@
+import { withPageSize } from "@/lib/page-size";
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -29,7 +31,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  get: <T,>(path: string) => request<T>(path),
+  get: <T,>(path: string) => request<T>(withPageSize(path)),
   post: <T,>(path: string, body?: unknown) =>
     request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
   put: <T,>(path: string, body?: unknown) =>

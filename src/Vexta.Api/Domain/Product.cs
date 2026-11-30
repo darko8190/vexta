@@ -112,6 +112,9 @@ public class Product : ISoftDeletable
     public bool? AllowsLocalDelivery { get; set; }
     public bool? AllowsShipping { get; set; }
     public List<ProductPriceEntry> PriceHistory { get; set; } = [];
+
+    /// <summary>Who sells it to the company, under which code and at what price.</summary>
+    public List<ProductSupplier> Suppliers { get; set; } = [];
     public List<ProductStockEntry> StockHistory { get; set; } = [];
 }
 
@@ -148,6 +151,39 @@ public class ProductSubCategory
 }
 
 /// <summary>A photograph of the product. The bytes live in R2 through <see cref="MediaAsset"/>.</summary>
+/// <summary>
+/// One supplier that sells a product to the company: their own code for it, their price, how
+/// long they take. A product can have several; one of them may be the usual one.
+/// </summary>
+public class ProductSupplier
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+
+    public Guid ProductId { get; set; }
+    public Product? Product { get; set; }
+
+    public Guid SupplierId { get; set; }
+    public Supplier? Supplier { get; set; }
+
+    /// <summary>The supplier's own reference, the one on their price list and invoices.</summary>
+    public string? SupplierCode { get; set; }
+
+    /// <summary>What this supplier charges for one unit.</summary>
+    public decimal? Cost { get; set; }
+
+    /// <summary>Days between ordering and receiving.</summary>
+    public int? LeadTimeDays { get; set; }
+
+    /// <summary>The supplier it is usually bought from. At most one per product.</summary>
+    public bool IsPreferred { get; set; }
+
+    public string? Note { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 public class ProductImage
 {
     public Guid Id { get; set; } = Guid.NewGuid();

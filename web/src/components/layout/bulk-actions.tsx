@@ -26,7 +26,7 @@ export interface BulkAction<T> {
   /** Rows this action makes no sense for are left out, and counted as skipped. */
   applies?: (row: T) => boolean;
   /** Asked before anything runs, for what cannot be taken back. */
-  confirm?: { title: string; description: (count: number) => string };
+  confirm?: { title: string; description: (count: number) => string; label?: string };
   run: (row: T) => Promise<unknown>;
   /** The toast once done: « 3 clients passés en client. » */
   done: (count: number) => string;
@@ -56,6 +56,16 @@ export function useRowSelection<T>(rows: T[], getRowId: (row: T) => string) {
     allSelected: ids.length > 0 && selectedIds.length === ids.length,
     someSelected: selectedIds.length > 0 && selectedIds.length < ids.length,
     toggleAll: (on: boolean) => setTicked(on ? new Set(ids) : new Set()),
+    /** Ticks or unticks a group of rows together — a column of a board. */
+    toggleMany: (group: T[], on: boolean) =>
+      setTicked((current) => {
+        const next = new Set(current);
+        for (const row of group) {
+          if (on) next.add(getRowId(row));
+          else next.delete(getRowId(row));
+        }
+        return next;
+      }),
     clear: () => setTicked(new Set()),
   };
 }
@@ -176,6 +186,7 @@ export function BulkActionBar<T>({
         description={confirming?.confirm?.description(count) ?? ""}
         onConfirm={() => confirming && void run(confirming)}
         pending={running !== null}
+        confirmLabel={confirming?.confirm?.label}
       />
     </div>
   );

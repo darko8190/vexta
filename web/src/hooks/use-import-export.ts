@@ -60,6 +60,23 @@ export function useExportWorkbook(entity: ImportableEntity) {
   return useMutation({ mutationFn: () => download(`import-export/${entity}/export`) });
 }
 
+/** What the file would write over, named. Nothing is saved. */
+export function usePreviewImport(entity: ImportableEntity) {
+  return useMutation({
+    mutationFn: async (file: File): Promise<string[]> => {
+      const form = new FormData();
+      form.append("fichier", file);
+      const response = await fetch(`/api/proxy/import-export/${entity}/import/apercu`, { method: "POST", body: form });
+      const text = await response.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!response.ok) {
+        throw new ApiError(data?.message ?? `L'importation a échoué (code ${response.status}).`, response.status);
+      }
+      return (data?.updates as string[] | undefined) ?? [];
+    },
+  });
+}
+
 export function useImportWorkbook(entity: ImportableEntity) {
   const queryClient = useQueryClient();
 

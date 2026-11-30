@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Briefcase, Mail, MoreHorizontal, Paperclip, Pencil, Phone, Plus, Trash2, Upload, UserPlus, UserSearch } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Briefcase, Mail, Paperclip, Pencil, Phone, Plus, Trash2, Upload, UserPlus, UserSearch, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,12 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -39,6 +34,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
+import { PdfViewer } from "@/components/layout/pdf-viewer";
 import { SearchInput } from "@/components/layout/search-input";
 import {
   useCandidatesQuery,
@@ -46,7 +42,7 @@ import {
   useHireCandidate,
   useSaveCandidate,
 } from "@/hooks/use-employee-file";
-import { useMediaLink, useUploadMedia } from "@/hooks/use-media";
+import { useMediaLink, useMediaUrl, useUploadMedia } from "@/hooks/use-media";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { ApiError } from "@/lib/api";
 import { candidateStatusBadgeVariant, candidateStatusLabels } from "@/lib/labels";
@@ -446,6 +442,179 @@ function ResumeLink({ candidate }: { candidate: Candidate }) {
   );
 }
 
+/** What the row and the detail both offer: hire, refuse, delete. */
+function CandidateActions({
+  candidate,
+  onHire,
+  onRefuse,
+  onDelete,
+  refusing,
+  compact = false,
+}: {
+  candidate: Candidate;
+  onHire: () => void;
+  onRefuse: () => void;
+  onDelete: () => void;
+  refusing: boolean;
+  /** Icons only under sm, for the list. */
+  compact?: boolean;
+}) {
+  const label = (text: string) => <span className={compact ? "sr-only sm:not-sr-only" : undefined}>{text}</span>;
+  const canDecide = !candidate.employeeId && candidate.status !== "Embauche";
+
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5" onClick={(event) => event.stopPropagation()}>
+      {canDecide && (
+        <Button size="sm" onClick={onHire} aria-label="Embaucher">
+          <UserPlus />
+          {label("Embaucher")}
+        </Button>
+      )}
+      {canDecide && candidate.status !== "Refuse" && (
+        <Button size="sm" variant="outline" onClick={onRefuse} disabled={refusing} aria-label="Refuser">
+          {refusing ? <Spinner /> : <UserX />}
+          {label("Refuser")}
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant="outline"
+        className="text-destructive hover:text-destructive"
+        onClick={onDelete}
+        aria-label="Supprimer"
+      >
+        <Trash2 />
+        {label("Supprimer")}
+      </Button>
+    </div>
+  );
+}
+
+/** The CV that came with the application, shown in place when it is a PDF. */
+function ResumePreview({ candidate }: { candidate: Candidate }) {
+  const isPdf = /\.pdf$/i.test(candidate.resumeFileName ?? "");
+  const { data: url, isLoading, isError } = useMediaUrl(isPdf ? candidate.resumeMediaAssetId : null);
+
+  if (!candidate.resumeMediaAssetId) {
+    return (
+      <div className="flex h-40 items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
+        Aucun CV joint à cette candidature.
+      </div>
+    );
+  }
+  if (!isPdf) return <ResumeLink candidate={candidate} />;
+
+  return (
+    <PdfViewer
+      url={url ?? null}
+      loading={isLoading}
+      error={isError ? "Le CV n'a pas pu être chargé." : null}
+      fileName={candidate.resumeFileName ?? "CV.pdf"}
+      title="CV"
+      className="h-[70vh]"
+    />
+  );
+}
+
+/**
+ * One application, read rather than edited: who, for what, how to reach them, the CV beside it,
+ * and the three decisions taken from here. Editing is one button away, not the default.
+ */
+function CandidateDetailSheet({
+  candidate,
+  onOpenChange,
+  onEdit,
+  onHire,
+  onRefuse,
+  onDelete,
+  refusing,
+}: {
+  candidate?: Candidate;
+  onOpenChange: (open: boolean) => void;
+  onEdit: () => void;
+  onHire: () => void;
+  onRefuse: () => void;
+  onDelete: () => void;
+  refusing: boolean;
+}) {
+  return (
+    <Sheet open={Boolean(candidate)} onOpenChange={onOpenChange}>
+      <SheetContent className="w-full sm:max-w-4xl">
+        {candidate && (
+          <>
+            <SheetHeader>
+              <div className="flex flex-wrap items-center gap-2 pr-8">
+                <SheetTitle>
+                  {candidate.firstName} {candidate.lastName}
+                </SheetTitle>
+                <Badge variant={candidateStatusBadgeVariant[candidate.status]}>
+                  {candidateStatusLabels[candidate.status]}
+                </Badge>
+              </div>
+              <SheetDescription>
+                {[
+                  candidate.jobPostingTitle ?? candidate.desiredJobTitle,
+                  candidate.source,
+                  `Postulé le ${formatDateOnly(candidate.appliedOn)}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </SheetDescription>
+            </SheetHeader>
+
+            <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                  {candidate.phone && (
+                    <a href={`tel:${candidate.phone}`} className="inline-flex items-center gap-1.5 text-foreground hover:underline">
+                      <Phone className="size-3.5 shrink-0" />
+                      {candidate.phone}
+                    </a>
+                  )}
+                  {candidate.email && (
+                    <a href={`mailto:${candidate.email}`} className="inline-flex items-center gap-1.5 text-foreground hover:underline">
+                      <Mail className="size-3.5 shrink-0" />
+                      {candidate.email}
+                    </a>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <CandidateActions
+                    candidate={candidate}
+                    onHire={onHire}
+                    onRefuse={onRefuse}
+                    onDelete={onDelete}
+                    refusing={refusing}
+                  />
+                  <Button size="sm" variant="ghost" onClick={onEdit}>
+                    <Pencil />
+                    Modifier
+                  </Button>
+                </div>
+              </div>
+
+              {candidate.notes && (
+                <p className="whitespace-pre-line rounded-lg bg-muted/50 p-3 text-sm text-foreground">{candidate.notes}</p>
+              )}
+
+              {candidate.employeeId && (
+                <Link
+                  href={`/ressources-humaines/employes/${candidate.employeeId}`}
+                  className="block text-sm text-primary underline-offset-4 hover:underline"
+                >
+                  Voir sa fiche d&apos;employé
+                </Link>
+              )}
+
+              <ResumePreview candidate={candidate} />
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 /** Who applied, newest first. A pile of CVs is worked from the top. */
 export function CandidatesSection({
   jobPosting,
@@ -468,6 +637,44 @@ export function CandidatesSection({
   const [editing, setEditing] = useState<Candidate | undefined>(undefined);
   const [hiring, setHiring] = useState<Candidate | undefined>(undefined);
   const [deleteTarget, setDeleteTarget] = useState<Candidate | undefined>(undefined);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const save = useSaveCandidate();
+  // Read from the list so the detail follows a refusal or a hire without being reopened.
+  const viewing = viewingId ? data?.find((candidate) => candidate.id === viewingId) : undefined;
+
+  async function refuse(candidate: Candidate) {
+    try {
+      await save.mutateAsync({
+        id: candidate.id,
+        values: {
+          firstName: candidate.firstName,
+          lastName: candidate.lastName,
+          email: candidate.email,
+          phone: candidate.phone,
+          desiredJobTitle: candidate.desiredJobTitle,
+          source: candidate.source,
+          status: "Refuse",
+          appliedOn: candidate.appliedOn,
+          resumeMediaAssetId: candidate.resumeMediaAssetId,
+          notes: candidate.notes,
+          jobPostingId: candidate.jobPostingId,
+        },
+      });
+      toast.success(`${candidate.firstName} ${candidate.lastName} est marqué refusé.`);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Impossible de refuser ce candidat.");
+    }
+  }
+
+  // Arrived from the e-mail about an application (?candidat=…): that candidate's file opens as
+  // soon as the list has it, once.
+  const searchParams = useSearchParams();
+  const [linked, setLinked] = useState(() => searchParams.get("candidat"));
+  if (linked && data) {
+    const found = data.find((candidate) => candidate.id === linked);
+    setLinked(null);
+    if (found) setViewingId(found.id);
+  }
 
   const formKey = `${editing?.id ?? "nouveau"}-${formOpen}`;
 
@@ -481,7 +688,8 @@ export function CandidatesSection({
 
     try {
       await remove.mutateAsync(deleteTarget.id);
-      toast.success("Candidat retiré.");
+      toast.success("Candidat supprimé.");
+      if (viewingId === deleteTarget.id) setViewingId(null);
       setDeleteTarget(undefined);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Impossible de retirer ce candidat.");
@@ -566,7 +774,7 @@ export function CandidatesSection({
           {items.map((candidate) => (
             <li
               key={candidate.id}
-              {...rowOpenProps(() => { setEditing(candidate); setFormOpen(true); }, "Ouvrir la fiche")}
+              {...rowOpenProps(() => setViewingId(candidate.id), "Ouvrir la candidature")}
               className={cn("flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3", rowOpenClassName)}
             >
               <div className="min-w-0">
@@ -620,36 +828,14 @@ export function CandidatesSection({
                 )}
               </div>
 
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button variant="ghost" size="icon" className="shrink-0" aria-label="Actions sur ce candidat">
-                      <MoreHorizontal />
-                    </Button>
-                  }
-                />
-                <DropdownMenuContent align="end">
-                  {!candidate.employeeId && (
-                    <DropdownMenuItem onClick={() => setHiring(candidate)}>
-                      <UserPlus />
-                      Embaucher
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    onClick={() => {
-                      setEditing(candidate);
-                      setFormOpen(true);
-                    }}
-                  >
-                    <Pencil />
-                    Modifier
-                  </DropdownMenuItem>
-                  <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(candidate)}>
-                    <Trash2 />
-                    Retirer
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <CandidateActions
+                candidate={candidate}
+                compact
+                onHire={() => setHiring(candidate)}
+                onRefuse={() => void refuse(candidate)}
+                onDelete={() => setDeleteTarget(candidate)}
+                refusing={save.isPending && save.variables?.id === candidate.id}
+              />
             </li>
           ))}
         </ul>
@@ -663,6 +849,19 @@ export function CandidatesSection({
         defaultJobPostingId={jobPosting?.id}
       />
 
+      <CandidateDetailSheet
+        candidate={viewing}
+        onOpenChange={(open) => !open && setViewingId(null)}
+        onEdit={() => {
+          setEditing(viewing);
+          setFormOpen(true);
+        }}
+        onHire={() => setHiring(viewing)}
+        onRefuse={() => viewing && void refuse(viewing)}
+        onDelete={() => setDeleteTarget(viewing)}
+        refusing={save.isPending && save.variables?.id === viewing?.id}
+      />
+
       <HireDialog
         key={hiring?.id ?? "aucun"}
         candidate={hiring}
@@ -672,8 +871,8 @@ export function CandidatesSection({
       <ConfirmDeleteDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => !open && setDeleteTarget(undefined)}
-        title="Retirer ce candidat ?"
-        description={`${deleteTarget?.firstName ?? ""} ${deleteTarget?.lastName ?? ""} sera retiré de la liste. Son CV reste dans la bibliothèque.`}
+        title="Supprimer ce candidat ?"
+        description={`${deleteTarget?.firstName ?? ""} ${deleteTarget?.lastName ?? ""} sera supprimé de la liste. Son CV reste dans la bibliothèque.`}
         onConfirm={confirmDelete}
         pending={remove.isPending}
       />

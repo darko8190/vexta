@@ -95,8 +95,21 @@ public class PersonalProfileController(
         profile.AvailableFrom = request.AvailableFrom;
         // The old free-text list, kept while a screen still sends it: the cards replaced it.
         if (request.Skills is not null) profile.Skills = Clean(request.Skills);
-        profile.SpokenLanguages = Clean(request.SpokenLanguages);
-        profile.WrittenLanguages = Clean(request.WrittenLanguages);
+        if (request.Languages is { } languages)
+        {
+            profile.Languages = languages
+                .Where(l => !string.IsNullOrWhiteSpace(l.Name))
+                .DistinctBy(l => l.Name.Trim().ToLowerInvariant())
+                .Select(l => new PersonalLanguage { Name = l.Name.Trim(), Spoken = l.Spoken, Written = l.Written })
+                .ToList();
+            profile.SpokenLanguages = null;
+            profile.WrittenLanguages = null;
+        }
+        else
+        {
+            profile.SpokenLanguages = Clean(request.SpokenLanguages);
+            profile.WrittenLanguages = Clean(request.WrittenLanguages);
+        }
         profile.ResumeMediaAssetId = asset;
         profile.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -314,7 +327,15 @@ public class PersonalProfileController(
                 c.SortOrder))
             .ToList() ?? [];
 
-        return ToDto(firstName, lastName, email, profile) with { Credentials = credentials };
+        var languages = (profile is null
+                ? []
+                : profile.Languages.Count > 0
+                    ? profile.Languages
+                    : PersonalLanguage.FromLists(profile.SpokenLanguages, profile.WrittenLanguages))
+            .Select(l => new PersonalLanguageDto(l.Name, l.Spoken, l.Written))
+            .ToList();
+
+        return ToDto(firstName, lastName, email, profile) with { Credentials = credentials, Languages = languages };
     }
 
     private static PersonalProfileDto ToDto(
@@ -380,6 +401,8 @@ public class PersonalProfileController(
         if (r.Experiences is { Count: > 20 }) return "Vingt expériences au maximum.";
         if (r.Education is { Count: > 10 }) return "Dix formations au maximum.";
         if (r.Credentials is { Count: > 30 }) return "Trente cartes au maximum.";
+        if (r.Languages is { Count: > 20 }) return "Vingt langues au maximum.";
+        if (r.Languages?.Any(l => l.Name is { Length: > 60 }) == true) return "Un nom de langue est trop long.";
 
         foreach (var credential in r.Credentials ?? [])
         {

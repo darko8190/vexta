@@ -1885,6 +1885,15 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.Property(p => p.Skills).HasMaxLength(2000);
             e.Property(p => p.SpokenLanguages).HasMaxLength(500);
             e.Property(p => p.WrittenLanguages).HasMaxLength(500);
+            e.Property(p => p.Languages)
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    value => System.Text.Json.JsonSerializer.Serialize(value, (System.Text.Json.JsonSerializerOptions?)null),
+                    json => System.Text.Json.JsonSerializer.Deserialize<List<PersonalLanguage>>(json, (System.Text.Json.JsonSerializerOptions?)null) ?? new List<PersonalLanguage>(),
+                    new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<List<PersonalLanguage>>(
+                        (a, b) => System.Text.Json.JsonSerializer.Serialize(a, (System.Text.Json.JsonSerializerOptions?)null) == System.Text.Json.JsonSerializer.Serialize(b, (System.Text.Json.JsonSerializerOptions?)null),
+                        v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null).GetHashCode(),
+                        v => System.Text.Json.JsonSerializer.Deserialize<List<PersonalLanguage>>(System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null), (System.Text.Json.JsonSerializerOptions?)null)!));
 
             // No query filter: there is no tenant on this row. See PersonalProfile.
         });

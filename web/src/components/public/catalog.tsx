@@ -83,6 +83,14 @@ function useCatalog<T>(
     () => [...new Set(sorted.map((item) => category(item) ?? OTHER))],
     [sorted, category],
   );
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of sorted) {
+      const key = category(item) ?? OTHER;
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  }, [sorted, category]);
 
   const needle = query.trim().toLocaleLowerCase("fr");
   const filtered = sorted.filter(
@@ -100,6 +108,8 @@ function useCatalog<T>(
 
   return {
     categories,
+    counts,
+    all: items.length,
     chosen,
     choose: (value: string | null) => {
       setChosen(value);
@@ -164,6 +174,59 @@ function CatalogControls({ catalog, label }: { catalog: Catalog; label: string }
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The dedicated view's left column: a search that is always there, and every category with how
+ * many it holds. A rail rather than a row of buttons, since this view exists to browse.
+ */
+function CatalogSidebar({ catalog, label }: { catalog: Catalog; label: string }) {
+  const entries: { value: string | null; name: string; count: number }[] = [
+    { value: null, name: "Toutes", count: catalog.all },
+    ...catalog.categories.map((name) => ({ value: name, name, count: catalog.counts.get(name) ?? 0 })),
+  ];
+
+  return (
+    <aside className="space-y-4 md:sticky md:top-20 md:self-start">
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input
+          type="search"
+          value={catalog.query}
+          onChange={(event) => catalog.search(event.target.value)}
+          placeholder="Rechercher"
+          aria-label={`Rechercher dans ${label}`}
+          className="pl-8"
+        />
+      </div>
+      {catalog.categories.length > 0 && (
+        <nav aria-label="Catégories">
+          <p className="mb-1.5 px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Catégories</p>
+          <ul className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
+            {entries.map((entry) => {
+              const on = catalog.chosen === entry.value;
+              return (
+                <li key={entry.name} className="shrink-0">
+                  <button
+                    type="button"
+                    aria-current={on ? "true" : undefined}
+                    onClick={() => catalog.choose(entry.value)}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      on ? "bg-primary/10 font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    <span className="truncate">{entry.name}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">{entry.count}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
+    </aside>
   );
 }
 
@@ -486,6 +549,7 @@ export function ProductCatalog({
   perRow,
   shape = "Rectangle",
   preview = false,
+  layout = "section",
 }: {
   company: PublicCompany;
   s: PublicPageStyleTokens;
@@ -494,6 +558,8 @@ export function ProductCatalog({
   shape?: PageItemShape;
   /** In the builder: nothing opens and nothing goes in a basket. */
   preview?: boolean;
+  /** « page »: the dedicated view, categories and search in a column on the left. */
+  layout?: "section" | "page";
 }) {
   const top = useRef<HTMLElement>(null);
   const catalog = useCatalog(company.products, perRow, productCategory, productName, productText);
@@ -524,33 +590,67 @@ export function ProductCatalog({
   return (
     <section ref={top} className="@container scroll-mt-20">
       <Heading s={s}>{title}</Heading>
-      <CatalogControls catalog={catalog as Catalog} label="les produits" />
+      {layout === "page" ? (
+        <div className="mt-4 grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+          <CatalogSidebar catalog={catalog as Catalog} label="les produits" />
+          <div className="min-w-0">
+            {catalog.total === 0 ? (
+              <p className="mt-4 text-sm text-muted-foreground">Aucun produit ne correspond.</p>
+            ) : (
+              grouped(catalog.visible, productCategory, catalog.chosen === null && catalog.categories.length > 1).map((group, index, groups) => (
+                <div key={`${group.name}-${index}`} className="mt-4 first:mt-0">
+                  {group.name && <h3 className="mb-3 text-sm font-semibold text-foreground">{group.name}</h3>}
+                  <ul className={itemsGridClass(perRow)} style={{ "--per": perRow } as React.CSSProperties}>
+                    {group.items.map((product) => (
+                      <ProductCard
+                        key={product.id}
+                        company={company}
+                        product={product}
+                        shape={shape}
+                        s={s}
+                        preview={preview}
+                        showCategory={groups.length === 1 && group.name === null && catalog.categories.length < 2}
+                        onOpen={() => setOpen(product)}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              ))
+            )}
 
-      {catalog.total === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">Aucun produit ne correspond.</p>
-      ) : (
-        grouped(catalog.visible, productCategory, catalog.chosen === null && catalog.categories.length > 1).map((group, index, groups) => (
-          <div key={`${group.name}-${index}`} className="mt-4">
-            {group.name && <h3 className="mb-3 text-sm font-semibold text-foreground">{group.name}</h3>}
-            <ul className={itemsGridClass(perRow)} style={{ "--per": perRow } as React.CSSProperties}>
-              {group.items.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  company={company}
-                  product={product}
-                  shape={shape}
-                  s={s}
-                  preview={preview}
-                  showCategory={groups.length === 1 && group.name === null && catalog.categories.length < 2}
-                  onOpen={() => setOpen(product)}
-                />
-              ))}
-            </ul>
+            <Pagination catalog={catalog as Catalog} onTurn={() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
           </div>
-        ))
-      )}
+        </div>
+      ) : (
+        <>
+          <CatalogControls catalog={catalog as Catalog} label="les produits" />
+          {catalog.total === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">Aucun produit ne correspond.</p>
+          ) : (
+            grouped(catalog.visible, productCategory, catalog.chosen === null && catalog.categories.length > 1).map((group, index, groups) => (
+              <div key={`${group.name}-${index}`} className="mt-4">
+                {group.name && <h3 className="mb-3 text-sm font-semibold text-foreground">{group.name}</h3>}
+                <ul className={itemsGridClass(perRow)} style={{ "--per": perRow } as React.CSSProperties}>
+                  {group.items.map((product) => (
+                    <ProductCard
+                      key={product.id}
+                      company={company}
+                      product={product}
+                      shape={shape}
+                      s={s}
+                      preview={preview}
+                      showCategory={groups.length === 1 && group.name === null && catalog.categories.length < 2}
+                      onOpen={() => setOpen(product)}
+                    />
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
 
-      <Pagination catalog={catalog as Catalog} onTurn={() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+          <Pagination catalog={catalog as Catalog} onTurn={() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+        </>
+      )}
       {!preview && <ProductDialog company={company} product={open} onClose={() => setOpen(null)} />}
     </section>
   );
@@ -700,6 +800,7 @@ export function JobCatalog({
   perRow = 1,
   shape = "Rectangle",
   preview = false,
+  layout = "section",
 }: {
   company: PublicCompany;
   s: PublicPageStyleTokens;
@@ -707,6 +808,8 @@ export function JobCatalog({
   perRow?: number;
   shape?: PageItemShape;
   preview?: boolean;
+  /** « page »: the dedicated view, categories and search in a column on the left. */
+  layout?: "section" | "page";
 }) {
   const top = useRef<HTMLElement>(null);
   const catalog = useCatalog(company.jobs, perRow, jobCategory, jobName, jobText);
@@ -729,25 +832,125 @@ export function JobCatalog({
       <Heading s={s} icon={title ? <BriefcaseBusiness className="size-5 shrink-0" aria-hidden="true" /> : undefined}>
         {title}
       </Heading>
-      <CatalogControls catalog={catalog as Catalog} label="les offres" />
+      {layout === "page" ? (
+        <div className="mt-4 grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+          <CatalogSidebar catalog={catalog as Catalog} label="les offres" />
+          <div className="min-w-0">
+            {catalog.total === 0 ? (
+              <p className="mt-4 text-sm text-muted-foreground">Aucune offre ne correspond.</p>
+            ) : (
+              grouped(catalog.visible, jobCategory, catalog.chosen === null && catalog.categories.length > 1).map((group, index) => (
+                <div key={`${group.name}-${index}`} className="mt-4 first:mt-0">
+                  {group.name && <h3 className="mb-3 text-sm font-semibold text-foreground">{group.name}</h3>}
+                  <ul className={itemsGridClass(perRow)} style={{ "--per": perRow } as React.CSSProperties}>
+                    {group.items.map((job) => (
+                      <JobCard key={job.id} job={job} shape={shape} s={s} preview={preview} onOpen={() => setOpen(job)} />
+                    ))}
+                  </ul>
+                </div>
+              ))
+            )}
 
-      {catalog.total === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">Aucune offre ne correspond.</p>
-      ) : (
-        grouped(catalog.visible, jobCategory, catalog.chosen === null && catalog.categories.length > 1).map((group, index) => (
-          <div key={`${group.name}-${index}`} className="mt-4">
-            {group.name && <h3 className="mb-3 text-sm font-semibold text-foreground">{group.name}</h3>}
-            <ul className={itemsGridClass(perRow)} style={{ "--per": perRow } as React.CSSProperties}>
-              {group.items.map((job) => (
-                <JobCard key={job.id} job={job} shape={shape} s={s} preview={preview} onOpen={() => setOpen(job)} />
-              ))}
-            </ul>
+            <Pagination catalog={catalog as Catalog} onTurn={() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
           </div>
-        ))
-      )}
+        </div>
+      ) : (
+        <>
+          <CatalogControls catalog={catalog as Catalog} label="les offres" />
+          {catalog.total === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">Aucune offre ne correspond.</p>
+          ) : (
+            grouped(catalog.visible, jobCategory, catalog.chosen === null && catalog.categories.length > 1).map((group, index) => (
+              <div key={`${group.name}-${index}`} className="mt-4">
+                {group.name && <h3 className="mb-3 text-sm font-semibold text-foreground">{group.name}</h3>}
+                <ul className={itemsGridClass(perRow)} style={{ "--per": perRow } as React.CSSProperties}>
+                  {group.items.map((job) => (
+                    <JobCard key={job.id} job={job} shape={shape} s={s} preview={preview} onOpen={() => setOpen(job)} />
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
 
-      <Pagination catalog={catalog as Catalog} onTurn={() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+          <Pagination catalog={catalog as Catalog} onTurn={() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+        </>
+      )}
       {!preview && <JobDialog slug={company.slug} job={open} onClose={() => setOpen(null)} />}
     </section>
+  );
+}
+
+// ---- Views ----
+
+type PublicView = "tout" | "produits" | "emplois";
+
+/**
+ * The buttons across the top of a public page: everything, or only the products and services,
+ * or only the job postings, each of those with its categories on the left and a search. The
+ * view is kept in the address (?vue=) so a link can open straight on it.
+ */
+export function PublicViews({
+  company,
+  s,
+  children,
+}: {
+  company: PublicCompany;
+  s: PublicPageStyleTokens;
+  children: React.ReactNode;
+}) {
+  const [view, setView] = useState<PublicView>("tout");
+
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("vue");
+    if (wanted === "produits" || wanted === "emplois") {
+      const timer = setTimeout(() => setView(wanted));
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
+  const hasProducts = company.products.length > 0;
+  const hasJobs = company.jobs.length > 0;
+  if (!hasProducts && !hasJobs) return <>{children}</>;
+
+  function choose(next: PublicView) {
+    setView(next);
+    const url = new URL(window.location.href);
+    if (next === "tout") url.searchParams.delete("vue");
+    else url.searchParams.set("vue", next);
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  const options: { value: PublicView; label: string }[] = [
+    { value: "tout", label: "Tout" },
+    ...(hasProducts ? [{ value: "produits" as const, label: "Produits et services" }] : []),
+    ...(hasJobs ? [{ value: "emplois" as const, label: "Offres d'emploi" }] : []),
+  ];
+
+  return (
+    <div className="space-y-8">
+      <div role="tablist" aria-label="Afficher" className="flex flex-wrap gap-1.5">
+        {options.map((option) => (
+          <Button
+            key={option.value}
+            type="button"
+            role="tab"
+            aria-selected={view === option.value}
+            size="sm"
+            variant={view === option.value ? "default" : "outline"}
+            onClick={() => choose(option.value)}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </div>
+
+      {view === "produits" && hasProducts ? (
+        <ProductCatalog company={company} s={s} perRow={Math.min(s.perRow, 3)} layout="page" />
+      ) : view === "emplois" && hasJobs ? (
+        <JobCatalog company={company} s={s} layout="page" />
+      ) : (
+        children
+      )}
+    </div>
   );
 }

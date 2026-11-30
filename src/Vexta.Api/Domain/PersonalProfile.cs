@@ -66,6 +66,12 @@ public class PersonalProfile
     public string? WrittenLanguages { get; set; }
 
     /// <summary>
+    /// The languages, each with how well it is spoken and how well it is written. Replaces the
+    /// two lists above, which are still read for a CV saved before this existed.
+    /// </summary>
+    public List<PersonalLanguage> Languages { get; set; } = [];
+
+    /// <summary>
     /// A CV the person uploaded themselves, when they would rather send their own document than
     /// fill in the fields. Either this or one experience is enough to count as a CV; see
     /// <see cref="IsComplete"/>.
@@ -176,4 +182,45 @@ public class PersonalCredential
     public int SortOrder { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>How well somebody speaks or writes a language. « Aucun » for one only spoken, or only written.</summary>
+public enum LanguageLevel
+{
+    Aucun = 0,
+    Notions = 1,
+    Intermediaire = 2,
+    Courant = 3,
+    Maternelle = 4
+}
+
+/// <summary>A language on a CV, spoken and written each at its own level.</summary>
+public class PersonalLanguage
+{
+    public required string Name { get; set; }
+    public LanguageLevel Spoken { get; set; }
+    public LanguageLevel Written { get; set; }
+
+    /// <summary>
+    /// The languages a CV saved before levels existed: each one named in either list, at
+    /// « Courant » where it was listed and « Aucun » where it was not.
+    /// </summary>
+    public static List<PersonalLanguage> FromLists(string? spoken, string? written)
+    {
+        static List<string> Split(string? value) => (value ?? "")
+            .Split(['\n', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+
+        var spokenList = Split(spoken);
+        var writtenList = Split(written);
+        return spokenList.Concat(writtenList)
+            .DistinctBy(name => name.ToLowerInvariant())
+            .Select(name => new PersonalLanguage
+            {
+                Name = name,
+                Spoken = spokenList.Contains(name, StringComparer.OrdinalIgnoreCase) ? LanguageLevel.Courant : LanguageLevel.Aucun,
+                Written = writtenList.Contains(name, StringComparer.OrdinalIgnoreCase) ? LanguageLevel.Courant : LanguageLevel.Aucun
+            })
+            .ToList();
+    }
 }

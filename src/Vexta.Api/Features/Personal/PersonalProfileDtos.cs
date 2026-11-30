@@ -41,7 +41,11 @@ public record PersonalProfileDto(
     string? Line1 = null,
     string? Line2 = null,
     string? PostalCode = null,
-    List<PersonalCredentialDto>? Credentials = null);
+    List<PersonalCredentialDto>? Credentials = null,
+    List<PersonalLanguageDto>? Languages = null);
+
+/// <summary>A language and how well it is spoken and written.</summary>
+public record PersonalLanguageDto(string Name, LanguageLevel Spoken, LanguageLevel Written);
 
 /// <summary>A card, a licence or a training on the CV, with its photos.</summary>
 public record PersonalCredentialDto(
@@ -101,7 +105,9 @@ public record SavePersonalProfileRequest(
     string? PostalCode = null,
     bool AddressIncluded = false,
     /// <summary>Null leaves the cards as they were: older screens do not send them.</summary>
-    List<SavePersonalCredentialRequest>? Credentials = null);
+    List<SavePersonalCredentialRequest>? Credentials = null,
+    /// <summary>Null leaves them as they were. A list replaces the two old text lists.</summary>
+    List<PersonalLanguageDto>? Languages = null);
 
 /// <summary>A card as saved. <see cref="Id"/> names an existing one to keep its copies in place.</summary>
 public record SavePersonalCredentialRequest(

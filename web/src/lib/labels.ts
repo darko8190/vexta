@@ -515,3 +515,11 @@ export const expenseStatusBadgeVariant: Record<
   Remboursee: "outline",
   Refusee: "destructive",
 };
+
+export const languageLevelLabels: Record<import("@/lib/types").LanguageLevel, string> = {
+  Aucun: "Pas du tout",
+  Notions: "Notions",
+  Intermediaire: "Intermédiaire",
+  Courant: "Courant",
+  Maternelle: "Langue maternelle",
+};

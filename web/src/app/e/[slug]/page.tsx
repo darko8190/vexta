@@ -12,6 +12,7 @@ import {
   ProductCatalog,
   SectionBand,
 } from "@/components/public/page-blocks";
+import { PublicViews } from "@/components/public/catalog";
 import { PublicAccountBar } from "@/components/public/public-account-bar";
 import { PublicBackLink } from "@/components/public/public-back-link";
 import { apiFetch } from "@/lib/api-server";
@@ -226,25 +227,27 @@ async function CompanyPageContent({ params }: Pick<PageProps<"/e/[slug]">, "para
             </p>
           )}
 
-          <div className={s.sectionGap}>
-            {hasBuilt ? (
-              // What the company arranged, in its order. Nothing is added to it and nothing is
-              // hidden from it: a page somebody built is a page they are responsible for.
-              company.sections.map((section) => (
-                <SectionBand key={section.id} section={section} company={company} s={s} />
-              ))
-            ) : (
-              // The arrangement Vexta has always drawn, for a company that never opened the
-              // builder. This is what makes the builder safe to ship: nobody's page changes
-              // until they decide to build one.
-              <>
-                <AboutBlock company={company} s={s} />
-                <ProductCatalog company={company} s={s} perRow={s.perRow} />
-                <JobCatalog company={company} s={s} />
-                <FormsBlock company={company} s={s} />
-              </>
-            )}
-          </div>
+          <PublicViews company={company} s={s}>
+            <div className={s.sectionGap}>
+              {hasBuilt ? (
+                // What the company arranged, in its order. Nothing is added to it and nothing is
+                // hidden from it: a page somebody built is a page they are responsible for.
+                company.sections.map((section) => (
+                  <SectionBand key={section.id} section={section} company={company} s={s} />
+                ))
+              ) : (
+                // The arrangement Vexta has always drawn, for a company that never opened the
+                // builder. This is what makes the builder safe to ship: nobody's page changes
+                // until they decide to build one.
+                <>
+                  <AboutBlock company={company} s={s} />
+                  <ProductCatalog company={company} s={s} perRow={s.perRow} />
+                  <JobCatalog company={company} s={s} />
+                  <FormsBlock company={company} s={s} />
+                </>
+              )}
+            </div>
+          </PublicViews>
         </main>
 
         {/* Fixed, and below whatever the company arranged. It is the one thing every visitor

@@ -1718,6 +1718,8 @@ export interface PersonalProfile {
   skills: string | null;
   /** Cards, licences and trainings, each with its photos. Copied into every employer's file. */
   credentials?: PersonalCredential[];
+  /** Each language, with how well it is spoken and how well it is written. */
+  languages?: PersonalLanguage[];
   /** Languages they speak, and the ones they write — one per line or separated by commas. */
   spokenLanguages: string | null;
   writtenLanguages: string | null;
@@ -1736,6 +1738,14 @@ export interface PersonalProfile {
   /** Whether there is anything beyond a name, and so a document worth rendering. */
   hasContent: boolean;
   updatedAt: string | null;
+}
+
+export type LanguageLevel = "Aucun" | "Notions" | "Intermediaire" | "Courant" | "Maternelle";
+
+export interface PersonalLanguage {
+  name: string;
+  spoken: LanguageLevel;
+  written: LanguageLevel;
 }
 
 export interface PersonalCredential {
@@ -1802,6 +1812,8 @@ export interface SavePersonalProfileValues {
   resumeMediaAssetId: string | null;
   /** Null or absent leaves the cards as they were. */
   credentials?: SavePersonalCredentialValues[];
+  /** Replaces the two old text lists when sent. */
+  languages?: PersonalLanguage[];
   experiences: {
     title: string;
     employer: string | null;

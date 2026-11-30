@@ -71,8 +71,22 @@ public record CvModel(
         Skills: profile.Credentials.Count > 0
             ? profile.Credentials.OrderBy(x => x.SortOrder).Select(Credential).ToList()
             : Lines(profile.Skills),
-        SpokenLanguages: Lines(profile.SpokenLanguages),
-        WrittenLanguages: Lines(profile.WrittenLanguages));
+        SpokenLanguages: profile.Languages.Count > 0
+            ? profile.Languages.Where(l => l.Spoken != LanguageLevel.Aucun).Select(l => Language(l.Name, l.Spoken)).ToList()
+            : Lines(profile.SpokenLanguages),
+        WrittenLanguages: profile.Languages.Count > 0
+            ? profile.Languages.Where(l => l.Written != LanguageLevel.Aucun).Select(l => Language(l.Name, l.Written)).ToList()
+            : Lines(profile.WrittenLanguages));
+
+    /// <summary>"Anglais (courant)".</summary>
+    private static string Language(string name, LanguageLevel level) => level switch
+    {
+        LanguageLevel.Notions => $"{name} (notions)",
+        LanguageLevel.Intermediaire => $"{name} (intermédiaire)",
+        LanguageLevel.Courant => $"{name} (courant)",
+        LanguageLevel.Maternelle => $"{name} (langue maternelle)",
+        _ => name
+    };
 
     /// <summary>One entry per line, blanks dropped. Commas too for the languages, which people type on one line.</summary>
     private static List<string> Lines(string? value) => (value ?? "")

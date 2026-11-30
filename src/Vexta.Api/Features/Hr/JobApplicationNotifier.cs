@@ -88,7 +88,7 @@ public static class JobApplicationNotifier
             var body =
                 $"<p>Nouvelle candidature pour <strong>{H(jobTitle)}</strong>.</p>" +
                 $"<p>{H(name)}<br>{H(candidate.Email)}" + (string.IsNullOrWhiteSpace(candidate.Phone) ? "" : $"<br>{H(candidate.Phone)}") + "</p>" +
-                $"<p><a href=\"{frontendUrl}/ressources-humaines\">Voir la candidature et le CV dans Vexta</a></p>";
+                $"<p><a href=\"{frontendUrl}/ressources-humaines?section=candidats&amp;candidat={candidate.Id}\">Voir la candidature et le CV dans Vexta</a></p>";
 
             var first = recipients[0];
             await mailgun.SendWithAttachmentsAsync(

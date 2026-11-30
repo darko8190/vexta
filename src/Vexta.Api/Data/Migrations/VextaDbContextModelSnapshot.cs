@@ -3349,6 +3349,10 @@ namespace Vexta.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("Languages")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("Line1")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

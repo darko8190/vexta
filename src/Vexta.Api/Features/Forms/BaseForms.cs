@@ -98,6 +98,7 @@ public static class BaseForms
             [
                 Field("Prénom", FormFieldType.Texte, true, FormFieldTarget.Prenom),
                 Field("Nom", FormFieldType.Texte, true, FormFieldTarget.Nom),
+                Field("Courriel", FormFieldType.Courriel, true, FormFieldTarget.Courriel),
                 Field("Téléphone pour vous joindre", FormFieldType.Telephone, false, FormFieldTarget.Telephone),
                 Field("Travaux à faire", FormFieldType.TexteLong, true, FormFieldTarget.Aucun,
                     "Ce qu'il faut faire, et ce qui vous a amené à nous écrire."),
@@ -105,7 +106,7 @@ public static class BaseForms
                     "Le véhicule, le bâtiment ou l'appareil visé, s'il est dans votre dossier."),
                 // The work site, in the account's own address fields: filled from the account,
                 // and changed when the work is somewhere else. Kept in step with the migration
-                // QuoteRequestPersonAndAddress, which reshaped the forms made before.
+                // QuoteRequestPersonAndAddress and QuoteRequestEmail, which reshaped the forms made before.
                 Field("Adresse des travaux", FormFieldType.Texte, false, FormFieldTarget.AdresseRue, "Le numéro et la rue."),
                 Field("Appartement ou bureau", FormFieldType.Texte, false, FormFieldTarget.AdresseComplement),
                 Field("Ville", FormFieldType.Texte, false, FormFieldTarget.AdresseVille),

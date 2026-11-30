@@ -31,7 +31,7 @@ public static class CatalogSeeder
     [
         new("/mes-feuilles-de-temps", "Mes feuilles de temps",
             "Chaque employé saisit ses heures et les soumet.", "CalendarClock"),
-        new("/mes-assignations", "Mes assignations",
+        new("/mes-assignations", "Mes bons de travail",
             "Les tâches et les projets assignés à la personne qui regarde.", "ListChecks"),
         new("/clients", "Clients",
             "Les clients, leurs contacts, leurs adresses, leurs actifs et leur compte.", "Users"),

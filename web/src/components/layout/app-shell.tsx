@@ -23,7 +23,7 @@ import { AssistantButton } from "@/components/assistant/assistant-panel";
 import { VextaIcon, VextaLockup } from "@/components/brand/vexta-logo";
 import { isCrewHiddenRoute } from "@/hooks/use-can-create";
 import { GlobalSearch } from "@/components/layout/global-search";
-import { crewOwnNav, dashboardNavItem, EMPLOYEE_MODE_HREFS, employeeModeNavItems, getNavItems, type NavItem, roleShows } from "@/components/layout/nav-config";
+import { crewOwnNav, dashboardNavItem, EMPLOYEE_MODE_HREFS, employeeModeNavItems, getNavItems, type NavItem, OWN_HREFS, roleShows } from "@/components/layout/nav-config";
 import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 import { useViewMode } from "@/lib/view-mode";
 import { NavGrid, NavLinks } from "@/components/layout/nav-links";
@@ -118,12 +118,20 @@ function useTenantNavItems(): { items: NavItem[]; pending: boolean } {
   // crew's rules. Leave requests the company turned off leave the crew's menu.
   const crewFilter = (items: NavItem[]) => {
     if (!isCrew && !roleViews) return items;
-    const own = crewOwnNav.filter((item) => !(leaveOff && item.href === "/mes-conges"));
-    const kept = roleViews
-      ? items.filter((item) => roleShows(item.href, roleViews) && !own.some((o) => o.href === item.href))
-      : items.filter((item) => !isCrewHiddenRoute(item.href));
-    const at = kept.findIndex((item) => item.href === "/mes-assignations");
-    return at < 0 ? [...own, ...kept] : [...kept.slice(0, at + 1), ...own, ...kept.slice(at + 1)];
+    // Their own tabs come first, Mes bons de travail at the top, whether or not the plan's
+    // modules list them: they are the employee's application, not one of the company's modules.
+    const own = [
+      ...["/mes-assignations", "/mes-feuilles-de-temps"].flatMap((href) => {
+        const item = getNavItems("TenantUser").find((entry) => entry.href === href);
+        return item ? [item] : [];
+      }),
+      ...crewOwnNav.filter((item) => !(leaveOff && item.href === "/mes-conges")),
+    ];
+    const kept = (roleViews
+      ? items.filter((item) => roleShows(item.href, roleViews))
+      : items.filter((item) => !isCrewHiddenRoute(item.href))
+    ).filter((item) => !OWN_HREFS.includes(item.href));
+    return [...own, ...kept];
   };
 
   // A fixed menu has nothing in flight, so it draws at once.

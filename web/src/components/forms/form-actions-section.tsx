@@ -223,7 +223,7 @@ export function FormActionsSection({
 
                   {row.kind === "CreerClient" && (
                     <Field>
-                      <FieldLabel htmlFor={`status-${row.key}`}>État du client créé</FieldLabel>
+                      <FieldLabel htmlFor={`status-${row.key}`}>État du client créé par le lien public</FieldLabel>
                       <Select
                         value={row.newClientStatus}
                         disabled={!canManage}
@@ -245,11 +245,11 @@ export function FormActionsSection({
                         </SelectContent>
                       </Select>
                       <FieldDescription>
-                        Le client se construit avec les questions dont la colonne « Remplit »
+                        Rempli depuis un lien envoyé par courriel, il entre toujours comme client :
+                        c&apos;est vous qui lui avez écrit. Le client se construit avec les questions dont la colonne « Remplit »
                         pointe vers un de ses champs. Il faut au moins un nom. Les questions
                         d&apos;adresse lui ajoutent son adresse, et la personne devient son
-                        premier contact. Rempli à partir d&apos;un lien envoyé par courriel, le
-                        client est toujours créé à l&apos;état Client.
+                        premier contact.
                       </FieldDescription>
                     </Field>
                   )}

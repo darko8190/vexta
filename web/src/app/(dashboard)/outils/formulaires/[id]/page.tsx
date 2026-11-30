@@ -33,6 +33,7 @@ import { FormTemplateSheet } from "@/components/forms/form-template-sheet";
 import { useCanManage } from "@/hooks/use-can-create";
 import { ApiError } from "@/lib/api";
 import { useDeleteForm, useFormPublicLinkQuery, useFormQuery } from "@/hooks/use-forms";
+import { copyLink } from "@/lib/copy-link";
 
 /**
  * Pattern 2 — Detail / Record: one form, with its questions, its actions and its replies in the
@@ -126,7 +127,7 @@ export default function FormBuilderPage({ params }: { params: Promise<{ id: stri
                 Remplir
               </Button>
             )}
-            <CopyLinkButton formId={form.id} />
+            <CopyLinkButton formId={form.id} title={form.title} />
             <SendLinkButton formId={form.id} />
             {canManage && (
               <Button variant="outline" onClick={() => setEditOpen(true)}>
@@ -231,7 +232,7 @@ export default function FormBuilderPage({ params }: { params: Promise<{ id: stri
  * not enough: it was missed, and whatever was already on the clipboard got pasted as if it were
  * this form's link.
  */
-function CopyLinkButton({ formId }: { formId: string }) {
+function CopyLinkButton({ formId, title }: { formId: string; title: string }) {
   const { data: link } = useFormPublicLinkQuery(formId);
   // Either the reason there is no link, or a link the clipboard refused to take.
   const [shown, setShown] = useState<{ missing: string } | { url: string } | null>(null);
@@ -244,8 +245,10 @@ function CopyLinkButton({ formId }: { formId: string }) {
     }
     const url = `${window.location.origin}${link.path}`;
     try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Lien copié.", { description: url });
+      // The form's name, with the address behind it: « Formulaire d'inspection » in the e-mail
+      // it is pasted into, not a long address.
+      await copyLink(url, title);
+      toast.success("Lien copié.", { description: `« ${title} », avec le lien derrière le texte.` });
     } catch {
       // Clipboard refused (a browser setting): the link is shown to copy by hand.
       setShown({ url });

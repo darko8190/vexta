@@ -1,10 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ClipboardPen, FileText, FolderKanban } from "lucide-react";
+import { ClipboardPen, FileText, FolderKanban, LayoutGrid } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AdminDashboardStats } from "@/components/dashboard/admin-dashboard-stats";
-import { DashboardStats } from "@/components/dashboard/dashboard-stats";
 import { CompanyWidgets } from "@/components/dashboard/dashboard-widgets";
 import { PersonalDashboard } from "@/components/dashboard/personal-dashboard";
 import { PageHeader } from "@/components/layout/page-header";
@@ -51,13 +52,8 @@ function StatCard({
  * what needs deciding are questions — so that is what is here now, answered in one request
  * instead of three list endpoints paging their first twenty-five rows.
  */
-function TenantDashboard() {
-  return (
-    <div className="space-y-6">
-      <DashboardStats />
-      <CompanyWidgets />
-    </div>
-  );
+function TenantDashboard({ editing, onEditingChange }: { editing: boolean; onEditingChange: (editing: boolean) => void }) {
+  return <CompanyWidgets editing={editing} onEditingChange={onEditingChange} />;
 }
 
 
@@ -102,6 +98,10 @@ export default function DashboardPage() {
   const personal =
     user?.tenantKind === "Personal" && user.role !== "Client" && (user.role !== "SuperAdmin" || user.isImpersonating);
   const isSuperAdmin = user?.role === "SuperAdmin" && !user.isImpersonating;
+  const [editing, setEditing] = useState(false);
+  // Only a board that is somebody's own can be arranged: not the platform's, not a customer's,
+  // and not someone else's space a super admin is reading.
+  const arrangeable = !isSuperAdmin && user?.role !== "Client" && !user?.isImpersonating;
 
   return (
     <div>
@@ -120,17 +120,25 @@ export default function DashboardPage() {
                 ? `${user.tenantName} — abonnement ${tenantStatusLabels[user.tenantSubscriptionStatus]}`
                 : undefined
         }
+        action={
+          arrangeable && !editing ? (
+            <Button variant="outline" size="sm" className="self-start sm:self-auto" onClick={() => setEditing(true)}>
+              <LayoutGrid />
+              Gérer les widgets
+            </Button>
+          ) : undefined
+        }
       />
       {isSuperAdmin ? (
         <SuperAdminDashboard />
       ) : user?.role === "Client" ? (
         <ClientDashboard />
       ) : personal ? (
-        <PersonalDashboard />
+        <PersonalDashboard editing={editing} onEditingChange={setEditing} />
       ) : (
         <>
           <SetupGuideBanner />
-          <TenantDashboard />
+          <TenantDashboard editing={editing} onEditingChange={setEditing} />
         </>
       )}
     </div>

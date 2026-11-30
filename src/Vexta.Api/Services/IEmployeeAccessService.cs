@@ -51,6 +51,7 @@ public class EmployeeAccessService(
     IMailgunService mailgun,
     IWorkspaceService workspaces,
     IConfiguration configuration,
+    IPersonalCredentialSync credentialSync,
     ILogger<EmployeeAccessService> logger) : IEmployeeAccessService
 {
     public static readonly TimeSpan InvitationLifetime = InvitationToken.Lifetime;
@@ -129,6 +130,10 @@ public class EmployeeAccessService(
 
             employee.UserId = existing.Id;
             employee.UpdatedAt = DateTimeOffset.UtcNow;
+
+            // Someone who already has an account may have cards on their CV: they land in this
+            // company's file now rather than on their next save.
+            await credentialSync.SyncEmployeeAsync(existing.Id, employee.Id, employee.TenantId, ct);
 
             // Already chose a password at some point, so there is nothing to invite them to: the
             // company simply appears in their space switcher the next time they sign in.

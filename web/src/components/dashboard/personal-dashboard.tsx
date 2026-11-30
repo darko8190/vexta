@@ -1,6 +1,7 @@
 "use client";
 
 import { CustomWidgets } from "@/components/dashboard/custom-widgets";
+import { PERSONAL_TABLES } from "@/components/dashboard/table-sources";
 import { monthLabel } from "@/components/dashboard/dashboard-widgets";
 
 import Link from "next/link";
@@ -107,7 +108,13 @@ function Tile({
  * Pattern 4 — Dashboard / Overview. Every tile opens the list behind it; the « À faire » card
  * gathers what asks for an action, so nothing has to be looked for.
  */
-export function PersonalDashboard() {
+export function PersonalDashboard({
+  editing,
+  onEditingChange,
+}: {
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
+}) {
   const invoices = useMyInvoicesQuery();
   const orders = useMyOrdersQuery();
   const jobs = useMyJobsQuery();
@@ -147,7 +154,7 @@ export function PersonalDashboard() {
         { label: "un résumé", done: Boolean(cv.summary?.trim()) },
         { label: "votre téléphone", done: Boolean(cv.phone?.trim()) },
         { label: "votre ville", done: Boolean(cv.city?.trim()) },
-        { label: "vos compétences", done: Boolean(cv.skills?.trim()) },
+        { label: "vos compétences", done: (cv.credentials?.length ?? 0) > 0 || Boolean(cv.skills?.trim()) },
         { label: "votre CV en PDF", done: Boolean(cv.resumeMediaAssetId) },
       ]
     : [];
@@ -206,192 +213,206 @@ export function PersonalDashboard() {
 
   const loadingTodo = invoices.isLoading || applications.isLoading || assets.isLoading || profile.isLoading;
 
-  return (
-    <div className="space-y-6">
-      <section aria-label="Mes paiements" className="grid gap-4 sm:grid-cols-3">
-        <Tile
-          href="/mes-factures?filtre=a-payer"
-          label="À payer"
-          value={formatAmount(owed)}
-          hint={
-            unpaid.length === 0
-              ? "Rien à payer"
-              : `${unpaid.length} facture${unpaid.length > 1 ? "s" : ""}${late.length ? `, dont ${late.length} en retard` : ""}`
-          }
-          icon={Wallet}
-          tone={late.length ? "warning" : undefined}
-          loading={invoices.isLoading}
-        />
-        <Tile
-          href="/mes-factures"
-          label="Payé"
-          value={formatAmount(paid)}
-          hint="Le total de vos paiements"
-          icon={CheckCircle2}
-          tone="success"
-          loading={invoices.isLoading}
-        />
-        <Tile
-          href="/mes-factures"
-          label="Mes factures"
-          value={invoiceList.length}
-          hint="De toutes vos entreprises"
-          icon={FileText}
-          loading={invoices.isLoading}
-        />
-      </section>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base">À faire</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {loadingTodo ? (
-              <div className="space-y-2">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-            ) : todo.length === 0 ? (
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-                Tout est à jour. Rien ne vous attend.
-              </p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {todo.map((item) => (
-                  <li key={item.key}>
-                    <Link
-                      href={item.href}
-                      className="flex items-center gap-3 py-2.5 text-sm text-foreground transition-colors hover:text-primary"
-                    >
-                      <item.icon
-                        className={cn(
-                          "size-4 shrink-0 text-muted-foreground",
-                          item.tone === "warning" && "text-amber-600 dark:text-amber-400",
-                        )}
-                      />
-                      <span className="min-w-0 flex-1">{item.text}</span>
-                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Link href="/mon-cv" className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-          <Card className="h-full transition-colors hover:border-primary/50">
-            <CardHeader className="flex flex-row items-center justify-between gap-2">
-              <CardTitle className="text-base">Mon CV</CardTitle>
-              <FileUser className="size-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {profile.isLoading ? (
-                <Skeleton className="h-16 w-full" />
-              ) : (
-                <>
-                  <p className="text-2xl font-semibold tabular-nums text-foreground">{cvPercent} %</p>
-                  <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${cvPercent}%` }} />
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    {cvPercent === 100
-                      ? "Votre CV est complet : les entreprises voient tout ce qu'il faut."
-                      : `Il manque ${cvMissing.join(", ")}.`}
-                  </p>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </Link>
-      </div>
-
-      <section aria-label="Mon activité" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Tile
-          href="/mes-commandes"
-          label="Mes commandes"
-          value={openOrders.length}
-          hint={`En cours · ${orderList.length} au total`}
-          icon={ShoppingBag}
-          loading={orders.isLoading}
-        />
-        <Tile
-          href="/mes-soumissions"
-          label="Mes soumissions"
-          value={quotesWaiting.length}
-          hint={`À répondre · ${(quotes.data ?? []).length} au total`}
-          icon={ClipboardPen}
-          tone={quotesWaiting.length ? "warning" : undefined}
-          loading={quotes.isLoading}
-        />
-        <Tile
-          href="/mes-emplois"
-          label="Offres en attente"
-          value={offers.length}
-          hint={
-            pending.length
-              ? `${pending.length} candidature${pending.length > 1 ? "s" : ""} en cours`
-              : "Aucune candidature en cours"
-          }
-          icon={Handshake}
-          tone={offers.length ? "warning" : undefined}
-          loading={applications.isLoading}
-        />
-        <Tile
-          href="/mes-emplois"
-          label="Mes emplois"
-          value={(jobs.data ?? []).length}
-          hint={(jobs.data ?? []).map((job) => job.companyName).slice(0, 2).join(", ") || "Aucun emploi pour l'instant"}
-          icon={Briefcase}
-          loading={jobs.isLoading}
-        />
-        <Tile
-          href="/mes-actifs"
-          label="Mes actifs"
-          value={assetList.length}
-          hint={
-            maintenances.length
-              ? `Prochain entretien le ${formatDateOnly(maintenances[0].nextDue)}`
-              : "Aucun entretien prévu bientôt"
-          }
-          icon={Car}
-          loading={assets.isLoading}
-        />
-        <Tile
-          href="/mes-entreprises"
-          label="Mes entreprises"
-          value={(companies.data ?? []).length}
-          hint="Celles que vous gérez"
-          icon={Store}
-          loading={companies.isLoading}
-        />
-      </section>
-      <CustomWidgets
-        metrics={[
-          { key: "a-payer", label: "À payer", value: invoices.data ? owed : undefined, format: "argent", href: "/mes-factures?filtre=a-payer" },
-          { key: "paye", label: "Payé", value: invoices.data ? paid : undefined, format: "argent", href: "/mes-factures" },
-          { key: "factures-retard", label: "Factures en retard", value: invoices.data ? late.length : undefined, format: "nombre", href: "/mes-factures?filtre=a-payer" },
-          { key: "commandes", label: "Commandes en cours", value: orders.data ? openOrders.length : undefined, format: "nombre", href: "/mes-commandes" },
-          { key: "soumissions", label: "Soumissions à répondre", value: quotes.data ? quotesWaiting.length : undefined, format: "nombre", href: "/mes-soumissions" },
-          { key: "offres", label: "Offres d'emploi reçues", value: applications.data ? offers.length : undefined, format: "nombre", href: "/mes-emplois" },
-          { key: "actifs", label: "Mes actifs", value: assets.data ? assetList.length : undefined, format: "nombre", href: "/mes-actifs" },
-        ]}
-        series={[
-          { key: "paye", label: "Payé par mois", format: "argent", points: byMonth(invoiceList, (invoice) => invoice.paid) },
-          { key: "facture", label: "Facturé par mois", format: "argent", points: byMonth(invoiceList, (invoice) => invoice.paid + invoice.outstanding) },
-          { key: "commandes", label: "Commandes par mois", format: "nombre", points: byMonth(orderList.map((order) => ({ issueDate: order.createdAt })), () => 1) },
-        ]}
-        suggestedLinks={[
-          { label: "Mes factures", href: "/mes-factures" },
-          { label: "Mes commandes", href: "/mes-commandes" },
-          { label: "Mon CV", href: "/mon-cv" },
-          { label: "Magasiner", href: "/magasiner" },
-          { label: "Rechercher un emploi", href: "/emplois" },
-        ]}
+  const payments = (
+    <section aria-label="Mes paiements" className="grid gap-4 @xl:grid-cols-3">
+      <Tile
+        href="/mes-factures?filtre=a-payer"
+        label="À payer"
+        value={formatAmount(owed)}
+        hint={
+          unpaid.length === 0
+            ? "Rien à payer"
+            : `${unpaid.length} facture${unpaid.length > 1 ? "s" : ""}${late.length ? `, dont ${late.length} en retard` : ""}`
+        }
+        icon={Wallet}
+        tone={late.length ? "warning" : undefined}
+        loading={invoices.isLoading}
       />
-    </div>
+      <Tile
+        href="/mes-factures"
+        label="Payé"
+        value={formatAmount(paid)}
+        hint="Le total de vos paiements"
+        icon={CheckCircle2}
+        tone="success"
+        loading={invoices.isLoading}
+      />
+      <Tile
+        href="/mes-factures"
+        label="Mes factures"
+        value={invoiceList.length}
+        hint="De toutes vos entreprises"
+        icon={FileText}
+        loading={invoices.isLoading}
+      />
+    </section>
+  );
+
+  const todoCard = (
+    <Card className="h-full">
+      <CardHeader>
+        <CardTitle className="text-base">À faire</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {loadingTodo ? (
+          <div className="space-y-2">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        ) : todo.length === 0 ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+            Tout est à jour. Rien ne vous attend.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {todo.map((item) => (
+              <li key={item.key}>
+                <Link
+                  href={item.href}
+                  className="flex items-center gap-3 py-2.5 text-sm text-foreground transition-colors hover:text-primary"
+                >
+                  <item.icon
+                    className={cn(
+                      "size-4 shrink-0 text-muted-foreground",
+                      item.tone === "warning" && "text-amber-600 dark:text-amber-400",
+                    )}
+                  />
+                  <span className="min-w-0 flex-1">{item.text}</span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  const cvCard = (
+    <Link href="/mon-cv" className="block h-full rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <Card className="h-full transition-colors hover:border-primary/50">
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardTitle className="text-base">Mon CV</CardTitle>
+          <FileUser className="size-4 text-muted-foreground" />
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {profile.isLoading ? (
+            <Skeleton className="h-16 w-full" />
+          ) : (
+            <>
+              <p className="text-2xl font-semibold tabular-nums text-foreground">{cvPercent} %</p>
+              <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+                <div className="h-full rounded-full bg-primary" style={{ width: `${cvPercent}%` }} />
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {cvPercent === 100
+                  ? "Votre CV est complet : les entreprises voient tout ce qu'il faut."
+                  : `Il manque ${cvMissing.join(", ")}.`}
+              </p>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </Link>
+  );
+
+  const activity = (
+    <section aria-label="Mon activité" className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
+      <Tile
+        href="/mes-commandes"
+        label="Mes commandes"
+        value={openOrders.length}
+        hint={`En cours · ${orderList.length} au total`}
+        icon={ShoppingBag}
+        loading={orders.isLoading}
+      />
+      <Tile
+        href="/mes-soumissions"
+        label="Mes soumissions"
+        value={quotesWaiting.length}
+        hint={`À répondre · ${(quotes.data ?? []).length} au total`}
+        icon={ClipboardPen}
+        tone={quotesWaiting.length ? "warning" : undefined}
+        loading={quotes.isLoading}
+      />
+      <Tile
+        href="/mes-emplois"
+        label="Offres en attente"
+        value={offers.length}
+        hint={
+          pending.length
+            ? `${pending.length} candidature${pending.length > 1 ? "s" : ""} en cours`
+            : "Aucune candidature en cours"
+        }
+        icon={Handshake}
+        tone={offers.length ? "warning" : undefined}
+        loading={applications.isLoading}
+      />
+      <Tile
+        href="/mes-emplois"
+        label="Mes emplois"
+        value={(jobs.data ?? []).length}
+        hint={(jobs.data ?? []).map((job) => job.companyName).slice(0, 2).join(", ") || "Aucun emploi pour l'instant"}
+        icon={Briefcase}
+        loading={jobs.isLoading}
+      />
+      <Tile
+        href="/mes-actifs"
+        label="Mes actifs"
+        value={assetList.length}
+        hint={
+          maintenances.length
+            ? `Prochain entretien le ${formatDateOnly(maintenances[0].nextDue)}`
+            : "Aucun entretien prévu bientôt"
+        }
+        icon={Car}
+        loading={assets.isLoading}
+      />
+      <Tile
+        href="/mes-entreprises"
+        label="Mes entreprises"
+        value={(companies.data ?? []).length}
+        hint="Celles que vous gérez"
+        icon={Store}
+        loading={companies.isLoading}
+      />
+    </section>
+  );
+
+  return (
+    <CustomWidgets
+      editing={editing}
+      onEditingChange={onEditingChange}
+      tables={PERSONAL_TABLES}
+      blocks={[
+        { key: "paiements", label: "Mes paiements", size: "Grand", render: () => payments },
+        { key: "a-faire", label: "À faire", size: "Large", render: () => todoCard },
+        { key: "cv", label: "Mon CV", size: "Petit", render: () => cvCard },
+        { key: "activite", label: "Mon activité", size: "Grand", render: () => activity },
+      ]}
+      metrics={[
+        { key: "a-payer", label: "À payer", value: invoices.data ? owed : undefined, format: "argent", href: "/mes-factures?filtre=a-payer" },
+        { key: "paye", label: "Payé", value: invoices.data ? paid : undefined, format: "argent", href: "/mes-factures" },
+        { key: "factures-retard", label: "Factures en retard", value: invoices.data ? late.length : undefined, format: "nombre", href: "/mes-factures?filtre=a-payer" },
+        { key: "commandes", label: "Commandes en cours", value: orders.data ? openOrders.length : undefined, format: "nombre", href: "/mes-commandes" },
+        { key: "soumissions", label: "Soumissions à répondre", value: quotes.data ? quotesWaiting.length : undefined, format: "nombre", href: "/mes-soumissions" },
+        { key: "offres", label: "Offres d'emploi reçues", value: applications.data ? offers.length : undefined, format: "nombre", href: "/mes-emplois" },
+        { key: "actifs", label: "Mes actifs", value: assets.data ? assetList.length : undefined, format: "nombre", href: "/mes-actifs" },
+      ]}
+      series={[
+        { key: "paye", label: "Payé par mois", format: "argent", points: byMonth(invoiceList, (invoice) => invoice.paid) },
+        { key: "facture", label: "Facturé par mois", format: "argent", points: byMonth(invoiceList, (invoice) => invoice.paid + invoice.outstanding) },
+        { key: "commandes", label: "Commandes par mois", format: "nombre", points: byMonth(orderList.map((order) => ({ issueDate: order.createdAt })), () => 1) },
+      ]}
+      suggestedLinks={[
+        { label: "Mes factures", href: "/mes-factures" },
+        { label: "Mes commandes", href: "/mes-commandes" },
+        { label: "Mon CV", href: "/mon-cv" },
+        { label: "Magasiner", href: "/magasiner" },
+        { label: "Rechercher un emploi", href: "/emplois" },
+      ]}
+    />
   );
 }
 

@@ -7,6 +7,7 @@ using QuestPDF.Fluent;
 using Vexta.Api.Common;
 using Vexta.Api.Data;
 using Vexta.Api.Domain;
+using Vexta.Api.Services;
 
 namespace Vexta.Api.Features.Personal;
 
@@ -24,7 +25,8 @@ namespace Vexta.Api.Features.Personal;
 [ApiController]
 [Route("api/mon-profil")]
 [Authorize]
-public class PersonalProfileController(VextaDbContext db, ICurrentUserService currentUser) : ControllerBase
+public class PersonalProfileController(
+    VextaDbContext db, ICurrentUserService currentUser, IPersonalCredentialSync credentialSync) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PersonalProfileDto>> Get(CancellationToken ct)
@@ -43,7 +45,7 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
         // A profile that has never been saved is answered as an empty one rather than a 404.
         // The screen's job is to be filled in, and "not found" would make the first visit an
         // error instead of a blank page.
-        return Ok(ToDto(account.FirstName, account.LastName, account.Email ?? "", profile));
+        return Ok(await ToDtoAsync(account.FirstName, account.LastName, account.Email ?? "", profile, ct));
     }
 
     [HttpPut]
@@ -60,9 +62,16 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
             return BadRequest(new { message = "Ce fichier n'existe plus." });
         }
 
+        var photoIds = (request.Credentials ?? []).SelectMany(c => c.PhotoMediaAssetIds ?? []).Distinct().ToList();
+        foreach (var photoId in photoIds)
+        {
+            if (!await OwnsAssetAsync(photoId, ct)) return BadRequest(new { message = "Une photo n'existe plus." });
+        }
+
         var profile = await db.PersonalProfiles
             .Include(p => p.Experiences)
             .Include(p => p.Education)
+            .Include(p => p.Credentials)
             .FirstOrDefaultAsync(p => p.UserId == userId, ct);
 
         if (profile is null)
@@ -84,7 +93,8 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
             profile.PostalCode = Clean(request.PostalCode)?.ToUpperInvariant();
         }
         profile.AvailableFrom = request.AvailableFrom;
-        profile.Skills = Clean(request.Skills);
+        // The old free-text list, kept while a screen still sends it: the cards replaced it.
+        if (request.Skills is not null) profile.Skills = Clean(request.Skills);
         profile.SpokenLanguages = Clean(request.SpokenLanguages);
         profile.WrittenLanguages = Clean(request.WrittenLanguages);
         profile.ResumeMediaAssetId = asset;
@@ -134,7 +144,48 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
             });
         }
 
+        if (request.Credentials is { } credentials)
+        {
+            // Matched by id rather than replaced whole: each card has copies in the employee
+            // files of the companies this person works for, and a new id would make them all
+            // copy their photos again.
+            // A snapshot: rows added below join the navigation as they are tracked.
+            var before = profile.Credentials.ToList();
+            var existing = before.ToDictionary(c => c.Id);
+            var keptIds = new HashSet<Guid>();
+            order = 0;
+            foreach (var item in credentials)
+            {
+                if (string.IsNullOrWhiteSpace(item.Name)) continue;
+
+                PersonalCredential row;
+                if (item.Id is { } id && existing.TryGetValue(id, out var found) && keptIds.Add(id))
+                {
+                    row = found;
+                }
+                else
+                {
+                    row = new PersonalCredential { UserId = userId, Name = item.Name.Trim() };
+                    db.PersonalCredentials.Add(row);
+                }
+
+                row.Kind = item.Kind;
+                row.Name = item.Name.Trim();
+                row.StartedOn = item.StartedOn;
+                row.EndedOn = item.EndedOn;
+                row.Note = Clean(item.Note);
+                row.PhotoMediaAssetIds = (item.PhotoMediaAssetIds ?? []).Distinct().ToList();
+                row.SortOrder = order++;
+                row.UpdatedAt = DateTimeOffset.UtcNow;
+            }
+
+            db.PersonalCredentials.RemoveRange(before.Where(c => !keptIds.Contains(c.Id)));
+        }
+
         await db.SaveChangesAsync(ct);
+
+        if (request.Credentials is not null) await credentialSync.SyncAsync(userId, ct);
+
         return await Get(ct);
     }
 
@@ -224,6 +275,7 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
         db.PersonalProfiles.AsNoTracking()
             .Include(p => p.Experiences.OrderBy(x => x.SortOrder))
             .Include(p => p.Education.OrderBy(x => x.SortOrder))
+            .Include(p => p.Credentials.OrderBy(x => x.SortOrder))
             .Include(p => p.ResumeMediaAsset)
             .FirstOrDefaultAsync(p => p.UserId == userId, ct);
 
@@ -240,6 +292,29 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
 
         return await db.MediaAssets.IgnoreQueryFilters()
             .AnyAsync(m => m.Id == assetId && m.TenantId == tenantId, ct);
+    }
+
+    private async Task<PersonalProfileDto> ToDtoAsync(
+        string firstName, string lastName, string email, PersonalProfile? profile, CancellationToken ct)
+    {
+        var photoIds = profile?.Credentials.SelectMany(c => c.PhotoMediaAssetIds).Distinct().ToList() ?? [];
+        var names = photoIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.MediaAssets.IgnoreQueryFilters().AsNoTracking()
+                .Where(m => photoIds.Contains(m.Id))
+                .ToDictionaryAsync(m => m.Id, m => m.FileName, ct);
+
+        var credentials = profile?.Credentials
+            .Select(c => new PersonalCredentialDto(
+                c.Id, c.Kind, c.Name, c.StartedOn, c.EndedOn, c.Note,
+                c.PhotoMediaAssetIds
+                    .Where(names.ContainsKey)
+                    .Select(id => new PersonalCredentialPhotoDto(id, names[id]))
+                    .ToList(),
+                c.SortOrder))
+            .ToList() ?? [];
+
+        return ToDto(firstName, lastName, email, profile) with { Credentials = credentials };
     }
 
     private static PersonalProfileDto ToDto(
@@ -304,6 +379,18 @@ public class PersonalProfileController(VextaDbContext db, ICurrentUserService cu
         // it is a paste, and every row is storage somebody else pays for.
         if (r.Experiences is { Count: > 20 }) return "Vingt expériences au maximum.";
         if (r.Education is { Count: > 10 }) return "Dix formations au maximum.";
+        if (r.Credentials is { Count: > 30 }) return "Trente cartes au maximum.";
+
+        foreach (var credential in r.Credentials ?? [])
+        {
+            if (credential.Name is { Length: > 200 }) return "Un nom de carte est trop long.";
+            if (credential.Note is { Length: > 1000 }) return "Une note de carte dépasse 1000 caractères.";
+            if (credential.PhotoMediaAssetIds is { Count: > 6 }) return "Six photos par carte au maximum.";
+            if (credential is { StartedOn: { } from, EndedOn: { } to } && to < from)
+            {
+                return "La date de fin d'une carte précède sa date de début.";
+            }
+        }
 
         foreach (var experience in r.Experiences ?? [])
         {

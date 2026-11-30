@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
-export type WidgetKind = "Statistique" | "Graphique" | "Image" | "Note" | "Liens";
-export type WidgetSize = "Petit" | "Moyen" | "Grand";
+/** « Bloc » is one of the dashboard's own sections, kept as a widget so it can be moved. */
+export type WidgetKind = "Statistique" | "Graphique" | "Image" | "Note" | "Liens" | "Tableau" | "Bloc";
+export type WidgetSize = "Petit" | "Moyen" | "Large" | "Grand";
 
 export interface WidgetLink {
   label: string;
@@ -25,6 +26,13 @@ export interface WidgetSettings {
   text?: string;
   /** Liens. */
   links?: WidgetLink[];
+  /** Tableau: which records, how many rows, which columns. */
+  table?: string;
+  rows?: number;
+  columns?: string[];
+  /** Bloc: the section's key, and whether it was taken off the board. */
+  block?: string;
+  hidden?: boolean;
 }
 
 export interface DashboardWidget {
@@ -85,5 +93,23 @@ export function useReorderDashboardWidgets() {
       if (context?.previous) queryClient.setQueryData(KEY, context.previous);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+/** One tile of the board as the edit mode saves it. A known id keeps its row. */
+export interface DispositionItem {
+  id: string | null;
+  kind: WidgetKind;
+  title: string | null;
+  settings: WidgetSettings;
+  size: WidgetSize;
+}
+
+/** The whole board in one save: what is listed stays in that order, the rest goes. */
+export function useSaveDashboardDisposition() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (items: DispositionItem[]) => api.put<DashboardWidget[]>("widgets/disposition", { items }),
+    onSuccess: (widgets) => queryClient.setQueryData(KEY, widgets),
   });
 }

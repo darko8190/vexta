@@ -266,9 +266,9 @@ function AttachedFile({ credential }: { credential: EmployeeCredential }) {
 
   // The link is signed on demand and expires, like every other file here: a URL kept on the row
   // would have stopped working by the time anybody clicked it.
-  async function open() {
+  async function open(id: string) {
     try {
-      const { url } = await link.mutateAsync(credential.mediaAssetId!);
+      const { url } = await link.mutateAsync(id);
       window.open(url, "_blank", "noopener,noreferrer");
     } catch {
       toast.error("Impossible d'ouvrir ce fichier.");
@@ -276,16 +276,37 @@ function AttachedFile({ credential }: { credential: EmployeeCredential }) {
   }
 
   return (
-    <Button
-      variant="link"
-      size="sm"
-      className="mt-1 h-auto p-0 text-sm"
-      onClick={open}
-      disabled={link.isPending}
-    >
-      <Paperclip className="size-3.5" />
-      {credential.fileName}
-    </Button>
+    <div className="mt-1 flex flex-wrap items-center gap-x-3">
+      <Button
+        variant="link"
+        size="sm"
+        className="h-auto p-0 text-sm"
+        onClick={(event) => {
+          event.stopPropagation();
+          void open(credential.mediaAssetId!);
+        }}
+        disabled={link.isPending}
+      >
+        <Paperclip className="size-3.5" />
+        {credential.fileName}
+      </Button>
+      {(credential.moreMediaAssetIds ?? []).map((id, index) => (
+        <Button
+          key={id}
+          variant="link"
+          size="sm"
+          className="h-auto p-0 text-sm"
+          onClick={(event) => {
+            event.stopPropagation();
+            void open(id);
+          }}
+          disabled={link.isPending}
+        >
+          <Paperclip className="size-3.5" />
+          Photo {index + 2}
+        </Button>
+      ))}
+    </div>
   );
 }
 
@@ -380,6 +401,7 @@ export function CredentialsSection({ employeeId }: { employeeId?: string }) {
                     <span className="font-medium text-foreground">{credential.name}</span>
                     <Badge variant="secondary">{credentialKindLabels[credential.kind]}</Badge>
                     <Badge variant={expiry.variant}>{expiry.text}</Badge>
+                    {credential.fromCv && <Badge variant="outline">Du CV de l&apos;employé</Badge>}
                   </div>
 
                   <p className="mt-0.5 text-sm text-muted-foreground">

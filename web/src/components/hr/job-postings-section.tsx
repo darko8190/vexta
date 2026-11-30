@@ -49,6 +49,7 @@ import { JobPostingShare } from "@/components/hr/job-posting-share";
 import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { RecipientsFields, splitEmails } from "@/components/hr/application-recipients";
 import { CreatableSelect } from "@/components/layout/creatable-select";
+import { JobRequirementsField, JobRequirementsList } from "@/components/hr/job-requirements";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError } from "@/lib/api";
 import { formatDateOnly } from "@/lib/dates";
@@ -90,6 +91,15 @@ const formSchema = z
     ownRecipients: z.boolean(),
     recipientEmails: z.string(),
     recipientEmployeeIds: z.array(z.string()),
+    requirements: z
+      .array(
+        z.object({
+          type: z.string().trim().max(60, "60 caractères maximum."),
+          name: z.string().trim().max(150, "150 caractères maximum."),
+          required: z.boolean(),
+        }),
+      )
+      .max(30, "Trente au maximum."),
   })
   .refine((values) => !values.postedOn || !values.closesOn || values.closesOn >= values.postedOn, {
     message: "La fermeture ne peut pas précéder l'affichage.",
@@ -118,6 +128,7 @@ function toFormValues(job?: JobPosting): FormValues {
     ownRecipients: job?.applicationEmails != null || job?.applicationEmployeeIds != null,
     recipientEmails: (job?.applicationEmails ?? []).join(", "),
     recipientEmployeeIds: job?.applicationEmployeeIds ?? [],
+    requirements: job?.requirements ?? [],
   };
 }
 
@@ -147,6 +158,9 @@ function JobFormSheet({
   const categories = [
     ...new Set((postings.data ?? []).map((posting) => posting.category).filter((value): value is string => Boolean(value))),
   ].sort((a, b) => a.localeCompare(b, "fr"));
+  const requirementTypes = [
+    ...new Set((postings.data ?? []).flatMap((posting) => (posting.requirements ?? []).map((item) => item.type))),
+  ];
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -183,6 +197,9 @@ function JobFormSheet({
           ownRecipients: values.ownRecipients,
           applicationEmails: values.ownRecipients ? splitEmails(values.recipientEmails) : [],
           applicationEmployeeIds: values.ownRecipients ? values.recipientEmployeeIds : [],
+          requirements: values.requirements
+            .filter((item) => item.name.trim())
+            .map((item) => ({ type: item.type.trim() || "Formation", name: item.name.trim(), required: item.required })),
         },
       });
       // The files chosen before the posting existed, hung on it now that it does.
@@ -434,6 +451,22 @@ function JobFormSheet({
             />
 
             <Controller
+              name="requirements"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel>Formations exigées</FieldLabel>
+                  <FieldDescription>
+                    Les formations, permis ou cartes obligatoires ou fortement recommandés pour ce
+                    poste. Ils paraissent sur l&apos;offre publiée.
+                  </FieldDescription>
+                  <JobRequirementsField value={field.value} onChange={field.onChange} knownTypes={requirementTypes} />
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+
+            <Controller
               name="applyTo"
               control={form.control}
               render={({ field, fieldState }) => (
@@ -605,6 +638,11 @@ export function JobPostingsSection({
               {` · ${opened.openings} poste${opened.openings > 1 ? "s" : ""}`}
               {opened.postedOn && ` · affichée le ${formatDateOnly(opened.postedOn)}`}
             </p>
+            {(opened.requirements?.length ?? 0) > 0 && (
+              <div className="mt-3">
+                <JobRequirementsList requirements={opened.requirements} />
+              </div>
+            )}
           </div>
           <Button
             variant="outline"

@@ -78,6 +78,7 @@ public class PersonalProfile
 
     public List<PersonalExperience> Experiences { get; set; } = [];
     public List<PersonalEducation> Education { get; set; } = [];
+    public List<PersonalCredential> Credentials { get; set; } = [];
 
     /// <summary>
     /// Whether this is enough of a CV to apply with.
@@ -138,4 +139,41 @@ public class PersonalEducation
     public string? Notes { get; set; }
 
     public int SortOrder { get; set; }
+}
+
+/// <summary>
+/// A card, a licence or a training somebody holds, with the photos of it.
+///
+/// Kept on the person for the same reason as the rest of the CV, and copied into the employee
+/// file of every company they work for (<c>PersonalCredentialSync</c>): the person keeps their
+/// cards up to date once, and each employer sees the current ones without retyping them.
+/// </summary>
+public class PersonalCredential
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid UserId { get; set; }
+    public PersonalProfile? Profile { get; set; }
+
+    public CredentialKind Kind { get; set; } = CredentialKind.Carte;
+
+    /// <summary>"Carte CCQ", "Classe 3", "SIMDUT".</summary>
+    public required string Name { get; set; }
+
+    public DateOnly? StartedOn { get; set; }
+
+    /// <summary>When it stops counting. Null for something that does not expire.</summary>
+    public DateOnly? EndedOn { get; set; }
+
+    public string? Note { get; set; }
+
+    /// <summary>
+    /// Photos of the card, front and back usually, in the person's own space. A list of ids
+    /// rather than a table: they are only ever read with the card, in order.
+    /// </summary>
+    public List<Guid> PhotoMediaAssetIds { get; set; } = [];
+
+    public int SortOrder { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

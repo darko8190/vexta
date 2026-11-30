@@ -269,6 +269,12 @@ public class JobPosting
     public string? Notes { get; set; }
 
     /// <summary>
+    /// The trainings, licences and cards the position asks for, each required or strongly
+    /// recommended. Kept with the posting as a short list: it is only ever read with it.
+    /// </summary>
+    public List<JobRequirement> Requirements { get; set; } = [];
+
+    /// <summary>
     /// Whether it appears on the public page. Mirrored from <see cref="Status"/> rather than set
     /// on its own: the visitor's query filters on this column, and two switches for "is this
     /// advertised" is how a filled position goes on collecting applications.
@@ -283,4 +289,17 @@ public class JobPosting
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// One training, licence or card a posting asks for. The type is the company's own words --
+/// « Formation », « Permis », « Carte CCQ » -- so it can name what its trade calls them.
+/// </summary>
+public class JobRequirement
+{
+    public required string Type { get; set; }
+    public required string Name { get; set; }
+
+    /// <summary>True: obligatoire. False: fortement recommandé.</summary>
+    public bool Required { get; set; }
 }

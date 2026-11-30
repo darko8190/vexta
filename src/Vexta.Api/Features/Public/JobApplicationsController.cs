@@ -250,6 +250,7 @@ public class JobApplicationsController(
         db.PersonalProfiles.AsNoTracking()
             .Include(p => p.Experiences.OrderBy(x => x.SortOrder))
             .Include(p => p.Education.OrderBy(x => x.SortOrder))
+            .Include(p => p.Credentials.OrderBy(x => x.SortOrder))
             .FirstOrDefaultAsync(p => p.UserId == userId, ct);
 
     private static List<string> MissingOf(PersonalProfile? profile)

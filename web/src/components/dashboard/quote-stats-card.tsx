@@ -61,7 +61,7 @@ export function QuoteStatsCard() {
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-3 border-t border-border pt-3 text-sm sm:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-3 border-t border-border pt-3 text-sm @2xl:grid-cols-5">
           {figures.map((figure) => (
             <div key={figure.label}>
               <dt className="text-muted-foreground">{figure.label}</dt>

@@ -283,7 +283,9 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
                 c.ExpiresOn,
                 c.MediaAssetId,
                 FileName = c.MediaAsset != null ? c.MediaAsset.FileName : null,
-                c.Note
+                c.Note,
+                c.MoreMediaAssetIds,
+                c.PersonalCredentialId
             })
             .ToListAsync(ct);
 
@@ -292,7 +294,8 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
         var items = rows.Select(c => new EmployeeCredentialDto(
             c.Id, c.EmployeeId, c.EmployeeName, c.Kind, c.Name, c.Issuer, c.Reference,
             c.IssuedOn, c.ExpiresOn, c.MediaAssetId, c.FileName, c.Note,
-            c.ExpiresOn is { } on ? on.DayNumber - today.DayNumber : null)).ToList();
+            c.ExpiresOn is { } on ? on.DayNumber - today.DayNumber : null,
+            c.MoreMediaAssetIds, c.PersonalCredentialId != null)).ToList();
 
         return Ok(items);
     }
@@ -610,14 +613,17 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
                 c.ExpiresOn,
                 c.MediaAssetId,
                 FileName = c.MediaAsset != null ? c.MediaAsset.FileName : null,
-                c.Note
+                c.Note,
+                c.MoreMediaAssetIds,
+                c.PersonalCredentialId
             })
             .FirstAsync(ct);
 
         return new EmployeeCredentialDto(
             row.Id, row.EmployeeId, row.EmployeeName, row.Kind, row.Name, row.Issuer, row.Reference,
             row.IssuedOn, row.ExpiresOn, row.MediaAssetId, row.FileName, row.Note,
-            row.ExpiresOn is { } on ? on.DayNumber - today.DayNumber : null);
+            row.ExpiresOn is { } on ? on.DayNumber - today.DayNumber : null,
+            row.MoreMediaAssetIds, row.PersonalCredentialId != null);
     }
 
     private static System.Linq.Expressions.Expression<Func<EmergencyContact, EmergencyContactDto>> ContactProjection() =>

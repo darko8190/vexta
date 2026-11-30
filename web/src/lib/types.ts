@@ -1579,6 +1579,13 @@ export type JobPostingStatus = "Brouillon" | "Publiee" | "Pourvue" | "Fermee";
  * `isPublished` is not a switch of its own: it follows the status, written by the API. A filled
  * position comes off the public page by being marked filled.
  */
+/** A training, licence or card a posting asks for: required, or strongly recommended. */
+export interface JobRequirement {
+  type: string;
+  name: string;
+  required: boolean;
+}
+
 export interface JobPosting {
   id: string;
   title: string;
@@ -1610,6 +1617,8 @@ export interface JobPosting {
   applicationEmployeeIds?: string[] | null;
   /** The picture at the top of the posting and of its shared link. */
   imageMediaAssetId?: string | null;
+  /** The trainings, licences and cards the position asks for. */
+  requirements?: JobRequirement[] | null;
 }
 
 /** A file hung on a posting. The bytes live in the library; this is the link. */
@@ -1653,6 +1662,7 @@ export interface SaveJobPostingValues {
   ownRecipients?: boolean;
   applicationEmails?: string[];
   applicationEmployeeIds?: string[];
+  requirements?: JobRequirement[];
 }
 
 /** The same position as a visitor reads it: the advertisement, and nothing the company keeps. */
@@ -1672,6 +1682,7 @@ export interface PublicJob {
   category: string | null;
   /** The posting's picture, signed for this page load. */
   imageUrl?: string | null;
+  requirements?: JobRequirement[] | null;
 }
 
 /** A file the company hung on a posting, with a link signed for this page load. */
@@ -1703,8 +1714,10 @@ export interface PersonalProfile {
   province: string | null;
   country: string | null;
   availableFrom: string | null;
-  /** Tickets and licences, one per line. */
+  /** The old free-text list, replaced by the cards. */
   skills: string | null;
+  /** Cards, licences and trainings, each with its photos. Copied into every employer's file. */
+  credentials?: PersonalCredential[];
   /** Languages they speak, and the ones they write — one per line or separated by commas. */
   spokenLanguages: string | null;
   writtenLanguages: string | null;
@@ -1723,6 +1736,29 @@ export interface PersonalProfile {
   /** Whether there is anything beyond a name, and so a document worth rendering. */
   hasContent: boolean;
   updatedAt: string | null;
+}
+
+export interface PersonalCredential {
+  id: string;
+  kind: CredentialKind;
+  name: string;
+  startedOn: string | null;
+  /** When it stops counting. Null for something that does not expire. */
+  endedOn: string | null;
+  note: string | null;
+  photos: { id: string; fileName: string }[];
+  sortOrder: number;
+}
+
+export interface SavePersonalCredentialValues {
+  /** An existing card's id, so its copies in the employers' files stay in place. */
+  id: string | null;
+  kind: CredentialKind;
+  name: string;
+  startedOn: string | null;
+  endedOn: string | null;
+  note: string | null;
+  photoMediaAssetIds: string[];
 }
 
 export interface PersonalExperience {
@@ -1759,10 +1795,13 @@ export interface SavePersonalProfileValues {
   province: string | null;
   country: string | null;
   availableFrom: string | null;
-  skills: string | null;
+  /** Null leaves the old text as it was. */
+  skills?: string | null;
   spokenLanguages: string | null;
   writtenLanguages: string | null;
   resumeMediaAssetId: string | null;
+  /** Null or absent leaves the cards as they were. */
+  credentials?: SavePersonalCredentialValues[];
   experiences: {
     title: string;
     employer: string | null;
@@ -2874,6 +2913,10 @@ export interface EmployeeCredential {
   note: string | null;
   /** Null when it does not expire; negative once it has. */
   daysUntilExpiry: number | null;
+  /** The photos past the first. */
+  moreMediaAssetIds?: string[] | null;
+  /** Copied from the employee's own CV, and kept up to date from there. */
+  fromCv?: boolean;
 }
 
 export interface SaveEmployeeCredentialValues {

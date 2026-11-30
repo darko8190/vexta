@@ -297,6 +297,21 @@ public class EmployeeCredential
 
     public string? Note { get; set; }
 
+    /// <summary>
+    /// The photos past the first one, copies in this company's space. The first stays in
+    /// <see cref="MediaAssetId"/>, which is what every screen already reads.
+    /// </summary>
+    public List<Guid> MoreMediaAssetIds { get; set; } = [];
+
+    /// <summary>
+    /// The card on the employee's own CV this one is a copy of, when it came from there. Such a
+    /// card is kept up to date from the CV: the person owns it, the company reads it.
+    /// </summary>
+    public Guid? PersonalCredentialId { get; set; }
+
+    /// <summary>The source photos the copies were made from, to copy again only when they change.</summary>
+    public string? PersonalPhotoKey { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

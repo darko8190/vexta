@@ -1,11 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
   BarChart3,
+  Check,
+  GripVertical,
+  Minus,
+  Table2,
+  Undo2,
   Hash,
   ImageIcon,
   ImagePlus,
@@ -23,23 +30,22 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { TableSource } from "@/components/dashboard/table-sources";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import {
   useDashboardWidgetsQuery,
-  useDeleteDashboardWidget,
-  useReorderDashboardWidgets,
-  useSaveDashboardWidget,
+  useSaveDashboardDisposition,
   type DashboardWidget,
   type WidgetKind,
   type WidgetLink,
@@ -47,7 +53,7 @@ import {
   type WidgetSize,
 } from "@/hooks/use-dashboard-widgets";
 import { useMediaUrl, useUploadMedia } from "@/hooks/use-media";
-import { ApiError } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { ex } from "@/lib/placeholders";
 import { cn } from "@/lib/utils";
 
@@ -83,157 +89,442 @@ const KINDS: { value: WidgetKind; label: string; text: string; icon: typeof Hash
   { value: "Image", label: "Image", text: "Une photo, un logo, un rappel visuel.", icon: ImageIcon },
   { value: "Note", label: "Note", text: "Un mot pour vous-même.", icon: StickyNote },
   { value: "Liens", label: "Liens rapides", text: "Vos raccourcis vers les écrans utilisés.", icon: Link2 },
+  { value: "Tableau", label: "Tableau", text: "Les dernières lignes d'une liste : factures, produits…", icon: Table2 },
 ];
 
 const SIZES: { value: WidgetSize; label: string }[] = [
   { value: "Petit", label: "Petit" },
   { value: "Moyen", label: "Moyen" },
-  { value: "Grand", label: "Grand" },
+  { value: "Large", label: "Large" },
+  { value: "Grand", label: "Pleine largeur" },
 ];
+const SIZE_ORDER: WidgetSize[] = ["Petit", "Moyen", "Large", "Grand"];
 
 const SPAN: Record<WidgetSize, string> = {
   Petit: "col-span-1",
   Moyen: "col-span-1 sm:col-span-2",
+  Large: "col-span-1 sm:col-span-2 lg:col-span-3",
   Grand: "col-span-1 sm:col-span-2 lg:col-span-4",
 };
 
+const ROW_CHOICES = [
+  { value: "5", label: "5 lignes" },
+  { value: "10", label: "10 lignes" },
+  { value: "20", label: "20 lignes" },
+];
+
+/** One of the dashboard's own sections, offered as a widget. */
+export interface DashboardBlock {
+  key: string;
+  label: string;
+  size: WidgetSize;
+  render: () => ReactNode;
+}
+
+/** A tile on the board while it is being arranged. `uid` is stable across the edit. */
+interface BoardItem {
+  uid: string;
+  id: string | null;
+  kind: WidgetKind;
+  title: string | null;
+  settings: WidgetSettings;
+  size: WidgetSize;
+}
+
+type WidgetValues = Pick<BoardItem, "kind" | "title" | "settings" | "size">;
+
+function blockItem(block: DashboardBlock): BoardItem {
+  return { uid: `bloc-${block.key}`, id: null, kind: "Bloc", title: null, settings: { block: block.key }, size: block.size };
+}
+
 /**
- * The widgets a person adds to their own dashboard: figures and charts picked from the ones
- * the dashboard knows, a picture, a note, a few links. Saved to their account, per space.
+ * The board as saved, or the default one: the dashboard's own sections in their order, then
+ * the person's widgets. A section added to the dashboard after somebody arranged theirs lands
+ * at the end rather than being lost.
+ */
+function boardFrom(widgets: DashboardWidget[], blocks: DashboardBlock[]): BoardItem[] {
+  const saved: BoardItem[] = widgets.map((w) => ({
+    uid: w.id,
+    id: w.id,
+    kind: w.kind,
+    title: w.title,
+    settings: w.settings ?? {},
+    size: w.size,
+  }));
+  const placed = new Set(saved.filter((item) => item.kind === "Bloc").map((item) => item.settings.block));
+  if (placed.size === 0) return [...blocks.map(blockItem), ...saved];
+  return [...saved, ...blocks.filter((block) => !placed.has(block.key)).map(blockItem)];
+}
+
+/**
+ * The dashboard as a board of widgets: its own sections and the ones a person adds — figures,
+ * charts, tables, a picture, a note, links. Saved to their account, per space.
+ *
+ * Arranged in an edit mode the page turns on (`editing`): everything is moved, resized, removed
+ * or added on a draft, and saved in one press, so a half-arranged board is never what is kept.
  */
 export function CustomWidgets({
   metrics,
   series,
+  tables = [],
+  blocks = [],
   suggestedLinks = [],
+  editing,
+  onEditingChange,
 }: {
   metrics: WidgetMetric[];
   series: WidgetSeries[];
+  /** Lists a « Tableau » widget can show. */
+  tables?: TableSource[];
+  /** The dashboard's own sections, which make up the board until somebody arranges it. */
+  blocks?: DashboardBlock[];
   /** Screens offered in the links widget. */
   suggestedLinks?: WidgetLink[];
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
 }) {
   const { data, isLoading } = useDashboardWidgetsQuery();
-  const reorder = useReorderDashboardWidgets();
-  const remove = useDeleteDashboardWidget();
-  const [editing, setEditing] = useState(false);
-  const [sheet, setSheet] = useState<{ widget?: DashboardWidget } | null>(null);
-  const [deleting, setDeleting] = useState<DashboardWidget | null>(null);
-  const widgets = data ?? [];
+  const saveBoard = useSaveDashboardDisposition();
+  const [draft, setDraft] = useState<BoardItem[] | null>(null);
+  const [dialog, setDialog] = useState<{ item?: BoardItem } | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
 
-  function move(index: number, by: number) {
-    const ids = widgets.map((widget) => widget.id);
-    const [id] = ids.splice(index, 1);
-    ids.splice(index + by, 0, id);
-    reorder.mutate(ids);
+  const saved = boardFrom(data ?? [], blocks);
+  const board = editing ? (draft ?? saved) : saved;
+  const known = new Set(blocks.map((block) => block.key));
+  const visible = board.filter(
+    (item) => item.kind !== "Bloc" || (!item.settings.hidden && known.has(item.settings.block ?? "")),
+  );
+  const hiddenBlocks = blocks.filter((block) =>
+    board.some((item) => item.kind === "Bloc" && item.settings.block === block.key && item.settings.hidden),
+  );
+
+  const update = (change: (items: BoardItem[]) => BoardItem[]) => setDraft(change(draft ?? saved));
+
+  function move(uid: string, toUid: string) {
+    if (uid === toUid) return;
+    update((items) => {
+      const from = items.findIndex((item) => item.uid === uid);
+      const to = items.findIndex((item) => item.uid === toUid);
+      if (from < 0 || to < 0) return items;
+      const next = [...items];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
   }
 
-  async function confirmDelete() {
-    if (!deleting) return;
+  function step(uid: string, by: number) {
+    const at = visible.findIndex((item) => item.uid === uid);
+    const target = visible[at + by];
+    if (target) move(uid, target.uid);
+  }
+
+  function resize(uid: string, by: number) {
+    update((items) =>
+      items.map((item) => {
+        if (item.uid !== uid) return item;
+        const at = SIZE_ORDER.indexOf(item.size);
+        const size = SIZE_ORDER[Math.min(SIZE_ORDER.length - 1, Math.max(0, at + by))];
+        return { ...item, size };
+      }),
+    );
+  }
+
+  function removeItem(item: BoardItem) {
+    // A section is hidden rather than dropped, so it can be put back and is not taken for a
+    // board never arranged.
+    update((items) =>
+      item.kind === "Bloc"
+        ? items.map((x) => (x.uid === item.uid ? { ...x, settings: { ...x.settings, hidden: true } } : x))
+        : items.filter((x) => x.uid !== item.uid),
+    );
+  }
+
+  function restore(block: DashboardBlock) {
+    update((items) =>
+      items.map((x) =>
+        x.kind === "Bloc" && x.settings.block === block.key ? { ...x, settings: { block: block.key } } : x,
+      ),
+    );
+  }
+
+  function put(values: WidgetValues, uid?: string) {
+    update((items) =>
+      uid
+        ? items.map((x) => (x.uid === uid ? { ...x, ...values } : x))
+        : [...items, { ...values, uid: `nouveau-${crypto.randomUUID()}`, id: null }],
+    );
+  }
+
+  function stop() {
+    setDraft(null);
+    setDialog(null);
+    onEditingChange(false);
+  }
+
+  async function finish() {
+    if (!draft) {
+      stop();
+      return;
+    }
     try {
-      await remove.mutateAsync(deleting.id);
-      toast.success("Widget retiré.");
-      setDeleting(null);
+      await saveBoard.mutateAsync(
+        draft.map(({ id, kind, title, settings, size }) => ({ id, kind, title, settings, size })),
+      );
+      toast.success("Tableau de bord enregistré.");
+      stop();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Impossible de retirer ce widget.");
+      toast.error(error instanceof ApiError ? error.message : "Impossible d'enregistrer le tableau de bord.");
     }
   }
 
-  return (
-    <section aria-label="Mes widgets" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-foreground">Mes widgets</h2>
-        <div className="flex gap-2">
-          {widgets.length > 0 && (
-            <Button variant={editing ? "secondary" : "outline"} size="sm" onClick={() => setEditing((value) => !value)}>
-              <Pencil />
-              {editing ? "Terminer" : "Modifier"}
-            </Button>
-          )}
-          <Button size="sm" onClick={() => setSheet({})}>
-            <Plus />
-            Ajouter un widget
-          </Button>
-        </div>
-      </div>
+  if (isLoading) return <Skeleton className="h-64 w-full" />;
 
-      {isLoading ? (
-        <Skeleton className="h-32 w-full" />
-      ) : widgets.length === 0 ? (
+  return (
+    <section aria-label="Tableau de bord" className="space-y-4">
+      {editing && (
+        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-background/95 p-3 shadow-sm backdrop-blur">
+          <p className="text-sm text-muted-foreground">
+            Glissez les widgets pour les déplacer, agrandissez-les ou réduisez-les, retirez ceux
+            dont vous n&apos;avez pas besoin.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setDialog({})}>
+              <Plus />
+              Ajouter un widget
+            </Button>
+            <Button size="sm" variant="ghost" onClick={stop} disabled={saveBoard.isPending}>
+              Annuler
+            </Button>
+            <Button size="sm" onClick={() => void finish()} disabled={saveBoard.isPending}>
+              {saveBoard.isPending ? <Spinner /> : <Check />}
+              Terminer
+            </Button>
+          </div>
+          {hiddenBlocks.length > 0 && (
+            <div className="flex w-full flex-wrap items-center gap-2 border-t border-border pt-2 text-sm">
+              <span className="text-muted-foreground">Sections retirées :</span>
+              {hiddenBlocks.map((block) => (
+                <Button key={block.key} size="sm" variant="secondary" onClick={() => restore(block)}>
+                  <Undo2 />
+                  {block.label}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {visible.length === 0 ? (
         <button
           type="button"
-          onClick={() => setSheet({})}
+          onClick={() => {
+            onEditingChange(true);
+            setDialog({});
+          }}
           className="flex w-full flex-col items-center gap-1 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground transition-colors hover:bg-muted/40"
         >
           <Plus className="size-5" />
           <span className="font-medium text-foreground">Composez votre tableau de bord</span>
-          <span>Un chiffre, un graphique, une image, une note ou vos liens rapides.</span>
+          <span>Un chiffre, un graphique, un tableau, une image, une note ou vos liens rapides.</span>
         </button>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {widgets.map((widget, index) => (
-            <div key={widget.id} className={cn("relative min-w-0", SPAN[widget.size])}>
-              <WidgetCard widget={widget} metrics={metrics} series={series} />
-              {editing && (
-                <div className="absolute top-2 right-2 flex gap-1 rounded-lg border border-border bg-background/95 p-0.5 shadow-sm">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Avancer"
-                    disabled={index === 0}
-                    onClick={() => move(index, -1)}
-                  >
-                    <ArrowLeft />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Reculer"
-                    disabled={index === widgets.length - 1}
-                    onClick={() => move(index, 1)}
-                  >
-                    <ArrowRight />
-                  </Button>
-                  <Button variant="ghost" size="icon-sm" aria-label="Modifier le widget" onClick={() => setSheet({ widget })}>
-                    <Pencil />
-                  </Button>
-                  <Button variant="ghost" size="icon-sm" aria-label="Retirer le widget" onClick={() => setDeleting(widget)}>
-                    <Trash2 />
-                  </Button>
+          {visible.map((item, index) => {
+            const size = SIZE_ORDER.indexOf(item.size);
+            const label =
+              item.title ||
+              blocks.find((b) => b.key === item.settings.block)?.label ||
+              metrics.find((m) => m.key === item.settings.metric)?.label ||
+              series.find((m) => m.key === item.settings.series)?.label ||
+              tables.find((t) => t.key === item.settings.table)?.label ||
+              KINDS.find((k) => k.value === item.kind)?.label ||
+              item.kind;
+            return (
+              <div
+                key={item.uid}
+                className={cn(
+                  "@container relative min-w-0",
+                  SPAN[item.size],
+                  editing && "rounded-xl border border-dashed border-primary/40 p-2",
+                  dragging === item.uid && "opacity-50",
+                )}
+                draggable={editing}
+                onDragStart={(event) => {
+                  setDragging(item.uid);
+                  event.dataTransfer.effectAllowed = "move";
+                }}
+                onDragOver={(event) => {
+                  if (!editing || !dragging) return;
+                  event.preventDefault();
+                  move(dragging, item.uid);
+                }}
+                onDragEnd={() => setDragging(null)}
+                onDrop={(event) => event.preventDefault()}
+              >
+                {editing && (
+                  <div className="mb-2 flex cursor-grab items-center gap-0.5 rounded-lg border border-border bg-muted/60 p-0.5">
+                    <GripVertical className="mx-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{label}</span>
+                    <Button variant="ghost" size="icon-sm" aria-label={`Avancer ${label}`} disabled={index === 0} onClick={() => step(item.uid, -1)}>
+                      <ArrowLeft />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Reculer ${label}`}
+                      disabled={index === visible.length - 1}
+                      onClick={() => step(item.uid, 1)}
+                    >
+                      <ArrowRight />
+                    </Button>
+                    <Button variant="ghost" size="icon-sm" aria-label={`Réduire ${label}`} disabled={size === 0} onClick={() => resize(item.uid, -1)}>
+                      <Minus />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Agrandir ${label}`}
+                      disabled={size === SIZE_ORDER.length - 1}
+                      onClick={() => resize(item.uid, 1)}
+                    >
+                      <Plus />
+                    </Button>
+                    {item.kind !== "Bloc" && (
+                      <Button variant="ghost" size="icon-sm" aria-label={`Modifier ${label}`} onClick={() => setDialog({ item })}>
+                        <Pencil />
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="icon-sm" aria-label={`Retirer ${label}`} onClick={() => removeItem(item)}>
+                      <Trash2 />
+                    </Button>
+                  </div>
+                )}
+                <div className={cn(editing ? "pointer-events-none h-[calc(100%-2.5rem)] select-none" : "h-full")}>
+                  <WidgetCard item={item} metrics={metrics} series={series} tables={tables} blocks={blocks} />
                 </div>
-              )}
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       )}
 
-      <WidgetSheet
-        open={sheet !== null}
-        widget={sheet?.widget}
-        onOpenChange={(open) => !open && setSheet(null)}
+      <WidgetDialog
+        open={dialog !== null}
+        item={dialog?.item}
+        onOpenChange={(open) => !open && setDialog(null)}
+        onSave={(values) => {
+          put(values, dialog?.item?.uid);
+          setDialog(null);
+        }}
         metrics={metrics}
         series={series}
+        tables={tables}
         suggestedLinks={suggestedLinks}
-      />
-      <ConfirmDeleteDialog
-        open={deleting !== null}
-        onOpenChange={(open) => !open && setDeleting(null)}
-        title="Retirer ce widget ?"
-        description={`« ${deleting?.title || deleting?.kind || ""} » disparaît de votre tableau de bord.`}
-        onConfirm={() => void confirmDelete()}
-        pending={remove.isPending}
       />
     </section>
   );
 }
 
+/** A « Tableau » widget: the first rows of one of the lists, in the columns picked. */
+function TableWidget({ item, tables }: { item: BoardItem; tables: TableSource[] }) {
+  const router = useRouter();
+  const s = item.settings;
+  const source = tables.find((table) => table.key === s.table);
+  const rows = s.rows ?? 5;
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["widget-tableau", source?.key, rows],
+    queryFn: () => api.get<unknown>(source!.path(rows)),
+    enabled: Boolean(source),
+  });
+
+  const columns = source
+    ? source.columns.filter((column) => (s.columns?.length ? s.columns : source.defaults).includes(column.key))
+    : [];
+  const list = source && data ? source.rows(data).slice(0, rows) : [];
+
+  return (
+    <Card className="h-full">
+      <CardHeader className="flex-row items-center justify-between space-y-0 pb-1">
+        <CardTitle className="text-sm font-medium text-muted-foreground">
+          {item.title || source?.label || "Tableau"}
+        </CardTitle>
+        {source && (
+          <Link href={source.href} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+            Tout voir
+            <ArrowRight className="size-3" />
+          </Link>
+        )}
+      </CardHeader>
+      <CardContent className="overflow-x-auto">
+        {!source ? (
+          <p className="text-sm text-muted-foreground">Ce tableau n&apos;est plus offert ici.</p>
+        ) : isLoading ? (
+          <Skeleton className="h-24 w-full" />
+        ) : isError ? (
+          <p className="text-sm text-muted-foreground">Cette liste n&apos;a pas pu être chargée.</p>
+        ) : list.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Rien à afficher pour l&apos;instant.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {columns.map((column) => (
+                  <TableHead key={column.key} className={column.align === "right" ? "text-right" : undefined}>
+                    {column.label}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.map((row, index) => {
+                const href = source.rowHref?.(row);
+                return (
+                  <TableRow
+                    key={index}
+                    className={href ? "cursor-pointer" : undefined}
+                    onClick={href ? () => router.push(href) : undefined}
+                  >
+                    {columns.map((column) => (
+                      <TableCell
+                        key={column.key}
+                        className={cn("max-w-56 truncate", column.align === "right" && "text-right tabular-nums")}
+                      >
+                        {column.value(row)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function WidgetCard({
-  widget,
+  item,
   metrics,
   series,
+  tables,
+  blocks,
 }: {
-  widget: DashboardWidget;
+  item: BoardItem;
   metrics: WidgetMetric[];
   series: WidgetSeries[];
+  tables: TableSource[];
+  blocks: DashboardBlock[];
 }) {
+  const widget = item;
+  if (item.kind === "Bloc") {
+    const block = blocks.find((b) => b.key === item.settings.block);
+    return block ? <>{block.render()}</> : null;
+  }
+  if (item.kind === "Tableau") return <TableWidget item={item} tables={tables} />;
+
   const s = widget.settings ?? {};
 
   if (widget.kind === "Statistique") {
@@ -335,7 +626,7 @@ function WidgetCard({
   );
 }
 
-function ImageWidget({ widget }: { widget: DashboardWidget }) {
+function ImageWidget({ widget }: { widget: WidgetValues }) {
   const s = widget.settings ?? {};
   const { data: url, isLoading } = useMediaUrl(s.mediaAssetId);
   const picture = (
@@ -465,54 +756,60 @@ function MonthChart({
   );
 }
 
-function WidgetSheet({
+function WidgetDialog({
   open,
-  widget,
+  item,
   onOpenChange,
+  onSave,
   metrics,
   series,
+  tables,
   suggestedLinks,
 }: {
   open: boolean;
-  widget?: DashboardWidget;
+  item?: BoardItem;
   onOpenChange: (open: boolean) => void;
+  onSave: (values: WidgetValues) => void;
   metrics: WidgetMetric[];
   series: WidgetSeries[];
+  tables: TableSource[];
   suggestedLinks: WidgetLink[];
 }) {
   // Keyed so each opening starts from the widget (or blank) rather than the last one edited.
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-lg">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-xl">
         {open && (
           <WidgetForm
-            key={widget?.id ?? "nouveau"}
-            widget={widget}
-            onDone={() => onOpenChange(false)}
+            key={item?.uid ?? "nouveau"}
+            widget={item}
+            onSave={onSave}
             metrics={metrics}
             series={series}
+            tables={tables}
             suggestedLinks={suggestedLinks}
           />
         )}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function WidgetForm({
   widget,
-  onDone,
+  onSave,
   metrics,
   series,
+  tables,
   suggestedLinks,
 }: {
-  widget?: DashboardWidget;
-  onDone: () => void;
+  widget?: WidgetValues;
+  onSave: (values: WidgetValues) => void;
   metrics: WidgetMetric[];
   series: WidgetSeries[];
+  tables: TableSource[];
   suggestedLinks: WidgetLink[];
 }) {
-  const save = useSaveDashboardWidget();
   const upload = useUploadMedia();
   const file = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<WidgetKind>(widget?.kind ?? "Statistique");
@@ -530,12 +827,13 @@ function WidgetForm({
     if (kind === "Graphique" && !settings.series) return "Choisissez ce que le graphique montre.";
     if (kind === "Image" && !settings.mediaAssetId) return "Ajoutez une image.";
     if (kind === "Note" && !settings.text?.trim()) return "Écrivez la note.";
+    if (kind === "Tableau" && !settings.table) return "Choisissez la liste à afficher.";
     if (kind === "Liens" && links.filter((link) => link.label.trim() && link.href.trim()).length === 0)
       return "Ajoutez au moins un lien.";
     return null;
   }
 
-  async function submit() {
+  function submit() {
     const issue = problem();
     if (issue) {
       setError(issue);
@@ -552,14 +850,10 @@ function WidgetForm({
             ? { mediaAssetId: settings.mediaAssetId, caption: settings.caption?.trim() || undefined, href: settings.href?.trim() || undefined }
             : kind === "Note"
               ? { text: settings.text?.trim() }
-              : { links: links.filter((link) => link.label.trim() && link.href.trim()).map((link) => ({ label: link.label.trim(), href: link.href.trim() })) };
-    try {
-      await save.mutateAsync({ id: widget?.id, values: { kind, title: title.trim() || null, settings: kept, size } });
-      toast.success(widget ? "Widget enregistré." : "Widget ajouté.");
-      onDone();
-    } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : "Impossible d'enregistrer ce widget.");
-    }
+              : kind === "Tableau"
+                ? { table: settings.table, rows: settings.rows ?? 5, columns: settings.columns?.length ? settings.columns : undefined }
+                : { links: links.filter((link) => link.label.trim() && link.href.trim()).map((link) => ({ label: link.label.trim(), href: link.href.trim() })) };
+    onSave({ kind, title: title.trim() || null, settings: kept, size });
   }
 
   async function onFile(picked: File | undefined) {
@@ -580,11 +874,11 @@ function WidgetForm({
 
   return (
     <>
-      <SheetHeader>
-        <SheetTitle>{widget ? "Modifier le widget" : "Ajouter un widget"}</SheetTitle>
-        <SheetDescription>Il n&apos;apparaît que sur votre tableau de bord.</SheetDescription>
-      </SheetHeader>
-      <div className="flex-1 overflow-y-auto px-4">
+      <DialogHeader>
+        <DialogTitle>{widget ? "Modifier le widget" : "Ajouter un widget"}</DialogTitle>
+        <DialogDescription>Il n&apos;apparaît que sur votre tableau de bord.</DialogDescription>
+      </DialogHeader>
+      <div className="-mx-4 flex-1 overflow-y-auto px-4">
         <FieldGroup>
           <Field>
             <FieldLabel>Type</FieldLabel>
@@ -723,6 +1017,75 @@ function WidgetForm({
             </>
           )}
 
+          {kind === "Tableau" && (
+            <>
+              <Field>
+                <FieldLabel htmlFor="widget-table">Liste</FieldLabel>
+                <Select
+                  value={settings.table ?? ""}
+                  onValueChange={(value) => change({ table: value ?? undefined, columns: undefined })}
+                >
+                  <SelectTrigger id="widget-table" className="w-full">
+                    <SelectValue placeholder="Choisir une liste">
+                      {(value: string) => tables.find((item) => item.key === value)?.label ?? "Choisir une liste"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {tables.map((table) => (
+                      <SelectItem key={table.key} value={table.key}>
+                        {table.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field>
+                <FieldLabel>Nombre de lignes</FieldLabel>
+                <Choice
+                  value={String(settings.rows ?? 5)}
+                  options={ROW_CHOICES}
+                  onChange={(value) => change({ rows: Number(value) })}
+                />
+              </Field>
+              {(() => {
+                const table = tables.find((item) => item.key === settings.table);
+                if (!table) return null;
+                const chosen = settings.columns?.length ? settings.columns : table.defaults;
+                return (
+                  <Field>
+                    <FieldLabel>Colonnes</FieldLabel>
+                    <div className="flex flex-wrap gap-2">
+                      {table.columns.map((column) => {
+                        const on = chosen.includes(column.key);
+                        return (
+                          <button
+                            key={column.key}
+                            type="button"
+                            role="checkbox"
+                            aria-checked={on}
+                            onClick={() => {
+                              const next = on ? chosen.filter((key) => key !== column.key) : [...chosen, column.key];
+                              // Kept in the list's own order, whatever order they were ticked in.
+                              change({ columns: table.columns.map((c) => c.key).filter((key) => next.includes(key)) });
+                            }}
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                              on ? "border-primary bg-primary/5 text-foreground" : "border-border text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            {on && <Check className="size-3.5" />}
+                            {column.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <FieldDescription>Au moins une colonne ; les choix par défaut si aucune.</FieldDescription>
+                  </Field>
+                );
+              })()}
+            </>
+          )}
+
           {kind === "Note" && (
             <Field>
               <FieldLabel htmlFor="widget-text">Note</FieldLabel>
@@ -816,13 +1179,12 @@ function WidgetForm({
           {error && <p className="text-sm text-destructive">{error}</p>}
         </FieldGroup>
       </div>
-      <SheetFooter>
-        <Button onClick={() => void submit()} disabled={save.isPending || upload.isPending}>
-          {save.isPending && <Spinner />}
-          {widget ? "Enregistrer le widget" : "Ajouter le widget"}
+      <DialogFooter>
+        <DialogClose render={<Button variant="outline" />}>Annuler</DialogClose>
+        <Button onClick={submit} disabled={upload.isPending}>
+          {widget ? "Appliquer" : "Ajouter le widget"}
         </Button>
-        <SheetClose render={<Button variant="outline" />}>Annuler</SheetClose>
-      </SheetFooter>
+      </DialogFooter>
     </>
   );
 }

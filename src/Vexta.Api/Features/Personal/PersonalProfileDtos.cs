@@ -40,7 +40,21 @@ public record PersonalProfileDto(
     string? WrittenLanguages = null,
     string? Line1 = null,
     string? Line2 = null,
-    string? PostalCode = null);
+    string? PostalCode = null,
+    List<PersonalCredentialDto>? Credentials = null);
+
+/// <summary>A card, a licence or a training on the CV, with its photos.</summary>
+public record PersonalCredentialDto(
+    Guid Id,
+    CredentialKind Kind,
+    string Name,
+    DateOnly? StartedOn,
+    DateOnly? EndedOn,
+    string? Note,
+    List<PersonalCredentialPhotoDto> Photos,
+    int SortOrder);
+
+public record PersonalCredentialPhotoDto(Guid Id, string FileName);
 
 public record PersonalExperienceDto(
     Guid Id,
@@ -85,7 +99,19 @@ public record SavePersonalProfileRequest(
     string? Line1 = null,
     string? Line2 = null,
     string? PostalCode = null,
-    bool AddressIncluded = false);
+    bool AddressIncluded = false,
+    /// <summary>Null leaves the cards as they were: older screens do not send them.</summary>
+    List<SavePersonalCredentialRequest>? Credentials = null);
+
+/// <summary>A card as saved. <see cref="Id"/> names an existing one to keep its copies in place.</summary>
+public record SavePersonalCredentialRequest(
+    Guid? Id,
+    CredentialKind Kind,
+    string Name,
+    DateOnly? StartedOn,
+    DateOnly? EndedOn,
+    string? Note,
+    List<Guid>? PhotoMediaAssetIds);
 
 public record SavePersonalExperienceRequest(
     string Title,

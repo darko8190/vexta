@@ -68,7 +68,9 @@ public record CvModel(
             Heading: Join(education.Program, education.School),
             Year: education.CompletedYear?.ToString(CultureInfo.InvariantCulture),
             Notes: Clean(education.Notes))).ToList(),
-        Skills: Lines(profile.Skills),
+        Skills: profile.Credentials.Count > 0
+            ? profile.Credentials.OrderBy(x => x.SortOrder).Select(Credential).ToList()
+            : Lines(profile.Skills),
         SpokenLanguages: Lines(profile.SpokenLanguages),
         WrittenLanguages: Lines(profile.WrittenLanguages));
 
@@ -86,6 +88,22 @@ public record CvModel(
         || Skills.Count > 0
         || SpokenLanguages.Count > 0
         || WrittenLanguages.Count > 0;
+
+    /// <summary>"Carte CCQ (carte, valide jusqu'en juin 2027)", the dates only when there are some.</summary>
+    private static string Credential(PersonalCredential credential)
+    {
+        var kind = credential.Kind switch
+        {
+            CredentialKind.Formation => "formation",
+            CredentialKind.Permis => "permis",
+            _ => "carte"
+        };
+        var details = new List<string> { kind };
+        if (credential.StartedOn is { } from) details.Add($"depuis {from.ToString("MMMM yyyy", Culture)}");
+        if (credential.EndedOn is { } to) details.Add($"valide jusqu'en {to.ToString("MMMM yyyy", Culture)}");
+
+        return $"{credential.Name.Trim()} ({string.Join(", ", details)})";
+    }
 
     private static string? Place(PersonalProfile profile)
     {

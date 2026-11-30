@@ -14,6 +14,11 @@ public record SaveDashboardWidgetRequest(string Kind, string? Title, JsonElement
 
 public record ReorderDashboardWidgetsRequest(List<Guid> Ids);
 
+/// <summary>One tile of the whole board as saved from the edit mode. A known id keeps its row.</summary>
+public record DispositionItem(Guid? Id, string Kind, string? Title, JsonElement? Settings, string? Size);
+
+public record SaveDispositionRequest(List<DispositionItem> Items);
+
 /// <summary>
 /// The tiles each person adds to their own dashboard, in the space they are in. A figure or a
 /// chart reads its numbers from the dashboard's own endpoints; this only keeps the choices.
@@ -23,9 +28,12 @@ public record ReorderDashboardWidgetsRequest(List<Guid> Ids);
 [Route("api/widgets")]
 public class DashboardWidgetsController(VextaDbContext db, ICurrentUserService currentUser) : ControllerBase
 {
-    private static readonly string[] Kinds = ["Statistique", "Graphique", "Image", "Note", "Liens"];
-    private static readonly string[] Sizes = ["Petit", "Moyen", "Grand"];
-    private const int MaxWidgets = 24;
+    // "Bloc" is one of the dashboard's own sections (settings.block), kept as a row so it can be
+    // moved, resized or hidden like the rest. A hidden one stays, with settings.hidden, so a
+    // board somebody emptied is not taken for one never arranged.
+    private static readonly string[] Kinds = ["Statistique", "Graphique", "Image", "Note", "Liens", "Tableau", "Bloc"];
+    private static readonly string[] Sizes = ["Petit", "Moyen", "Large", "Grand"];
+    private const int MaxWidgets = 48;
     private const string ImpersonatingMessage = "Les widgets se gèrent depuis le compte de la personne, pas en la consultant.";
 
     [HttpGet]
@@ -99,6 +107,57 @@ public class DashboardWidgetsController(VextaDbContext db, ICurrentUserService c
         }
         await db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    /// <summary>
+    /// The whole board in one save, from the edit mode: what is listed is kept in that order,
+    /// what is not is removed. One request so a board is never half rearranged.
+    /// </summary>
+    [HttpPut("disposition")]
+    public async Task<ActionResult<List<DashboardWidgetDto>>> SaveDisposition(SaveDispositionRequest request, CancellationToken ct)
+    {
+        if (Owner() is not { } owner) return Forbid();
+        if (currentUser.IsImpersonating) return BadRequest(new { message = ImpersonatingMessage });
+
+        var items = request.Items ?? [];
+        if (items.Count > MaxWidgets) return BadRequest(new { message = $"{MaxWidgets} widgets au maximum." });
+        foreach (var item in items)
+        {
+            if (Problem(new SaveDashboardWidgetRequest(item.Kind, item.Title, item.Settings, item.Size)) is { } problem)
+            {
+                return BadRequest(new { message = problem });
+            }
+        }
+
+        var rows = await db.DashboardWidgets
+            .Where(w => w.TenantId == owner.TenantId && w.UserId == owner.UserId)
+            .ToListAsync(ct);
+        var byId = rows.ToDictionary(w => w.Id);
+        var kept = new HashSet<Guid>();
+
+        var order = 0;
+        foreach (var item in items)
+        {
+            DashboardWidget widget;
+            if (item.Id is { } id && byId.TryGetValue(id, out var found) && kept.Add(id))
+            {
+                widget = found;
+                widget.UpdatedAt = DateTimeOffset.UtcNow;
+            }
+            else
+            {
+                widget = new DashboardWidget { TenantId = owner.TenantId, UserId = owner.UserId, Kind = item.Kind };
+                db.DashboardWidgets.Add(widget);
+            }
+
+            widget.Kind = item.Kind;
+            Apply(widget, new SaveDashboardWidgetRequest(item.Kind, item.Title, item.Settings, item.Size));
+            widget.SortOrder = order++;
+        }
+
+        db.DashboardWidgets.RemoveRange(rows.Where(w => !kept.Contains(w.Id)));
+        await db.SaveChangesAsync(ct);
+        return await List(ct);
     }
 
     [HttpDelete("{id:guid}")]

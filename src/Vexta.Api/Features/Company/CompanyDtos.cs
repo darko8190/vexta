@@ -130,7 +130,9 @@ public record PublicJobDto(
     /// <summary>The group it is listed under. Null lists it under « Autres ».</summary>
     string? Category = null,
     /// <summary>The posting's picture, signed for this response. Null when there is none.</summary>
-    string? ImageUrl = null);
+    string? ImageUrl = null,
+    /// <summary>The trainings, licences and cards it asks for.</summary>
+    List<Vexta.Api.Features.Hr.JobRequirementDto>? Requirements = null);
 
 /// <summary>
 /// A file the company hung on a posting. The link is a signed URL minted for this response, as

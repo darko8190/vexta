@@ -191,7 +191,11 @@ public record EmployeeCredentialDto(
     string? FileName,
     string? Note,
     /// <summary>Null when it does not expire; negative once it has.</summary>
-    int? DaysUntilExpiry);
+    int? DaysUntilExpiry,
+    /// <summary>The photos past the first.</summary>
+    List<Guid>? MoreMediaAssetIds = null,
+    /// <summary>Copied from the employee's own CV, and kept up to date from there.</summary>
+    bool FromCv = false);
 
 public record SaveEmployeeCredentialRequest(
     Guid EmployeeId,
@@ -298,7 +302,11 @@ public record JobPostingDto(
     List<string>? ApplicationEmails = null,
     List<Guid>? ApplicationEmployeeIds = null,
     /// <summary>The posting's picture, its link minted on demand like every other file.</summary>
-    Guid? ImageMediaAssetId = null);
+    Guid? ImageMediaAssetId = null,
+    List<JobRequirementDto>? Requirements = null);
+
+/// <summary>A training, licence or card the position asks for; <see cref="Required"/> or strongly recommended.</summary>
+public record JobRequirementDto(string Type, string Name, bool Required);
 
 public record SetJobPostingImageRequest(Guid? MediaAssetId);
 
@@ -333,7 +341,9 @@ public record SaveJobPostingRequest(
     /// <summary>False: the company's default recipients; true: the two lists below.</summary>
     bool OwnRecipients = false,
     IReadOnlyList<string>? ApplicationEmails = null,
-    IReadOnlyList<Guid>? ApplicationEmployeeIds = null);
+    IReadOnlyList<Guid>? ApplicationEmployeeIds = null,
+    /// <summary>Null leaves them as they were.</summary>
+    IReadOnlyList<JobRequirementDto>? Requirements = null);
 
 /// <summary>Who is told of each job application by default.</summary>
 public record JobApplicationRecipientsDto(IReadOnlyList<string> Emails, IReadOnlyList<Guid> EmployeeIds, string? CompanyEmail);

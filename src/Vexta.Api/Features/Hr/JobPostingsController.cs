@@ -302,6 +302,19 @@ public class JobPostingsController(VextaDbContext db, ICurrentUserService curren
         job.IsPublished = request.Status == JobPostingStatus.Publiee;
         job.FormTemplateId = request.FormTemplateId;
 
+        if (request.Requirements is { } requirements)
+        {
+            job.Requirements = requirements
+                .Where(r => !string.IsNullOrWhiteSpace(r.Name))
+                .Select(r => new JobRequirement
+                {
+                    Type = string.IsNullOrWhiteSpace(r.Type) ? "Formation" : r.Type.Trim(),
+                    Name = r.Name.Trim(),
+                    Required = r.Required
+                })
+                .ToList();
+        }
+
         if (request.OwnRecipients)
         {
             job.ApplicationEmails = JobApplicationNotifier.CleanEmails(request.ApplicationEmails);
@@ -314,6 +327,10 @@ public class JobPostingsController(VextaDbContext db, ICurrentUserService curren
         }
     }
 
+    /// <summary>A method rather than an inline Select: the list is a converted column, read whole and mapped in memory.</summary>
+    public static List<JobRequirementDto> RequirementDtos(List<JobRequirement> requirements) =>
+        requirements.Select(r => new JobRequirementDto(r.Type, r.Name, r.Required)).ToList();
+
     private static string? Problem(SaveJobPostingRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Title)) return "Le titre est obligatoire.";
@@ -322,6 +339,11 @@ public class JobPostingsController(VextaDbContext db, ICurrentUserService curren
         if (request.Location is { Length: > 200 }) return "Le lieu ne peut pas dépasser 200 caractères.";
         if (request.Compensation is { Length: > 200 }) return "La rémunération ne peut pas dépasser 200 caractères.";
         if (request.Category is { Length: > 100 }) return "La catégorie ne peut pas dépasser 100 caractères.";
+        if (request.Requirements is { Count: > 30 }) return "Trente formations exigées au maximum.";
+        if (request.Requirements?.Any(r => r.Name is { Length: > 150 } || r.Type is { Length: > 60 }) == true)
+        {
+            return "Le nom d'une formation exigée ou son type est trop long.";
+        }
         if (request.ApplyTo is { Length: > 300 }) return "Ce champ ne peut pas dépasser 300 caractères.";
         if (request.Notes is { Length: > 4000 }) return "Les notes ne peuvent pas dépasser 4000 caractères.";
         if (request.OwnRecipients && JobApplicationNotifier.BadEmail(request.ApplicationEmails) is { } bad)
@@ -379,7 +401,8 @@ public class JobPostingsController(VextaDbContext db, ICurrentUserService curren
                     d.MediaAsset.SizeBytes, d.Label, d.SortOrder, d.IsPublic, d.RequiresAcceptance))
                 .ToList(),
             j.CreatedAt, j.UpdatedAt, j.Category, j.ApplicationEmails, j.ApplicationEmployeeIds,
-            j.ImageMediaAssetId);
+            j.ImageMediaAssetId,
+            RequirementDtos(j.Requirements));
 
     /// <summary>
     /// Re-read rather than built from the entity in hand, so a create or an update answers with

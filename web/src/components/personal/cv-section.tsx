@@ -17,6 +17,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { CountrySelect, SubdivisionField } from "@/components/addresses/country-field";
 import { AnswerFileInput } from "@/components/forms/answer-file-input";
+import { CvCredentials } from "@/components/personal/cv-credentials";
 import { LoadErrorState } from "@/components/layout/load-error-state";
 import { usePersonalProfileQuery, useSavePersonalProfile } from "@/hooks/use-personal-profile";
 import { ApiError } from "@/lib/api";
@@ -37,7 +38,24 @@ const formSchema = z.object({
   province: z.string().trim().max(80, "80 caractères maximum."),
   country: z.string().trim().max(80, "80 caractères maximum."),
   availableFrom: z.string(),
-  skills: z.string().trim().max(2000, "2000 caractères maximum."),
+  credentials: z
+    .array(
+      z
+        .object({
+          credentialId: z.string(),
+          kind: z.enum(["Formation", "Permis", "Carte"]),
+          name: z.string().trim().min(1, "Le nom est requis.").max(200, "200 caractères maximum."),
+          startedOn: z.string(),
+          endedOn: z.string(),
+          note: z.string().trim().max(1000, "1000 caractères maximum."),
+          photos: z.array(z.object({ id: z.string(), fileName: z.string() })).max(6, "Six photos au maximum."),
+        })
+        .refine((x) => !x.startedOn || !x.endedOn || x.endedOn >= x.startedOn, {
+          message: "La fin précède le début.",
+          path: ["endedOn"],
+        }),
+    )
+    .max(30, "Trente cartes au maximum."),
   spokenLanguages: z.string().trim().max(500, "500 caractères maximum."),
   writtenLanguages: z.string().trim().max(500, "500 caractères maximum."),
   resumeMediaAssetId: z.string().nullable(),
@@ -85,7 +103,16 @@ function toFormValues(profile?: PersonalProfile): FormValues {
     province: profile?.province ?? "",
     country: profile?.country ?? defaultCountryName,
     availableFrom: profile?.availableFrom ?? "",
-    skills: profile?.skills ?? "",
+    credentials:
+      profile?.credentials?.map((x) => ({
+        credentialId: x.id,
+        kind: x.kind,
+        name: x.name,
+        startedOn: x.startedOn ?? "",
+        endedOn: x.endedOn ?? "",
+        note: x.note ?? "",
+        photos: x.photos,
+      })) ?? [],
     spokenLanguages: profile?.spokenLanguages ?? "",
     writtenLanguages: profile?.writtenLanguages ?? "",
     resumeMediaAssetId: profile?.resumeMediaAssetId ?? null,
@@ -151,7 +178,15 @@ export function CvSection() {
         province: values.province || null,
         country: values.country || null,
         availableFrom: values.availableFrom || null,
-        skills: values.skills || null,
+        credentials: values.credentials.map((x) => ({
+          id: x.credentialId || null,
+          kind: x.kind,
+          name: x.name,
+          startedOn: x.startedOn || null,
+          endedOn: x.endedOn || null,
+          note: x.note || null,
+          photoMediaAssetIds: x.photos.map((photo) => photo.id),
+        })),
         spokenLanguages: values.spokenLanguages || null,
         writtenLanguages: values.writtenLanguages || null,
         resumeMediaAssetId: values.resumeMediaAssetId,
@@ -398,28 +433,6 @@ export function CvSection() {
               </FieldDescription>
             </Field>
 
-            <Controller
-              name="skills"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="cv-skills">Cartes et compétences</FieldLabel>
-                  <Textarea
-                    {...field}
-                    id="cv-skills"
-                    rows={4}
-                    placeholder={ex("ASP Construction\nClasse 3\nNacelle")}
-                    aria-invalid={fieldState.invalid}
-                  />
-                  {fieldState.invalid ? (
-                    <FieldError errors={[fieldState.error]} />
-                  ) : (
-                    <FieldDescription>Une par ligne.</FieldDescription>
-                  )}
-                </Field>
-              )}
-            />
-
             {/* Two lists, not a level per language: "peut parler au client" and "peut écrire
                 le rapport" are different questions, and plenty of people answer only one. */}
             <div className="grid gap-4 sm:grid-cols-2">
@@ -593,6 +606,8 @@ export function CvSection() {
           </Button>
         </CardContent>
       </Card>
+
+      <CvCredentials control={form.control} />
 
       <Card>
         <CardHeader>

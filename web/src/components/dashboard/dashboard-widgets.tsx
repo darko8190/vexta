@@ -1,6 +1,8 @@
 "use client";
 
 import { CustomWidgets, type WidgetMetric, type WidgetSeries } from "@/components/dashboard/custom-widgets";
+import { COMPANY_BLOCKS } from "@/components/dashboard/dashboard-stats";
+import { COMPANY_TABLES } from "@/components/dashboard/table-sources";
 import { useDashboardQuery } from "@/hooks/use-dashboard";
 
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -11,8 +13,14 @@ export function monthLabel(year: number, month: number) {
   return year === new Date().getFullYear() ? name : `${name} ${year}`;
 }
 
-/** The company dashboard's own widgets, fed from the figures it already loads. */
-export function CompanyWidgets() {
+/** The company dashboard as a board: its own sections and the widgets added to it. */
+export function CompanyWidgets({
+  editing,
+  onEditingChange,
+}: {
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
+}) {
   const { data } = useDashboardQuery();
   const v = (value: number | undefined) => (data ? (value ?? 0) : undefined);
 
@@ -53,6 +61,10 @@ export function CompanyWidgets() {
 
   return (
     <CustomWidgets
+      editing={editing}
+      onEditingChange={onEditingChange}
+      blocks={COMPANY_BLOCKS}
+      tables={COMPANY_TABLES}
       metrics={metrics}
       series={series}
       suggestedLinks={[

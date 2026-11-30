@@ -1679,6 +1679,10 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<Guid?>("MediaAssetId")
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<List<Guid>>("MoreMediaAssetIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1687,6 +1691,13 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<string>("Note")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("PersonalCredentialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PersonalPhotoKey")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
 
                     b.Property<string>("Reference")
                         .HasMaxLength(100)
@@ -1703,6 +1714,8 @@ namespace Vexta.Api.Data.Migrations
                     b.HasIndex("EmployeeId");
 
                     b.HasIndex("MediaAssetId");
+
+                    b.HasIndex("PersonalCredentialId");
 
                     b.HasIndex("TenantId", "EmployeeId");
 
@@ -2918,6 +2931,10 @@ namespace Vexta.Api.Data.Migrations
                     b.Property<DateOnly?>("PostedOn")
                         .HasColumnType("date");
 
+                    b.Property<string>("Requirements")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -3186,6 +3203,50 @@ namespace Vexta.Api.Data.Migrations
                     b.HasIndex("SortOrder");
 
                     b.ToTable("Modules");
+                });
+
+            modelBuilder.Entity("Vexta.Api.Domain.PersonalCredential", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("EndedOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.PrimitiveCollection<List<Guid>>("PhotoMediaAssetIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("StartedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "SortOrder");
+
+                    b.ToTable("PersonalCredentials");
                 });
 
             modelBuilder.Entity("Vexta.Api.Domain.PersonalEducation", b =>
@@ -7177,6 +7238,17 @@ namespace Vexta.Api.Data.Migrations
                     b.Navigation("ParentModule");
                 });
 
+            modelBuilder.Entity("Vexta.Api.Domain.PersonalCredential", b =>
+                {
+                    b.HasOne("Vexta.Api.Domain.PersonalProfile", "Profile")
+                        .WithMany("Credentials")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Profile");
+                });
+
             modelBuilder.Entity("Vexta.Api.Domain.PersonalEducation", b =>
                 {
                     b.HasOne("Vexta.Api.Domain.PersonalProfile", "Profile")
@@ -8191,6 +8263,8 @@ namespace Vexta.Api.Data.Migrations
 
             modelBuilder.Entity("Vexta.Api.Domain.PersonalProfile", b =>
                 {
+                    b.Navigation("Credentials");
+
                     b.Navigation("Education");
 
                     b.Navigation("Experiences");

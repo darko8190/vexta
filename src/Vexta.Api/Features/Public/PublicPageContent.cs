@@ -286,6 +286,7 @@ public class PublicPageContent(VextaDbContext db, IR2StorageService storage)
                 j.Compensation,
                 j.ApplyTo,
                 j.Category,
+                j.Requirements,
                 ImageKey = j.ImageMediaAsset == null ? null : j.ImageMediaAsset.ObjectKey,
                 ImageName = j.ImageMediaAsset == null ? null : j.ImageMediaAsset.FileName,
                 HasForm = j.FormTemplateId != null && j.FormTemplate!.IsPublished,
@@ -329,7 +330,8 @@ public class PublicPageContent(VextaDbContext db, IR2StorageService storage)
             jobs.Add(new PublicJobDto(
                 row.Id, row.Title, row.Description, row.Location, row.EmploymentType,
                 row.Compensation, row.ApplyTo, row.HasForm, documents, row.CreatedAt, row.Category,
-                row.ImageKey is null ? null : await UrlOrNullAsync(row.ImageKey, row.ImageName!, ct)));
+                row.ImageKey is null ? null : await UrlOrNullAsync(row.ImageKey, row.ImageName!, ct),
+                Vexta.Api.Features.Hr.JobPostingsController.RequirementDtos(row.Requirements)));
         }
 
         return jobs;

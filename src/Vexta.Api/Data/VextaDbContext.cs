@@ -105,6 +105,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<PersonalProfile> PersonalProfiles => Set<PersonalProfile>();
     public DbSet<PersonalExperience> PersonalExperiences => Set<PersonalExperience>();
     public DbSet<PersonalEducation> PersonalEducation => Set<PersonalEducation>();
+    public DbSet<PersonalCredential> PersonalCredentials => Set<PersonalCredential>();
     public DbSet<JobPostingDocument> JobPostingDocuments => Set<JobPostingDocument>();
     public DbSet<ProjectTask> ProjectTasks => Set<ProjectTask>();
     public DbSet<Report> Reports => Set<Report>();
@@ -686,6 +687,8 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             // that a per-employee list cannot.
             e.HasIndex(c => new { c.TenantId, c.ExpiresOn });
             e.HasIndex(c => new { c.TenantId, c.EmployeeId });
+            e.HasIndex(c => c.PersonalCredentialId);
+            e.Property(c => c.PersonalPhotoKey).HasMaxLength(400);
             e.HasQueryFilter(c => c.TenantId == CurrentTenantId);
         });
 
@@ -1806,6 +1809,17 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
 
         builder.Entity<JobPosting>(e =>
         {
+            // A short list read with the posting and nowhere else, so one jsonb column.
+            e.Property(j => j.Requirements)
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    value => System.Text.Json.JsonSerializer.Serialize(value, (System.Text.Json.JsonSerializerOptions?)null),
+                    json => System.Text.Json.JsonSerializer.Deserialize<List<JobRequirement>>(json, (System.Text.Json.JsonSerializerOptions?)null) ?? new List<JobRequirement>(),
+                    new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<List<JobRequirement>>(
+                        (a, b) => System.Text.Json.JsonSerializer.Serialize(a, (System.Text.Json.JsonSerializerOptions?)null) == System.Text.Json.JsonSerializer.Serialize(b, (System.Text.Json.JsonSerializerOptions?)null),
+                        v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null).GetHashCode(),
+                        v => System.Text.Json.JsonSerializer.Deserialize<List<JobRequirement>>(System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null), (System.Text.Json.JsonSerializerOptions?)null)!));
+
             e.Property(j => j.Title).HasMaxLength(200);
             e.Property(j => j.Description).HasMaxLength(4000);
             e.Property(j => j.Location).HasMaxLength(200);
@@ -1896,6 +1910,17 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.Property(x => x.Program).HasMaxLength(200);
             e.Property(x => x.School).HasMaxLength(200);
             e.Property(x => x.Notes).HasMaxLength(1000);
+
+            e.HasIndex(x => new { x.UserId, x.SortOrder });
+        });
+
+        builder.Entity<PersonalCredential>(e =>
+        {
+            e.HasOne(x => x.Profile).WithMany(p => p.Credentials)
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Note).HasMaxLength(1000);
 
             e.HasIndex(x => new { x.UserId, x.SortOrder });
         });

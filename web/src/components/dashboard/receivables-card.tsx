@@ -63,7 +63,7 @@ export function ReceivablesCard({ data }: { data: DashboardReceivables }) {
               ))}
           </div>
 
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @2xl:grid-cols-4">
             {buckets.map((bucket) => (
               <div key={bucket.key}>
                 <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">

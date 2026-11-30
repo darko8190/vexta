@@ -17,6 +17,7 @@ import { employmentTypeLabels } from "@/lib/labels";
 import type { PublicPageStyleTokens } from "@/lib/public-page-style";
 import type { PageItemShape, PublicCompany, PublicJob, PublicProduct } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { JobRequirementsList } from "@/components/hr/job-requirements";
 
 const money = new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" });
 
@@ -649,6 +650,7 @@ function JobDialog({ slug, job, onClose }: { slug: string; job: PublicJob | null
             {job.description && (
               <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{job.description}</p>
             )}
+            <JobRequirementsList requirements={job.requirements} />
 
             {job.documents.length > 0 && (
               <ul className="flex flex-wrap gap-2">

@@ -6151,6 +6151,10 @@ namespace Vexta.Api.Data.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.PrimitiveCollection<List<string>>("Rights")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 

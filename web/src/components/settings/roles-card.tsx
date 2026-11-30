@@ -36,6 +36,31 @@ import { userRoleHints, userRoleLabels } from "@/lib/labels";
 import { ex } from "@/lib/placeholders";
 import { cn } from "@/lib/utils";
 
+type RightColumn = "voir" | "creer" | "modifier" | "supprimer";
+
+const RIGHT_COLUMNS: { key: RightColumn; label: string }[] = [
+  { key: "voir", label: "Voir" },
+  { key: "creer", label: "Créer" },
+  { key: "modifier", label: "Modifier" },
+  { key: "supprimer", label: "Supprimer" },
+];
+
+/** Views with nothing to create or change in them. */
+const READ_ONLY_VIEWS = ["/tableau-de-bord"];
+
+/** « Clients : créer, modifier » — what a role may do, view by view, for its row. */
+function rightsSummary(role: TenantRole) {
+  const parts = roleViewOptions()
+    .map((item) => {
+      const actions = RIGHT_COLUMNS.filter(
+        (column) => column.key !== "voir" && role.rights.includes(`${item.href}:${column.key}`),
+      ).map((column) => column.label.toLowerCase());
+      return actions.length ? `${item.label} : ${actions.join(", ")}` : null;
+    })
+    .filter(Boolean);
+  return parts.length ? parts.join(" · ") : "Consultation seulement";
+}
+
 /** What the employee's built-in role shows, besides their own tabs. Kept beside the options for the read-only rows. */
 const EMPLOYEE_DEFAULT_VIEWS = ["/equipements"];
 
@@ -82,9 +107,45 @@ function RoleDialog({
 }) {
   const save = useSaveTenantRole();
   const [name, setName] = useState(role?.name ?? "");
-  const [canManage, setCanManage] = useState(role?.canManage ?? false);
   const [views, setViews] = useState<string[]>(role?.views ?? EMPLOYEE_DEFAULT_VIEWS);
+  const [rights, setRights] = useState<string[]>(role?.rights ?? []);
   const options = roleViewOptions();
+
+  /** Ticking a right shows the view; hiding the view takes its rights away. */
+  function toggle(href: string, key: RightColumn, on: boolean) {
+    if (key === "voir") {
+      setViews(on ? [...new Set([...views, href])] : views.filter((view) => view !== href));
+      if (!on) setRights(rights.filter((right) => !right.startsWith(`${href}:`)));
+      return;
+    }
+    const right = `${href}:${key}`;
+    setRights(on ? [...new Set([...rights, right])] : rights.filter((candidate) => candidate !== right));
+    if (on && !views.includes(href)) setViews([...views, href]);
+  }
+
+  function applicable(key: RightColumn) {
+    return options.filter((item) => key === "voir" || !READ_ONLY_VIEWS.includes(item.href));
+  }
+
+  function columnState(key: RightColumn): "tout" | "partiel" | "rien" {
+    const items = applicable(key);
+    const on = items.filter((item) =>
+      key === "voir" ? views.includes(item.href) : rights.includes(`${item.href}:${key}`),
+    ).length;
+    return on === 0 ? "rien" : on === items.length ? "tout" : "partiel";
+  }
+
+  function toggleColumn(key: RightColumn, on: boolean) {
+    const hrefs = applicable(key).map((item) => item.href);
+    if (key === "voir") {
+      setViews(on ? [...new Set([...views, ...hrefs])] : views.filter((view) => !hrefs.includes(view)));
+      if (!on) setRights([]);
+      return;
+    }
+    const column = hrefs.map((href) => `${href}:${key}`);
+    setRights(on ? [...new Set([...rights, ...column])] : rights.filter((right) => !column.includes(right)));
+    if (on) setViews([...new Set([...views, ...hrefs])]);
+  }
 
   async function submit() {
     if (!name.trim()) {
@@ -92,7 +153,7 @@ function RoleDialog({
       return;
     }
     try {
-      await save.mutateAsync({ id: role?.id, values: { name: name.trim(), canManage, views } });
+      await save.mutateAsync({ id: role?.id, values: { name: name.trim(), canManage: rights.length > 0, views, rights } });
       toast.success(role ? "Rôle enregistré." : "Rôle ajouté.");
       onOpenChange(false);
     } catch (error) {
@@ -102,7 +163,7 @@ function RoleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-xl">
+      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{role ? "Modifier le rôle" : "Nouveau rôle"}</DialogTitle>
           <DialogDescription>
@@ -117,47 +178,68 @@ function RoleDialog({
           </Field>
 
           <Field>
-            <FieldLabel>Vues</FieldLabel>
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {options.map((item) => {
-                const Icon = item.icon;
-                const checked = views.includes(item.href);
-                return (
-                  <li key={item.href}>
-                    <label
-                      className={cn(
-                        "flex items-center gap-2 rounded-md border px-2.5 py-2 text-sm",
-                        checked ? "border-primary bg-primary/5" : "border-border",
-                      )}
-                    >
-                      <Checkbox
-                        checked={checked}
-                        onCheckedChange={(value) =>
-                          setViews(value === true ? [...views, item.href] : views.filter((href) => href !== item.href))
-                        }
-                      />
-                      <Icon className="size-4 text-muted-foreground" aria-hidden />
-                      {item.label}
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-          </Field>
-
-          <Field>
-            <FieldLabel>Droits</FieldLabel>
-            <label className="flex items-start gap-2 text-sm">
-              <Checkbox checked={canManage} onCheckedChange={(value) => setCanManage(value === true)} className="mt-0.5" />
-              <span>
-                <span className="font-medium text-foreground">Créer, modifier et supprimer</span>
-                <span className="block text-muted-foreground">
-                  Les clients, projets, soumissions, factures et le reste, et répondre aux congés,
-                  comme un chargé de projet. Sans cette case, ses employés consultent seulement, comme un employé.
-                </span>
-              </span>
-            </label>
-            <FieldDescription>Les employés, les paramètres et le forfait restent à l&apos;administrateur.</FieldDescription>
+            <FieldLabel>Vues et droits</FieldLabel>
+            <FieldDescription>
+              Cochez ce que le rôle voit dans le menu, puis ce qu&apos;il peut y faire. Sans droit, la vue
+              se consulte seulement.
+            </FieldDescription>
+            <div className="overflow-x-auto rounded-lg border border-border">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/40 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-2.5 py-2 text-left font-medium">Vue</th>
+                    {RIGHT_COLUMNS.map((column) => (
+                      <th key={column.key} className="w-20 px-1 py-2 text-center font-medium">
+                        <label className="flex flex-col items-center gap-1">
+                          {column.label}
+                          <Checkbox
+                            aria-label={`${column.label} : toutes les vues`}
+                            checked={columnState(column.key) === "tout"}
+                            onCheckedChange={(value) => toggleColumn(column.key, value === true)}
+                          />
+                        </label>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {options.map((item) => {
+                    const Icon = item.icon;
+                    const shown = views.includes(item.href);
+                    return (
+                      <tr key={item.href} className={cn(shown && "bg-primary/5")}>
+                        <td className="px-2.5 py-1.5">
+                          <span className="flex items-center gap-2 text-foreground">
+                            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                            {item.label}
+                          </span>
+                        </td>
+                        {RIGHT_COLUMNS.map((column) => {
+                          if (column.key !== "voir" && READ_ONLY_VIEWS.includes(item.href)) {
+                            return <td key={column.key} className="text-center text-muted-foreground">—</td>;
+                          }
+                          const checked =
+                            column.key === "voir" ? shown : rights.includes(`${item.href}:${column.key}`);
+                          return (
+                            <td key={column.key} className="py-1.5 text-center">
+                              <Checkbox
+                                aria-label={`${item.label} : ${column.label}`}
+                                checked={checked}
+                                onCheckedChange={(value) => toggle(item.href, column.key, value === true)}
+                              />
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <FieldDescription>
+              Ses propres bons de travail, heures, notes et dépenses restent permis dans tous les cas. Les
+              employés, les paramètres et le forfait restent à l&apos;administrateur.
+            </FieldDescription>
           </Field>
         </div>
         <DialogFooter>
@@ -222,12 +304,13 @@ export function RolesCard() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium text-foreground">{role.name}</span>
-                    <Badge variant="secondary">{role.canManage ? "Crée et modifie" : "Consulte"}</Badge>
+                    <Badge variant="secondary">{role.rights.length ? "Droits par vue" : "Consulte"}</Badge>
                     <span className="text-xs text-muted-foreground">
                       {role.employeeCount} employé{role.employeeCount > 1 ? "s" : ""}
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">Vues : {viewLabels(role.views)}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Droits : {rightsSummary(role)}</p>
                 </div>
                 <Button size="icon-sm" variant="ghost" aria-label={`Modifier ${role.name}`} onClick={() => setDialog({ role })}>
                   <Pencil />

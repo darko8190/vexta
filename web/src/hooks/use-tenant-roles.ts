@@ -8,6 +8,8 @@ export interface TenantRole {
   name: string;
   canManage: boolean;
   views: string[];
+  /** "/clients:creer", "/clients:modifier", "/clients:supprimer". */
+  rights: string[];
   employeeCount: number;
 }
 
@@ -15,6 +17,8 @@ export interface SaveTenantRoleValues {
   name: string;
   canManage: boolean;
   views: string[];
+  /** "/clients:creer", "/clients:modifier", "/clients:supprimer". */
+  rights: string[];
 }
 
 /** The menu of the person signed in, when their role is one the company made. */
@@ -22,6 +26,7 @@ export interface MyTenantRole {
   id: string | null;
   name: string | null;
   views: string[] | null;
+  rights?: string[] | null;
 }
 
 export interface LeaveSettings {

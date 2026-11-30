@@ -453,7 +453,7 @@ export const guideSteps: GuideStep[] = [
     title: "Rôles",
     question: "Avez-vous besoin d'un rôle autre qu'administrateur, chargé de projet ou employé ?",
     explain:
-      "Un rôle choisit ce que ses employés voient dans le menu et s'ils peuvent créer, modifier et supprimer. Les trois rôles par défaut ne se modifient pas. Donnez ensuite le rôle à vos employés dans leur fiche.",
+      "Un rôle choisit les vues que ses employés voient dans le menu et, pour chacune, s'ils peuvent y créer, modifier ou supprimer. Les trois rôles par défaut ne se modifient pas. Donnez ensuite le rôle à vos employés dans leur fiche.",
     ask: { yes: "Oui", no: "Non", noNote: "Vous pourrez en créer plus tard dans Paramètres › Employés et rôles." },
     render: () => <RolesCard />,
   },

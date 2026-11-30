@@ -22,6 +22,7 @@ import {
   StickyNote,
   Trash2,
   X,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -188,6 +189,8 @@ export function CustomWidgets({
   const [draft, setDraft] = useState<BoardItem[] | null>(null);
   const [dialog, setDialog] = useState<{ item?: BoardItem } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
+  // Back to the page's own sections: saved as an empty board, so the defaults keep following the page.
+  const [reset, setReset] = useState(false);
 
   const saved = boardFrom(data ?? [], blocks);
   const board = editing ? (draft ?? saved) : saved;
@@ -199,7 +202,16 @@ export function CustomWidgets({
     board.some((item) => item.kind === "Bloc" && item.settings.block === block.key && item.settings.hidden),
   );
 
-  const update = (change: (items: BoardItem[]) => BoardItem[]) => setDraft(change(draft ?? saved));
+  const update = (change: (items: BoardItem[]) => BoardItem[]) => {
+    setReset(false);
+    setDraft(change(draft ?? saved));
+  };
+
+  function resetToDefault() {
+    setDraft(blocks.map(blockItem));
+    setReset(true);
+    toast.info("Disposition par défaut. Appuyez sur « Terminer » pour la garder, ou « Annuler ».");
+  }
 
   function move(uid: string, toUid: string) {
     if (uid === toUid) return;
@@ -259,6 +271,7 @@ export function CustomWidgets({
 
   function stop() {
     setDraft(null);
+    setReset(false);
     setDialog(null);
     onEditingChange(false);
   }
@@ -270,7 +283,7 @@ export function CustomWidgets({
     }
     try {
       await saveBoard.mutateAsync(
-        draft.map(({ id, kind, title, settings, size }) => ({ id, kind, title, settings, size })),
+        reset ? [] : draft.map(({ id, kind, title, settings, size }) => ({ id, kind, title, settings, size })),
       );
       toast.success("Tableau de bord enregistré.");
       stop();
@@ -293,6 +306,10 @@ export function CustomWidgets({
             <Button size="sm" variant="outline" onClick={() => setDialog({})}>
               <Plus />
               Ajouter un widget
+            </Button>
+            <Button size="sm" variant="outline" onClick={resetToDefault} disabled={saveBoard.isPending}>
+              <RotateCcw />
+              Par défaut
             </Button>
             <Button size="sm" variant="ghost" onClick={stop} disabled={saveBoard.isPending}>
               Annuler

@@ -1,8 +1,7 @@
 "use client";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useState } from "react";
-import { Check, Copy, KeyRound, Plus, Trash2 } from "lucide-react";
+import { Check, Copy, ExternalLink, KeyRound, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,7 +30,7 @@ function CopyField({ label, value, id }: { label: string; value: string; id: str
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <div className="flex gap-2">
+      <div className="flex min-w-0 gap-2">
         <Input id={id} readOnly value={value} className="font-mono text-xs" onFocus={(e) => e.target.select()} />
         <Button
           type="button"
@@ -168,7 +167,7 @@ export function McpKeysCard() {
           </DialogHeader>
 
           {secret ? (
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               <CopyField id="mcp-secret" label="Clé" value={secret} />
               {endpoint && <McpSetupGuide endpoint={endpoint} secret={secret} />}
             </div>
@@ -221,55 +220,100 @@ export function McpKeysCard() {
   );
 }
 
+/** Copies, then says so, and does not fail loudly where the browser refuses. */
+async function copyText(value: string, message: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast.success(message);
+  } catch {
+    toast.error("Impossible de copier. Sélectionnez le texte et copiez-le vous-même.");
+  }
+}
+
+interface AppGuide {
+  value: string;
+  label: string;
+  steps: string;
+  /** What the main button does: open an install link, or copy then open a settings page. */
+  action?: { label: string; href?: string; copy?: string; copied?: string; open?: string };
+  copy?: string;
+  code?: string;
+}
+
 /**
- * How to plug the key into each assistant. Most take the address and the key in a header;
- * ChatGPT and the others that cannot send a header take the address with the key in it, set
- * to no authentication — that address is then the secret.
+ * How to plug the key into each assistant. Cursor and VS Code take an install link that adds
+ * the server by themselves; ChatGPT and Claude have none, so the button copies the address with
+ * the key in it and opens the page where it is pasted — that address is then the secret.
  */
 function McpSetupGuide({ endpoint, secret }: { endpoint: string; secret: string }) {
   const header = `Bearer ${secret}`;
   const keyedUrl = `${endpoint.replace(/\/$/, "")}/${secret}`;
-  const guides: { value: string; label: string; steps: string; code?: string; copy?: string }[] = [
+  const headers = { Authorization: header };
+  const cursorLink = `cursor://anysphere.cursor-deeplink/mcp/install?name=vexta&config=${encodeURIComponent(
+    btoa(JSON.stringify({ url: endpoint, headers })),
+  )}`;
+  const vscodeLink = `vscode:mcp/install?${encodeURIComponent(
+    JSON.stringify({ name: "vexta", type: "http", url: endpoint, headers }),
+  )}`;
+  const claudeCode = `claude mcp add --transport http vexta ${endpoint} --header "Authorization: ${header}"`;
+
+  const guides: AppGuide[] = [
+    {
+      value: "claude",
+      label: "Claude",
+      steps:
+        "Le bouton copie l'adresse et ouvre les connecteurs de Claude. Choisissez « Ajouter un connecteur personnalisé », nommez-le Vexta et collez l'adresse. Il sera offert dans Claude sur le Web, l'application de bureau et le téléphone.",
+      action: {
+        label: "Ouvrir Claude",
+        copy: keyedUrl,
+        copied: "Adresse copiée. Collez-la dans le connecteur.",
+        open: "https://claude.ai/settings/connectors",
+      },
+      copy: keyedUrl,
+    },
     {
       value: "chatgpt",
       label: "ChatGPT",
       steps:
-        "Dans ChatGPT, ouvrez les réglages des connecteurs (mode développeur), créez un connecteur MCP, collez l'adresse ci-dessous et choisissez « Aucune authentification ». L'adresse contient la clé : gardez-la secrète.",
+        "Le bouton copie l'adresse et ouvre les réglages de ChatGPT. Dans Applications et connecteurs, activez le mode développeur, créez un connecteur, collez l'adresse et choisissez « Aucune authentification ».",
+      action: {
+        label: "Ouvrir ChatGPT",
+        copy: keyedUrl,
+        copied: "Adresse copiée. Collez-la dans le connecteur.",
+        open: "https://chatgpt.com/#settings/Connectors",
+      },
       copy: keyedUrl,
     },
     {
       value: "claude-code",
       label: "Claude Code",
-      steps: "Dans un terminal :",
-      code: `claude mcp add --transport http vexta ${endpoint} --header "Authorization: ${header}"`,
-    },
-    {
-      value: "claude-desktop",
-      label: "Claude Desktop",
-      steps: "Dans le fichier de configuration de Claude Desktop (claude_desktop_config.json) :",
-      code: JSON.stringify(
-        { mcpServers: { vexta: { command: "npx", args: ["mcp-remote", endpoint, "--header", `Authorization:${header}`] } } },
-        null,
-        2,
-      ),
+      steps: "Collez cette commande dans un terminal :",
+      action: { label: "Copier la commande", copy: claudeCode, copied: "Commande copiée." },
+      code: claudeCode,
     },
     {
       value: "cursor",
-      label: "Cursor / Windsurf",
-      steps: "Dans mcp.json :",
-      code: JSON.stringify({ mcpServers: { vexta: { url: endpoint, headers: { Authorization: header } } } }, null, 2),
+      label: "Cursor",
+      steps: "Le bouton ouvre Cursor, qui propose d'ajouter le serveur Vexta. Il ne reste qu'à confirmer.",
+      action: { label: "Ajouter à Cursor", href: cursorLink },
     },
     {
       value: "vscode",
       label: "VS Code",
-      steps: "Dans .vscode/mcp.json :",
-      code: JSON.stringify({ servers: { vexta: { type: "http", url: endpoint, headers: { Authorization: header } } } }, null, 2),
+      steps: "Le bouton ouvre VS Code, qui affiche le serveur Vexta à installer. Il ne reste qu'à confirmer.",
+      action: { label: "Ajouter à VS Code", href: vscodeLink },
+    },
+    {
+      value: "windsurf",
+      label: "Windsurf",
+      steps: "Dans mcp_config.json :",
+      code: JSON.stringify({ mcpServers: { vexta: { serverUrl: endpoint, headers } } }, null, 2),
     },
     {
       value: "gemini",
       label: "Gemini CLI",
       steps: "Dans ~/.gemini/settings.json :",
-      code: JSON.stringify({ mcpServers: { vexta: { httpUrl: endpoint, headers: { Authorization: header } } } }, null, 2),
+      code: JSON.stringify({ mcpServers: { vexta: { httpUrl: endpoint, headers } } }, null, 2),
     },
     {
       value: "autre",
@@ -280,29 +324,58 @@ function McpSetupGuide({ endpoint, secret }: { endpoint: string; secret: string 
     },
   ];
 
+  const [chosen, setChosen] = useState(guides[0].value);
+  const guide = guides.find((candidate) => candidate.value === chosen) ?? guides[0];
+
+  function runAction() {
+    const action = guide.action;
+    if (!action || action.href) return;
+    // Opened first, in the click itself, or the browser takes it for a pop-up and blocks it.
+    if (action.open) window.open(action.open, "_blank", "noopener");
+    if (action.copy) void copyText(action.copy, action.copied ?? "Copié.");
+  }
+
   return (
-    <Field>
+    <Field className="min-w-0">
       <FieldLabel>Brancher la clé</FieldLabel>
-      <Tabs defaultValue="chatgpt">
-        <div className="-mx-1 overflow-x-auto px-1">
-          <TabsList>
-            {guides.map((guide) => (
-              <TabsTrigger key={guide.value} value={guide.value} className="px-2 text-xs">
-                {guide.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
-        {guides.map((guide) => (
-          <TabsContent key={guide.value} value={guide.value} className="space-y-2">
-            <FieldDescription>{guide.steps}</FieldDescription>
-            {guide.copy && <CopyField id={`mcp-${guide.value}`} label="Adresse avec la clé" value={guide.copy} />}
-            {guide.code && (
-              <pre className="max-h-48 overflow-auto rounded-lg border border-border bg-muted/40 p-3 text-xs">{guide.code}</pre>
-            )}
-          </TabsContent>
+      <div role="radiogroup" aria-label="Application" className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        {guides.map((candidate) => (
+          <Button
+            key={candidate.value}
+            type="button"
+            role="radio"
+            aria-checked={candidate.value === chosen}
+            size="sm"
+            variant={candidate.value === chosen ? "secondary" : "outline"}
+            className={candidate.value === chosen ? "ring-1 ring-primary/50" : undefined}
+            onClick={() => setChosen(candidate.value)}
+          >
+            {candidate.label}
+          </Button>
         ))}
-      </Tabs>
+      </div>
+
+      <div className="min-w-0 space-y-3 rounded-lg border border-border p-3">
+        <FieldDescription>{guide.steps}</FieldDescription>
+        {guide.action &&
+          (guide.action.href ? (
+            <Button render={<a href={guide.action.href} />} nativeButton={false}>
+              <ExternalLink />
+              {guide.action.label}
+            </Button>
+          ) : (
+            <Button type="button" onClick={runAction}>
+              {guide.action.open ? <ExternalLink /> : <Copy />}
+              {guide.action.label}
+            </Button>
+          ))}
+        {guide.copy && <CopyField id={`mcp-${guide.value}`} label="Adresse avec la clé" value={guide.copy} />}
+        {guide.code && (
+          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-border bg-muted/40 p-3 text-xs">
+            {guide.code}
+          </pre>
+        )}
+      </div>
     </Field>
   );
 }

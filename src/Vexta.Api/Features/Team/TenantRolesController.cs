@@ -8,12 +8,13 @@ using Vexta.Api.Domain;
 
 namespace Vexta.Api.Features.Team;
 
-public record TenantRoleDto(Guid Id, string Name, bool CanManage, List<string> Views, int EmployeeCount);
+public record TenantRoleDto(Guid Id, string Name, bool CanManage, List<string> Views, List<string> Rights, int EmployeeCount);
 
-public record SaveTenantRoleRequest(string Name, bool CanManage, List<string>? Views);
+/// <param name="Rights">"/clients:creer" and the like. Null: every right on every view when CanManage, none otherwise.</param>
+public record SaveTenantRoleRequest(string Name, bool CanManage, List<string>? Views, List<string>? Rights = null);
 
 /// <summary>The menu of the person signed in, when their role is one the company made. Null views: the role's defaults apply.</summary>
-public record MyTenantRoleDto(Guid? Id, string? Name, List<string>? Views);
+public record MyTenantRoleDto(Guid? Id, string? Name, List<string>? Views, List<string>? Rights = null);
 
 /// <summary>
 /// The roles a company makes for itself (Paramètres › Employés et rôles). Only the owner
@@ -50,7 +51,7 @@ public class TenantRolesController(VextaDbContext db, ICurrentUserService curren
             .FirstOrDefaultAsync(ct);
         return Ok(role is null
             ? new MyTenantRoleDto(null, null, null)
-            : new MyTenantRoleDto(role.Id, role.Name, role.Views));
+            : new MyTenantRoleDto(role.Id, role.Name, role.Views, role.Rights));
     }
 
     [HttpPost]
@@ -124,8 +125,16 @@ public class TenantRolesController(VextaDbContext db, ICurrentUserService curren
 
     private static void Apply(TenantRole role, SaveTenantRoleRequest request)
     {
-        role.BaseRole = request.CanManage ? UserRole.ProjectManager : UserRole.TenantUser;
         role.Views = (request.Views ?? []).Select(v => v.Trim()).Where(v => v.Length > 0).Distinct().ToList();
+        var rights = request.Rights
+            ?? (request.CanManage ? role.Views.SelectMany(v => ViewRightsFilter.Actions.Select(a => $"{v}:{a}")).ToList() : []);
+        // A right on a view the role does not show would be a door with no handle: dropped.
+        role.Rights = rights
+            .Select(r => r.Trim())
+            .Where(r => r.Split(':') is [var view, var action] && role.Views.Contains(view) && ViewRightsFilter.Actions.Contains(action))
+            .Distinct()
+            .ToList();
+        role.BaseRole = role.Rights.Count > 0 ? UserRole.ProjectManager : UserRole.TenantUser;
     }
 
     private static string? Problem(SaveTenantRoleRequest request)
@@ -136,9 +145,10 @@ public class TenantRolesController(VextaDbContext db, ICurrentUserService curren
         if (reserved.Contains(request.Name.Trim().ToLowerInvariant())) return "Ce nom est celui d'un rôle par défaut.";
         if (request.Views is { Count: > 60 }) return "Trop de vues.";
         if (request.Views?.Any(v => !v.StartsWith('/') || v.Length > 100) == true) return "Une vue est illisible.";
+        if (request.Rights is { Count: > 200 }) return "Trop de droits.";
         return null;
     }
 
     private static TenantRoleDto ToDto(TenantRole role, int count) =>
-        new(role.Id, role.Name, role.BaseRole == UserRole.ProjectManager, role.Views, count);
+        new(role.Id, role.Name, role.BaseRole == UserRole.ProjectManager, role.Views, role.Rights, count);
 }

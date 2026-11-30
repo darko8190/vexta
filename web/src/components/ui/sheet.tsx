@@ -116,6 +116,10 @@ function NestedSheet({ children }: { children: React.ReactNode }) {
   return <SheetDepth.Provider value={Math.max(depth, 1)}>{children}</SheetDepth.Provider>
 }
 
+/** A page form that uses the whole window: the header, the fields and the buttons edge to edge. */
+const WIDE_PAGE =
+  "[&>[data-slot=sheet-header]]:max-w-none xl:[&>[data-slot=sheet-header]]:max-w-none [&>[data-slot=sheet-footer]]:max-w-none xl:[&>[data-slot=sheet-footer]]:max-w-none [&>*:not([data-slot])]:px-4 xl:[&>*:not([data-slot])]:px-4"
+
 /** A width the caller set for the old slide-over. Meaningless on a full page, so dropped there. */
 const WIDTH_CLASS = /^(?:[a-z0-9-]+:)*(?:max-w|w)-/
 
@@ -124,6 +128,7 @@ function SheetContent({
   children,
   side = "right",
   layout,
+  wide = false,
   showCloseButton = true,
   ...props
 }: SheetPrimitive.Popup.Props & {
@@ -133,6 +138,8 @@ function SheetContent({
    * slide-over that is not a form (the assistant). Worked out from the nesting when omitted.
    */
   layout?: "page" | "dialog" | "panel"
+  /** On a full page: the whole width of the window rather than one centred column. */
+  wide?: boolean
   showCloseButton?: boolean
 }) {
   const depth = React.useContext(SheetDepth)
@@ -191,12 +198,15 @@ function SheetContent({
         data-slot="sheet-content"
         data-side={side}
         data-layout={resolved}
-        className={cn(layoutClasses, callerClasses)}
+        className={cn(layoutClasses, resolved === "page" && wide && WIDE_PAGE, callerClasses)}
         {...props}
       >
         {/* A form on its own page reads like a page: a way back, at the top. */}
         {resolved === "page" && (
-          <div data-slot="sheet-back" className="mx-auto w-full max-w-3xl px-4 pt-4 xl:max-w-6xl">
+          <div
+            data-slot="sheet-back"
+            className={cn("mx-auto w-full max-w-3xl px-4 pt-4 xl:max-w-6xl", wide && "max-w-none xl:max-w-none")}
+          >
             <SheetPrimitive.Close
               render={
                 <button

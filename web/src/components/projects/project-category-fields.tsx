@@ -82,7 +82,7 @@ export function ProjectCategoryFields({
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <Field>
         <FieldLabel htmlFor="project-category">Catégorie</FieldLabel>
         <div className="flex gap-2">
@@ -96,7 +96,7 @@ export function ProjectCategoryFields({
               setAddingSubCategory(false);
             }}
           >
-            <SelectTrigger id="project-category" className="w-full">
+            <SelectTrigger id="project-category" className="w-full min-w-0">
               <SelectValue>
                 {(id: string) =>
                   !id
@@ -165,7 +165,7 @@ export function ProjectCategoryFields({
             disabled={disabled || !categoryId}
             onValueChange={(value: string | null) => onSubCategoryChange(!value || value === NONE ? "" : value)}
           >
-            <SelectTrigger id="project-subcategory" className="w-full">
+            <SelectTrigger id="project-subcategory" className="w-full min-w-0">
               <SelectValue>
                 {(id: string) =>
                   !id

@@ -450,6 +450,12 @@ export function ProjectFormSheet({
     queryKey: ["price-policies"],
     queryFn: () => api.get<PricePolicy[]>("price-policies"),
   });
+  // A new project starts on the company's default policy, shown by name and still changeable.
+  const defaultPolicyId = policies?.find((policy) => policy.isDefault)?.id;
+  useEffect(() => {
+    if (!open || project || !defaultPolicyId) return;
+    if (!form.getValues("pricePolicyId")) form.setValue("pricePolicyId", defaultPolicyId);
+  }, [open, project, defaultPolicyId, form]);
 
   const { data: clientRecord } = useClientQuery(clientId || undefined);
   const { data: clientContacts } = useClientContactsQuery(clientId);
@@ -528,7 +534,7 @@ export function ProjectFormSheet({
         onOpenChange(next);
       }}
     >
-      <SheetContent className="sm:max-w-md lg:max-w-6xl">
+      <SheetContent wide>
         <SheetHeader>
           <SheetTitle>{isEditing ? "Modifier le projet" : "Nouveau projet"}</SheetTitle>
           <SheetDescription>
@@ -562,8 +568,8 @@ export function ProjectFormSheet({
           onSubmit={form.handleSubmit(onSubmit)}
           noValidate
         >
-          <div className="grid gap-8 lg:grid-cols-3 lg:gap-6">
-            <FieldGroup>
+          <div className="grid gap-8 lg:grid-cols-2 lg:gap-6 xl:grid-cols-4 xl:gap-0 xl:divide-x xl:divide-border">
+            <FieldGroup className="xl:px-6 xl:first:pl-0 xl:last:pr-0">
               <h3 className="text-sm font-semibold text-foreground lg:sr-only">Client et lieu</h3>
             <fieldset disabled={billed} className="contents">
             <Controller
@@ -716,7 +722,7 @@ export function ProjectFormSheet({
               />
             )}
             </FieldGroup>
-            <FieldGroup>
+            <FieldGroup className="xl:px-6 xl:first:pl-0 xl:last:pr-0">
               <h3 className="text-sm font-semibold text-foreground lg:sr-only">Projet</h3>
             <Controller
               name="poNumber"
@@ -857,6 +863,9 @@ export function ProjectFormSheet({
                 </Field>
               )}
             />
+            </FieldGroup>
+            <FieldGroup className="xl:px-6 xl:first:pl-0 xl:last:pr-0">
+              <h3 className="text-sm font-semibold text-foreground lg:sr-only">Coûts et réglages</h3>
             <Controller
               name="estimate"
               control={form.control}
@@ -1109,7 +1118,7 @@ export function ProjectFormSheet({
               )}
             </div>
             </FieldGroup>
-            <FieldGroup>
+            <FieldGroup className="xl:px-6 xl:first:pl-0 xl:last:pr-0">
               <h3 className="text-sm font-semibold text-foreground lg:sr-only">Travail</h3>
             <Controller
               name="responsibleEmployeeId"

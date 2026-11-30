@@ -105,6 +105,7 @@ export function PublicFormDialog({ slug, form }: { slug: string; form: PublicPag
                   field={field}
                   value={answers[field.id] ?? ""}
                   onChange={(value) => fill.setAnswer(field.id, value)}
+                assets={fill.assets}
                   invalid={false}
                 />
               ))}

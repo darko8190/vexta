@@ -13,8 +13,13 @@ namespace Vexta.Api.Features.Branding;
 [ApiController]
 [Route("api/branding")]
 [AllowAnonymous]
-public class BrandingController(IBrandingService branding) : ControllerBase
+public class BrandingController(IBrandingService branding, IPlatformSettingsService settings) : ControllerBase
 {
+    /// <summary>The site's default colour, or null for Vexta's own blue.</summary>
+    [HttpGet("couleur")]
+    public async Task<ActionResult<BrandColorDto>> Color(CancellationToken ct) =>
+        Ok(new BrandColorDto(await settings.GetAsync(PlatformSettingKeys.BrandColor, ct)));
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<BrandingSlotDto>>> Manifest(CancellationToken ct)
     {

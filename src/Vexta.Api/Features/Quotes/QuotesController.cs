@@ -425,8 +425,19 @@ public class QuotesController(
         var answers = await db.FormAnswers.AsNoTracking()
             .Where(a => a.SubmissionId == submissionId)
             .OrderBy(a => a.SortOrder)
-            .Select(a => new { a.Label, a.Type, a.Value, a.MediaAssetId })
+            .Select(a => new { a.Label, a.Type, a.Value, a.MediaAssetId, a.ClientAssetId })
             .ToListAsync(ct);
+
+        // The asset the request was about, still on this client's file.
+        Guid? assetId = null;
+        foreach (var answer in answers.Where(a => a.ClientAssetId != null))
+        {
+            if (await db.ClientAssets.AnyAsync(a => a.Id == answer.ClientAssetId && a.ClientId == client.Id, ct))
+            {
+                assetId = answer.ClientAssetId;
+                break;
+            }
+        }
 
         // The first long answer is the work described — the base form asks for it first.
         var work = answers.FirstOrDefault(a => a.Type == FormFieldType.TexteLong && !string.IsNullOrWhiteSpace(a.Value))?.Value?.Trim();
@@ -450,6 +461,7 @@ public class QuotesController(
             TenantId = tenantId,
             Number = await NextNumberAsync(tenantId),
             ClientId = client.Id,
+            ClientAssetId = assetId,
             IsTaxExempt = client.IsTaxExempt,
             Status = QuoteStatus.Brouillon,
             IssuedOn = BusinessDay.Today,

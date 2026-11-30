@@ -63,7 +63,14 @@ public enum FormFieldType
     /// application. The answer keeps the file's name as its text and points at the asset, so a
     /// submission still says what was attached after the file itself is deleted.
     /// </summary>
-    Fichier = 9
+    Fichier = 9,
+
+    /// <summary>
+    /// One of the client's own assets, picked by the person filling the form from those on their
+    /// file. The answer keeps the asset's name as its text and points at the asset, so a quote
+    /// made from the request is for that truck.
+    /// </summary>
+    ActifClient = 10
 }
 
 /// <summary>
@@ -103,7 +110,8 @@ public enum FormFieldTarget
     AdresseComplement = 16,
     AdresseVille = 17,
     AdresseProvince = 18,
-    AdresseCodePostal = 19
+    AdresseCodePostal = 19,
+    AdressePays = 20
 }
 
 /// <summary>What happens once a form comes back.</summary>
@@ -366,6 +374,9 @@ public class FormAnswer
     /// </summary>
     public Guid? MediaAssetId { get; set; }
     public MediaAsset? MediaAsset { get; set; }
+
+    /// <summary>The client's asset, for an ActifClient answer. Not a key: the answer outlives it.</summary>
+    public Guid? ClientAssetId { get; set; }
 
     public int SortOrder { get; set; }
 }

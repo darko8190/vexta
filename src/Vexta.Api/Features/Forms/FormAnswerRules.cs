@@ -81,6 +81,11 @@ public static class FormAnswerRules
                 // check here beyond the answer being present, which is handled above.
                 break;
 
+            case FormFieldType.ActifClient:
+                // Whose asset it is is checked where the client is known; here, only its shape.
+                if (!Guid.TryParse(answer, out _)) return $"« {field.Label} » attend un actif de la liste.";
+                break;
+
             case FormFieldType.OuiNon:
                 if (!answer.Equals("Oui", StringComparison.OrdinalIgnoreCase)
                     && !answer.Equals("Non", StringComparison.OrdinalIgnoreCase))

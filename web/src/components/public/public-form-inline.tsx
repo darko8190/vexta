@@ -84,6 +84,7 @@ export function PublicFormInline({
                 field={field}
                 value={answers[field.id] ?? ""}
                 onChange={(value) => fill.setAnswer(field.id, value)}
+                assets={fill.assets}
                 invalid={false}
               />
             ))}

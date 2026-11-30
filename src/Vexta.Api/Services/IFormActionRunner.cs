@@ -281,7 +281,7 @@ public class FormActionRunner(
                 City = Value(FormFieldTarget.AdresseVille) ?? "",
                 Province = Value(FormFieldTarget.AdresseProvince),
                 PostalCode = Value(FormFieldTarget.AdresseCodePostal)?.ToUpperInvariant() ?? "",
-                Country = "Canada"
+                Country = Value(FormFieldTarget.AdressePays) ?? "Canada"
             });
         }
 

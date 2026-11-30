@@ -44,29 +44,55 @@ export function BrandColorCard({ profile }: { profile: CompanyProfile }) {
   const save = useSaveCompanyProfile();
   const { refresh } = useAuth();
 
-  const [color, setColor] = useState<string>(profile.brandColor ?? "#0982CE");
+  return (
+    <ColorCard
+      value={profile.brandColor}
+      pending={save.isPending}
+      description="Vos boutons, vos liens et le bandeau de vos factures PDF prennent cette couleur."
+      onSave={async (next) => {
+        // The whole profile goes up: this endpoint saves the company's card, and sending only the
+        // colour would blank the name.
+        await save.mutateAsync({
+          name: profile.name,
+          description: profile.description,
+          contactEmail: profile.contactEmail,
+          phone: profile.phone,
+          businessNumber: profile.businessNumber,
+          brandColor: next,
+        });
+        // The colour travels in the session, so the application repaints only once the session
+        // has been read again.
+        await refresh();
+      }}
+    />
+  );
+}
+
+/**
+ * The picker itself, for a company's colour and for the site's default one: presets, a picker,
+ * the code, and the real stylesheet as preview.
+ */
+export function ColorCard({
+  value,
+  pending,
+  description,
+  onSave,
+}: {
+  value: string | null | undefined;
+  pending: boolean;
+  description: string;
+  onSave: (next: string | null) => Promise<void>;
+}) {
+  const [color, setColor] = useState<string>(value ?? "#0982CE");
   const [typed, setTyped] = useState<string | null>(null);
 
   const chosen = normalizeHex(color);
-  const current = normalizeHex(profile.brandColor);
+  const current = normalizeHex(value);
   const dirty = chosen !== current;
 
   async function persist(next: string | null) {
     try {
-      // The whole profile goes up: this endpoint saves the company's card, and sending only the
-      // colour would blank the name.
-      await save.mutateAsync({
-        name: profile.name,
-        description: profile.description,
-        contactEmail: profile.contactEmail,
-        phone: profile.phone,
-        businessNumber: profile.businessNumber,
-        brandColor: next,
-      });
-
-      // The colour travels in the session, so the application repaints only once the session
-      // has been read again.
-      await refresh();
+      await onSave(next);
       toast.success(next ? "Couleur enregistrée." : "Couleur par défaut rétablie.");
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Impossible d'enregistrer la couleur.");
@@ -84,9 +110,7 @@ export function BrandColorCard({ profile }: { profile: CompanyProfile }) {
           <Palette className="size-4" />
           Couleur
         </CardTitle>
-        <CardDescription>
-          Vos boutons, vos liens et le bandeau de vos factures PDF prennent cette couleur.
-        </CardDescription>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-5">
@@ -160,15 +184,15 @@ export function BrandColorCard({ profile }: { profile: CompanyProfile }) {
       </CardContent>
 
       <CardFooter className="gap-2">
-        <Button type="button" disabled={!dirty || !chosen || save.isPending} onClick={() => persist(chosen)}>
-          {save.isPending && <Spinner />}
+        <Button type="button" disabled={!dirty || !chosen || pending} onClick={() => persist(chosen)}>
+          {pending && <Spinner />}
           Enregistrer la couleur
         </Button>
         {current && (
           <Button
             type="button"
             variant="ghost"
-            disabled={save.isPending}
+            disabled={pending}
             onClick={() => {
               setColor("#0982CE");
               setTyped(null);

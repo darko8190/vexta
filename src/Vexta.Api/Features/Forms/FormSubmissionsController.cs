@@ -112,6 +112,17 @@ public class FormSubmissionsController(
             if (FormAnswerRules.Problem(field, value) is { } problem) return BadRequest(new { message = problem });
         }
 
+        // An asset picked from inside the company: any of its clients' assets.
+        var clientAssets = new Dictionary<Guid, ClientAsset>();
+        foreach (var field in fields.Where(f => f.Type == FormFieldType.ActifClient))
+        {
+            given.TryGetValue(field.Id, out var answer);
+            if (!Guid.TryParse(answer?.Value, out var assetId)) continue;
+            var asset = await db.ClientAssets.AsNoTracking().FirstOrDefaultAsync(a => a.Id == assetId, ct);
+            if (asset is null) return BadRequest(new { message = $"L'actif choisi pour « {field.Label} » n'existe plus." });
+            clientAssets[field.Id] = asset;
+        }
+
         var submission = new FormSubmission
         {
             TenantId = tenantId,
@@ -136,8 +147,9 @@ public class FormSubmissionsController(
                 // what was answered today.
                 Label = field.Label,
                 Type = field.Type,
-                Value = Clean(TextOf(field, answer, assets)),
+                Value = clientAssets.TryGetValue(field.Id, out var picked) ? picked.Label : Clean(TextOf(field, answer, assets)),
                 MediaAssetId = field.Type == FormFieldType.Fichier ? answer?.MediaAssetId : null,
+                ClientAssetId = picked?.Id,
                 SortOrder = index
             });
         }

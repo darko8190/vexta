@@ -2104,6 +2104,9 @@ namespace Vexta.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ClientAssetId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("FormFieldId")
                         .HasColumnType("uuid");
 

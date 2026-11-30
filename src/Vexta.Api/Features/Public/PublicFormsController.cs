@@ -219,6 +219,17 @@ public class PublicFormsController(
             if (client.WorkRefusal() is { } barred) return BadRequest(new { message = barred });
         }
 
+        // An asset is one of this client's, or it is not taken: the id came from the browser.
+        var assets = new Dictionary<Guid, ClientAsset>();
+        foreach (var field in fields.Where(f => f.Type == FormFieldType.ActifClient))
+        {
+            if (!Guid.TryParse(given.GetValueOrDefault(field.Id), out var assetId)) continue;
+            var asset = client is null ? null : await db.ClientAssets.IgnoreQueryFilters().AsNoTracking()
+                .FirstOrDefaultAsync(a => a.Id == assetId && a.TenantId == context.TenantId && a.ClientId == client.Id, ct);
+            if (asset is null) return BadRequest(new { message = $"L'actif choisi pour « {field.Label} » n'est pas dans votre dossier." });
+            assets[field.Id] = asset;
+        }
+
         var submission = new FormSubmission
         {
             TenantId = context.TenantId,
@@ -247,7 +258,8 @@ public class PublicFormsController(
                 // question next spring must not rewrite what a visitor answered today.
                 Label = field.Label,
                 Type = field.Type,
-                Value = Clean(given.GetValueOrDefault(field.Id)),
+                Value = assets.TryGetValue(field.Id, out var picked) ? picked.Label : Clean(given.GetValueOrDefault(field.Id)),
+                ClientAssetId = picked?.Id,
                 SortOrder = index
             });
         }
@@ -280,6 +292,39 @@ public class PublicFormsController(
     /// for any other form, and for a token that is forged, expired, for another form, or for an
     /// address no single client of this company owns — the form then asks for a sign-in as usual.
     /// </summary>
+    /// <summary>
+    /// The assets on the file of whoever is filling the form — from the e-mailed link, or from
+    /// their account — for an « Actif du client » question. Empty for anybody else.
+    /// </summary>
+    [HttpGet("~/api/public/formulaires/{formId:guid}/actifs")]
+    public async Task<ActionResult<List<PublicFormAssetDto>>> Assets(
+        Guid formId, [FromQuery(Name = "jeton")] string? token, CancellationToken ct)
+    {
+        var shared = await PublicFormGate.ResolveSharedAsync(db, formId, ct);
+        if (shared is null) return NotFound();
+
+        var client = await InvitedClientAsync(shared.Form, token, ct);
+        if (client is null && currentUser.UserId is { } userId)
+        {
+            client = await ClientFiles.FindForUserAsync(db, shared.Form.TenantId, userId, ct);
+        }
+        if (client is null) return Ok(new List<PublicFormAssetDto>());
+
+        var assets = await db.ClientAssets.IgnoreQueryFilters().AsNoTracking()
+            .Where(a => a.TenantId == shared.Form.TenantId && a.ClientId == client.Id && a.IsActive)
+            .OrderBy(a => a.Label)
+            .Select(a => new PublicFormAssetDto(
+                a.Id, a.Label,
+                a.Address == null ? null : a.Address.Line1,
+                a.Address == null ? null : a.Address.Line2,
+                a.Address == null ? null : a.Address.City,
+                a.Address == null ? null : a.Address.Province,
+                a.Address == null ? null : a.Address.PostalCode,
+                a.Address == null ? null : a.Address.Country))
+            .ToListAsync(ct);
+        return Ok(assets);
+    }
+
     private async Task<Client?> InvitedClientAsync(PublicFormContext form, string? token, CancellationToken ct)
     {
         if (!form.RequiresIdentification) return null;
@@ -357,3 +402,7 @@ public record SubmitPublicFormRequest(List<PublicFormAnswer>? Answers, string? I
 
 /// <summary>What to say back. One sentence, the company's own if it wrote one.</summary>
 public record PublicFormResultDto(string Message);
+
+/// <summary>One of the filler's assets, with the address the work is at when it has one.</summary>
+public record PublicFormAssetDto(
+    Guid Id, string Label, string? Line1, string? Line2, string? City, string? Province, string? PostalCode, string? Country);

@@ -32,6 +32,7 @@ import { ClientAssetPicker } from "@/components/assets/client-asset-picker";
 import { ClientPicker } from "@/components/clients/client-picker";
 import { ContactPicker } from "@/components/clients/contact-picker";
 import { ClientQuickView } from "@/components/clients/client-quick-view";
+import { useClientAssetsQuery } from "@/hooks/use-client-assets";
 import {
   useProjectTemplatesQuery,
   type ProjectTemplate,
@@ -286,18 +287,20 @@ export function ProjectFormSheet({
       const set = (name: keyof FormValues, value: string | null | undefined) => {
         if (value) form.setValue(name, value as never, { shouldDirty: true });
       };
-      set("categoryId", t.categoryId);
-      set("subCategoryId", t.subCategoryId);
-      set("priorityId", t.priorityId);
-      set("wageClassificationId", t.wageClassificationId);
+      // These take the template's value, blank included: the project starts as the template is.
+      const take = (name: keyof FormValues, value: string | null | undefined) =>
+        form.setValue(name, (value ?? "") as never, { shouldDirty: true });
+      take("categoryId", t.categoryId);
+      take("subCategoryId", t.subCategoryId);
+      take("priorityId", t.priorityId);
+      take("wageClassificationId", t.wageClassificationId);
+      take("budget", t.budget != null ? String(t.budget) : "");
+      const estimate = estimateValues(t.estimatedHours);
+      form.setValue("estimate", estimate.estimate, { shouldDirty: true });
+      form.setValue("estimateManual", estimate.estimateManual, { shouldDirty: true });
+      // These only when the template has one.
       set("pricePolicyId", t.pricePolicyId);
       set("responsibleEmployeeId", t.responsibleEmployeeId);
-      if (t.budget != null) set("budget", String(t.budget));
-      if (t.estimatedHours != null) {
-        const estimate = estimateValues(t.estimatedHours);
-        form.setValue("estimate", estimate.estimate, { shouldDirty: true });
-        form.setValue("estimateManual", estimate.estimateManual, { shouldDirty: true });
-      }
       const templateTasks = detail.lines
         .filter((line) => line.kind === "Tache")
         .map((line) => ({
@@ -305,12 +308,12 @@ export function ProjectFormSheet({
           description: line.description,
           estimatedHours: line.quantity > 0 ? line.quantity : null,
         }));
-      const typed = tasks.filter((line) => line.description.trim());
-      changeTasks(templateTasks.length + typed.length > 0 ? [...typed, ...templateTasks] : [blankTask()]);
+      // The template's tasks and description replace what was there.
+      setTasks(templateTasks.length > 0 ? templateTasks : [blankTask()]);
+      const description = t.description?.trim() ? t.description : taskText(templateTasks);
+      form.setValue("description", description, { shouldDirty: true });
+      autoDescription.current = t.description?.trim() ? "" : description;
       setAppliedTemplate(id);
-      if (t.description && !(form.getValues("description") ?? "").trim()) {
-        form.setValue("description", t.description, { shouldDirty: true });
-      }
     } catch {
       toast.error("Le modèle n'a pas pu être lu. Ses lignes seront quand même copiées à la création.");
       setAppliedTemplate(null);
@@ -486,6 +489,29 @@ export function ProjectFormSheet({
     }
   }, [open, clientId, clientRecord, clientContacts, form]);
 
+  /**
+   * An asset with an address is where the work is: picking it makes that address the project's.
+   * Once per asset picked, so an address chosen afterwards stays; an edited project starts with
+   * its asset already applied, so its saved address is not replaced on opening.
+   */
+  const clientAssetId = useWatch({ control: form.control, name: "clientAssetId" });
+  const { data: clientAssets } = useClientAssetsQuery(clientId || undefined);
+  const assetApplied = useRef<string | null>(project?.clientAssetId ?? null);
+  useEffect(() => {
+    if (!open || !clientAssetId || assetApplied.current === clientAssetId) return;
+    const asset = clientAssets?.find((item) => item.id === clientAssetId);
+    if (!asset) return;
+    assetApplied.current = clientAssetId;
+    if (!asset.addressId) return;
+    if (asset.addressId === form.getValues("clientAddressId")) {
+      form.setValue("sameAddressAsClient", true, { shouldDirty: true });
+      form.setValue("siteAddressId", "", { shouldDirty: true });
+    } else {
+      form.setValue("sameAddressAsClient", false, { shouldDirty: true });
+      form.setValue("siteAddressId", asset.addressId, { shouldDirty: true });
+    }
+  }, [open, clientAssetId, clientAssets, form]);
+
   return (
     <Sheet
       open={open}
@@ -497,11 +523,12 @@ export function ProjectFormSheet({
           setTasks([blankTask()]);
           autoDescription.current = "";
           filledFor.current = project?.clientId ?? null;
+          assetApplied.current = project?.clientAssetId ?? null;
         }
         onOpenChange(next);
       }}
     >
-      <SheetContent className="sm:max-w-md">
+      <SheetContent className="sm:max-w-md lg:max-w-6xl">
         <SheetHeader>
           <SheetTitle>{isEditing ? "Modifier le projet" : "Nouveau projet"}</SheetTitle>
           <SheetDescription>
@@ -535,11 +562,9 @@ export function ProjectFormSheet({
           onSubmit={form.handleSubmit(onSubmit)}
           noValidate
         >
-          <FieldGroup>
-            {/* Frozen once the invoice has gone out: these four are what a total is built
-                from, and the document the client is holding was built from them. The dates, the
-                description and the PO number stay editable — correcting those changes nothing a
-                client was charged. */}
+          <div className="grid gap-8 lg:grid-cols-3 lg:gap-6">
+            <FieldGroup>
+              <h3 className="text-sm font-semibold text-foreground lg:sr-only">Client et lieu</h3>
             <fieldset disabled={billed} className="contents">
             <Controller
               name="clientId"
@@ -583,7 +608,153 @@ export function ProjectFormSheet({
               )}
             />
             </fieldset>
-
+            <Controller
+              name="contactId"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="project-contact">Contact du projet</FieldLabel>
+                  <ContactPicker id="project-contact" clientId={clientId} value={field.value} onChange={field.onChange} />
+                  <FieldDescription>La personne à joindre pour les travaux.</FieldDescription>
+                </Field>
+              )}
+            />
+            <Controller
+              name="billingContactId"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="project-billing-contact">Contact de facturation</FieldLabel>
+                  <ContactPicker
+                    id="project-billing-contact"
+                    clientId={clientId}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                  <FieldDescription>À qui vont les factures de ce projet.</FieldDescription>
+                </Field>
+              )}
+            />
+            <Controller
+              name="clientAssetId"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="project-asset">Actif</FieldLabel>
+                  <ClientAssetPicker
+                    id="project-asset"
+                    clientId={clientId}
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                  />
+                  <FieldDescription>
+                    Ce sur quoi vous travaillez : le véhicule, le bâtiment, l&apos;appareil. Si
+                    le client ne l&apos;a pas encore, ajoutez-le d&apos;ici.
+                  </FieldDescription>
+                </Field>
+              )}
+            />
+            <Controller
+              name="clientAddressId"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="project-client-address">Adresse du client</FieldLabel>
+                  <AddressPicker
+                    id="project-client-address"
+                    clientId={clientId}
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                  />
+                  <FieldDescription>Celle qui apparaît sur la facture.</FieldDescription>
+                </Field>
+              )}
+            />
+            <Controller
+              name="sameAddressAsClient"
+              control={form.control}
+              render={({ field }) => (
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id="project-same-address"
+                    checked={field.value}
+                    onCheckedChange={(checked) => field.onChange(checked === true)}
+                  />
+                  <FieldLabel htmlFor="project-same-address" className="font-normal">
+                    Les travaux ont lieu à cette adresse
+                  </FieldLabel>
+                </Field>
+              )}
+            />
+            {/* Only asked for when it differs. Showing it always would invite the same address
+                to be entered twice, and a copy goes stale the moment the client moves. */}
+            {!sameAddress && (
+              <Controller
+                name="siteAddressId"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="project-site-address">
+                      Adresse du projet
+                      <RequiredMark />
+                    </FieldLabel>
+                    <AddressPicker
+                      id="project-site-address"
+                      clientId={clientId}
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      invalid={fieldState.invalid}
+                      placeholder="Rechercher le lieu des travaux…"
+                    />
+                    {fieldState.invalid ? (
+                      <FieldError errors={[fieldState.error]} />
+                    ) : (
+                      <FieldDescription>Où le travail se fait, quand ce n&apos;est pas là où va la facture.</FieldDescription>
+                    )}
+                  </Field>
+                )}
+              />
+            )}
+            </FieldGroup>
+            <FieldGroup>
+              <h3 className="text-sm font-semibold text-foreground lg:sr-only">Projet</h3>
+            <Controller
+              name="poNumber"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="project-po">Numéro de PO</FieldLabel>
+                  <Input {...field} id="project-po" placeholder={ex("PO-4471")} aria-invalid={fieldState.invalid} />
+                  {fieldState.invalid ? (
+                    <FieldError errors={[fieldState.error]} />
+                  ) : (
+                    <FieldDescription>Le bon de commande du client, repris sur ses factures.</FieldDescription>
+                  )}
+                </Field>
+              )}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <Controller
+                name="startDate"
+                control={form.control}
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel htmlFor="project-start">Date de début</FieldLabel>
+                    <Input {...field} id="project-start" type="date" />
+                  </Field>
+                )}
+              />
+              <Controller
+                name="endDate"
+                control={form.control}
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel htmlFor="project-end">Date de fin</FieldLabel>
+                    <Input {...field} id="project-end" type="date" />
+                  </Field>
+                )}
+              />
+            </div>
             {!isEditing && templates && templates.length > 0 && (
               <Controller
                 name="templateId"
@@ -624,112 +795,68 @@ export function ProjectFormSheet({
                 )}
               />
             )}
-
+            <ProjectCategoryFields
+              categoryId={categoryId}
+              subCategoryId={subCategoryId}
+              onCategoryChange={(id) => form.setValue("categoryId", id, { shouldDirty: true })}
+              onSubCategoryChange={(id) => form.setValue("subCategoryId", id, { shouldDirty: true })}
+            />
             <Controller
-              name="contactId"
+              name="status"
               control={form.control}
               render={({ field }) => (
                 <Field>
-                  <FieldLabel htmlFor="project-contact">Contact du projet</FieldLabel>
-                  <ContactPicker id="project-contact" clientId={clientId} value={field.value} onChange={field.onChange} />
-                  <FieldDescription>La personne à joindre pour les travaux.</FieldDescription>
+                  <FieldLabel htmlFor="project-status">Statut</FieldLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="project-status" className="w-full">
+                      {/* The trigger shows whatever is in the field until the list has been
+                          opened once, and what is in the field is the stored name: "EnCours".
+                          Formatting it here is what makes the closed select readable. */}
+                      <SelectValue>{(status: ProjectStatus) => projectStatusLabels[status]}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {statuses.map((status) => (
+                        <SelectItem key={status} value={status}>
+                          {projectStatusLabels[status]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </Field>
               )}
             />
-
             <Controller
-              name="billingContactId"
+              name="priorityId"
               control={form.control}
               render={({ field }) => (
                 <Field>
-                  <FieldLabel htmlFor="project-billing-contact">Contact de facturation</FieldLabel>
-                  <ContactPicker
-                    id="project-billing-contact"
-                    clientId={clientId}
-                    value={field.value}
-                    onChange={field.onChange}
-                  />
-                  <FieldDescription>À qui vont les factures de ce projet.</FieldDescription>
+                  <FieldLabel htmlFor="project-priority">Priorité</FieldLabel>
+                  <Select
+                    value={field.value || NO_PRIORITY}
+                    onValueChange={(value: string | null) => field.onChange(!value || value === NO_PRIORITY ? "" : value)}
+                  >
+                    <SelectTrigger id="project-priority" className="w-full">
+                      <SelectValue>
+                        {(value: string) =>
+                          !value || value === NO_PRIORITY
+                            ? "Aucune priorité"
+                            : (priorities.find((item) => item.id === value)?.name ?? project?.priorityName ?? "Chargement…")
+                        }
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_PRIORITY}>Aucune priorité</SelectItem>
+                      {priorities.map((item) => (
+                        <SelectItem key={item.id} value={item.id}>
+                          {item.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldDescription>La liste se modifie dans Paramètres › Projets.</FieldDescription>
                 </Field>
               )}
             />
-
-            <Controller
-              name="clientAddressId"
-              control={form.control}
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor="project-client-address">Adresse du client</FieldLabel>
-                  <AddressPicker
-                    id="project-client-address"
-                    clientId={clientId}
-                    value={field.value ?? ""}
-                    onChange={field.onChange}
-                  />
-                  <FieldDescription>Celle qui apparaît sur la facture.</FieldDescription>
-                </Field>
-              )}
-            />
-
-            <Controller
-              name="sameAddressAsClient"
-              control={form.control}
-              render={({ field }) => (
-                <Field orientation="horizontal">
-                  <Checkbox
-                    id="project-same-address"
-                    checked={field.value}
-                    onCheckedChange={(checked) => field.onChange(checked === true)}
-                  />
-                  <FieldLabel htmlFor="project-same-address" className="font-normal">
-                    Les travaux ont lieu à cette adresse
-                  </FieldLabel>
-                </Field>
-              )}
-            />
-
-            {/* Only asked for when it differs. Showing it always would invite the same address
-                to be entered twice, and a copy goes stale the moment the client moves. */}
-            {!sameAddress && (
-              <Controller
-                name="siteAddressId"
-                control={form.control}
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="project-site-address">
-                      Adresse du projet
-                      <RequiredMark />
-                    </FieldLabel>
-                    <AddressPicker
-                      id="project-site-address"
-                      clientId={clientId}
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                      invalid={fieldState.invalid}
-                      placeholder="Rechercher le lieu des travaux…"
-                    />
-                    {fieldState.invalid ? (
-                      <FieldError errors={[fieldState.error]} />
-                    ) : (
-                      <FieldDescription>Où le travail se fait, quand ce n&apos;est pas là où va la facture.</FieldDescription>
-                    )}
-                  </Field>
-                )}
-              />
-            )}
-            {!isEditing && <TaskLines lines={tasks} onChange={changeTasks} />}
-
-            <Controller
-              name="description"
-              control={form.control}
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor="project-description">Description</FieldLabel>
-                  <Textarea {...field} id="project-description" rows={3} />
-                </Field>
-              )}
-            />
-
             <Controller
               name="estimate"
               control={form.control}
@@ -776,61 +903,18 @@ export function ProjectFormSheet({
                 )}
               />
             )}
-
-            <ProjectCategoryFields
-              categoryId={categoryId}
-              subCategoryId={subCategoryId}
-              onCategoryChange={(id) => form.setValue("categoryId", id, { shouldDirty: true })}
-              onSubCategoryChange={(id) => form.setValue("subCategoryId", id, { shouldDirty: true })}
-            />
-
+            <fieldset disabled={billed} className="contents">
             <Controller
-              name="responsibleEmployeeId"
-              control={form.control}
-              render={({ field }) => (
-                <EmployeeSelect
-                  id="project-responsible"
-                  label="Responsable du projet"
-                  value={field.value}
-                  onChange={field.onChange}
-                  fallbackName={project?.responsibleName}
-                />
-              )}
-            />
-
-            <Controller
-              name="priorityId"
+              name="budget"
               control={form.control}
               render={({ field }) => (
                 <Field>
-                  <FieldLabel htmlFor="project-priority">Priorité</FieldLabel>
-                  <Select
-                    value={field.value || NO_PRIORITY}
-                    onValueChange={(value: string | null) => field.onChange(!value || value === NO_PRIORITY ? "" : value)}
-                  >
-                    <SelectTrigger id="project-priority" className="w-full">
-                      <SelectValue>
-                        {(value: string) =>
-                          !value || value === NO_PRIORITY
-                            ? "Aucune priorité"
-                            : (priorities.find((item) => item.id === value)?.name ?? project?.priorityName ?? "Chargement…")
-                        }
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_PRIORITY}>Aucune priorité</SelectItem>
-                      {priorities.map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          {item.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FieldDescription>La liste se modifie dans Paramètres › Projets.</FieldDescription>
+                  <FieldLabel htmlFor="project-budget">Budget ($)</FieldLabel>
+                  <Input {...field} id="project-budget" type="number" step="0.01" min="0" />
                 </Field>
               )}
             />
-
+            </fieldset>
             <Controller
               name="wageClassificationId"
               control={form.control}
@@ -877,104 +961,34 @@ export function ProjectFormSheet({
                 </Field>
               )}
             />
-
+            <fieldset disabled={billed} className="contents">
             <Controller
-              name="clientAssetId"
+              name="isTaxExempt"
               control={form.control}
               render={({ field }) => (
                 <Field>
-                  <FieldLabel htmlFor="project-asset">Actif</FieldLabel>
-                  <ClientAssetPicker
-                    id="project-asset"
-                    clientId={clientId}
-                    value={field.value ?? ""}
-                    onChange={field.onChange}
-                  />
+                  <div className="flex items-center gap-3">
+                    <Checkbox
+                      id="project-tax-exempt"
+                      checked={field.value}
+                      onCheckedChange={(checked) => {
+                        setExemptTouched(true);
+                        field.onChange(checked === true);
+                      }}
+                    />
+                    <FieldLabel htmlFor="project-tax-exempt" className="font-normal">
+                      Projet non taxable
+                    </FieldLabel>
+                  </div>
                   <FieldDescription>
-                    Ce sur quoi vous travaillez : le véhicule, le bâtiment, l&apos;appareil. Si
-                    le client ne l&apos;a pas encore, ajoutez-le d&apos;ici.
+                    {!isEditing && pickedClient?.isTaxExempt && !exemptTouched
+                      ? `Coché parce que ${pickedClient.name} est non taxable.`
+                      : "Aucune taxe sur les factures de ce projet."}
                   </FieldDescription>
                 </Field>
               )}
             />
-
-            <Controller
-              name="status"
-              control={form.control}
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor="project-status">Statut</FieldLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="project-status" className="w-full">
-                      {/* The trigger shows whatever is in the field until the list has been
-                          opened once, and what is in the field is the stored name: "EnCours".
-                          Formatting it here is what makes the closed select readable. */}
-                      <SelectValue>{(status: ProjectStatus) => projectStatusLabels[status]}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {statuses.map((status) => (
-                        <SelectItem key={status} value={status}>
-                          {projectStatusLabels[status]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
-            />
-
-            <div className="grid grid-cols-2 gap-3">
-              <Controller
-                name="startDate"
-                control={form.control}
-                render={({ field }) => (
-                  <Field>
-                    <FieldLabel htmlFor="project-start">Début</FieldLabel>
-                    <Input {...field} id="project-start" type="date" />
-                  </Field>
-                )}
-              />
-              <Controller
-                name="endDate"
-                control={form.control}
-                render={({ field }) => (
-                  <Field>
-                    <FieldLabel htmlFor="project-end">Fin</FieldLabel>
-                    <Input {...field} id="project-end" type="date" />
-                  </Field>
-                )}
-              />
-            </div>
-
-            <fieldset disabled={billed} className="contents">
-            <Controller
-              name="budget"
-              control={form.control}
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor="project-budget">Budget ($)</FieldLabel>
-                  <Input {...field} id="project-budget" type="number" step="0.01" min="0" />
-                </Field>
-              )}
-            />
             </fieldset>
-
-            <Controller
-              name="poNumber"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="project-po">Numéro de PO</FieldLabel>
-                  <Input {...field} id="project-po" placeholder={ex("PO-4471")} aria-invalid={fieldState.invalid} />
-                  {fieldState.invalid ? (
-                    <FieldError errors={[fieldState.error]} />
-                  ) : (
-                    <FieldDescription>Le bon de commande du client, repris sur ses factures.</FieldDescription>
-                  )}
-                </Field>
-              )}
-            />
-
             <fieldset disabled={billed} className="contents">
             <Controller
               name="pricePolicyId"
@@ -1010,35 +1024,7 @@ export function ProjectFormSheet({
                 </Field>
               )}
             />
-
-            <Controller
-              name="isTaxExempt"
-              control={form.control}
-              render={({ field }) => (
-                <Field>
-                  <div className="flex items-center gap-3">
-                    <Checkbox
-                      id="project-tax-exempt"
-                      checked={field.value}
-                      onCheckedChange={(checked) => {
-                        setExemptTouched(true);
-                        field.onChange(checked === true);
-                      }}
-                    />
-                    <FieldLabel htmlFor="project-tax-exempt" className="font-normal">
-                      Projet non taxable
-                    </FieldLabel>
-                  </div>
-                  <FieldDescription>
-                    {!isEditing && pickedClient?.isTaxExempt && !exemptTouched
-                      ? `Coché parce que ${pickedClient.name} est non taxable.`
-                      : "Aucune taxe sur les factures de ce projet."}
-                  </FieldDescription>
-                </Field>
-              )}
-            />
             </fieldset>
-
             <div className="space-y-3 rounded-lg border border-border p-3">
               <Controller
                 name="recurring"
@@ -1122,7 +1108,35 @@ export function ProjectFormSheet({
                 </>
               )}
             </div>
-          </FieldGroup>
+            </FieldGroup>
+            <FieldGroup>
+              <h3 className="text-sm font-semibold text-foreground lg:sr-only">Travail</h3>
+            <Controller
+              name="responsibleEmployeeId"
+              control={form.control}
+              render={({ field }) => (
+                <EmployeeSelect
+                  id="project-responsible"
+                  label="Responsable du projet"
+                  value={field.value}
+                  onChange={field.onChange}
+                  fallbackName={project?.responsibleName}
+                />
+              )}
+            />
+            {!isEditing && <TaskLines lines={tasks} onChange={changeTasks} />}
+            <Controller
+              name="description"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="project-description">Description</FieldLabel>
+                  <Textarea {...field} id="project-description" rows={3} />
+                </Field>
+              )}
+            />
+            </FieldGroup>
+          </div>
         </form>
 
         <ClientQuickView clientId={clientId} open={viewingClient} onOpenChange={setViewingClient} />

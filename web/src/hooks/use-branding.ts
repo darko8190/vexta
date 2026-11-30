@@ -89,3 +89,19 @@ function measure(file: File): Promise<{ width: number; height: number }> {
     image.src = url;
   });
 }
+
+/** The site's default colour, where no company has chosen its own. */
+export function usePlatformColorQuery() {
+  return useQuery({
+    queryKey: ["branding", "couleur"],
+    queryFn: () => api.get<{ color: string | null }>("branding/couleur"),
+  });
+}
+
+export function useSavePlatformColor() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (color: string | null) => api.put<{ color: string | null }>("admin/branding/couleur", { color }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["branding", "couleur"] }),
+  });
+}

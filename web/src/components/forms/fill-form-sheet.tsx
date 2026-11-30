@@ -30,6 +30,9 @@ import type { FormField } from "@/lib/types";
 type Answers = Record<string, string>;
 
 /** A MultiChoix keeps its chosen labels joined by a comma, which is how it is stored and sent. */
+/** A Select cannot hold an empty value, and « no asset » is a real answer. */
+const NO_ASSET = "__aucun__";
+
 function chosen(value: string | undefined): string[] {
   return (value ?? "")
     .split(",")
@@ -205,6 +208,7 @@ export function AnswerField({
   onChange,
   onFile,
   invalid,
+  assets,
 }: {
   field: FormField;
   value: string;
@@ -216,6 +220,8 @@ export function AnswerField({
    */
   onFile?: (asset: { id: string; fileName: string } | null) => void;
   invalid: boolean;
+  /** The assets on the file of whoever fills the form, for an « Actif du client » question. */
+  assets?: { id: string; label: string }[];
 }) {
   const id = `answer-${field.id}`;
 
@@ -237,6 +243,40 @@ export function AnswerField({
         ) : (
           <FieldDescription>
             Ce formulaire demande un fichier, ce qui n&apos;est pas encore possible ici.
+          </FieldDescription>
+        )}
+        {help}
+      </Field>
+    );
+  }
+
+  if (field.type === "ActifClient") {
+    return (
+      <Field data-invalid={invalid}>
+        {label}
+        {assets && assets.length > 0 ? (
+          <Select value={value || NO_ASSET} onValueChange={(next) => onChange(!next || next === NO_ASSET ? "" : next)}>
+            <SelectTrigger id={id} className="w-full" aria-invalid={invalid}>
+              <SelectValue>
+                {(current: string) =>
+                  current === NO_ASSET ? "Aucun" : (assets.find((asset) => asset.id === current)?.label ?? "Aucun")
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_ASSET}>Aucun</SelectItem>
+              {assets.map((asset) => (
+                <SelectItem key={asset.id} value={asset.id}>
+                  {asset.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <FieldDescription>
+            {assets
+              ? "Aucun actif dans votre dossier pour l'instant."
+              : "Choisi par la personne connectée à son compte, parmi les actifs de son dossier."}
           </FieldDescription>
         )}
         {help}

@@ -95,13 +95,25 @@ public static class BaseForms
             successMessage: "Merci ! Nous étudions votre demande et vous revenons avec une soumission.",
             fields:
             [
+                Field("Prénom", FormFieldType.Texte, true, FormFieldTarget.Prenom),
+                Field("Nom", FormFieldType.Texte, true, FormFieldTarget.Nom),
+                Field("Téléphone pour vous joindre", FormFieldType.Telephone, false, FormFieldTarget.Telephone),
                 Field("Travaux à faire", FormFieldType.TexteLong, true, FormFieldTarget.Aucun,
                     "Ce qu'il faut faire, et ce qui vous a amené à nous écrire."),
-                Field("Adresse des travaux", FormFieldType.Texte, false, FormFieldTarget.Aucun),
+                Field("Actif", FormFieldType.ActifClient, false, FormFieldTarget.Aucun,
+                    "Le véhicule, le bâtiment ou l'appareil visé, s'il est dans votre dossier."),
+                // The work site, in the account's own address fields: filled from the account,
+                // and changed when the work is somewhere else. Kept in step with the migration
+                // QuoteRequestPersonAndAddress, which reshaped the forms made before.
+                Field("Adresse des travaux", FormFieldType.Texte, false, FormFieldTarget.AdresseRue, "Le numéro et la rue."),
+                Field("Appartement ou bureau", FormFieldType.Texte, false, FormFieldTarget.AdresseComplement),
+                Field("Ville", FormFieldType.Texte, false, FormFieldTarget.AdresseVille),
+                Field("Province", FormFieldType.Choix, false, FormFieldTarget.AdresseProvince, options: string.Join('\n', Provinces)),
+                Field("Code postal", FormFieldType.Texte, false, FormFieldTarget.AdresseCodePostal),
+                Field("Pays", FormFieldType.Texte, false, FormFieldTarget.AdressePays),
                 Field("Date souhaitée", FormFieldType.Date, false, FormFieldTarget.Aucun),
                 Field("Budget approximatif", FormFieldType.Nombre, false, FormFieldTarget.Aucun,
-                    "En dollars, si vous en avez un en tête."),
-                Field("Téléphone pour vous joindre", FormFieldType.Telephone, false, FormFieldTarget.Telephone)
+                    "En dollars, si vous en avez un en tête.")
             ],
             actions: []);
     }

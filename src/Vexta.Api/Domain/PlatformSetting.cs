@@ -46,4 +46,7 @@ public static class PlatformSettingKeys
     /// written down — see <see cref="ReceiptScan"/>.
     /// </summary>
     public const string AnthropicApiKey = "Anthropic:ApiKey";
+
+    // The site's colour where no company has chosen its own, as #RRGGBB.
+    public const string BrandColor = "Branding:Color";
 }

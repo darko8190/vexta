@@ -2508,7 +2508,8 @@ export type FormFieldType =
   | "OuiNon"
   | "Courriel"
   | "Telephone"
-  | "Fichier";
+  | "Fichier"
+  | "ActifClient";
 
 /**
  * What a form is about.
@@ -2545,7 +2546,8 @@ export type FormFieldTarget =
   | "AdresseComplement"
   | "AdresseVille"
   | "AdresseProvince"
-  | "AdresseCodePostal";
+  | "AdresseCodePostal"
+  | "AdressePays";
 
 export type FormActionKind = "EnvoyerCourriel" | "CreerClient" | "CreerActifClient";
 

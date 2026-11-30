@@ -3,6 +3,18 @@
 import { useState } from "react";
 import type { FormField, PublicForm } from "@/lib/types";
 
+/** One of the filler's assets, with its address when it has one. */
+export interface PublicFormAsset {
+  id: string;
+  label: string;
+  line1: string | null;
+  line2: string | null;
+  city: string | null;
+  province: string | null;
+  postalCode: string | null;
+  country: string | null;
+}
+
 /**
  * Loading a public form, holding the answers, and sending them back — the part shared by the
  * dialog on a company's page and the form's own page (/f/{id}). Only the way in differs: the
@@ -22,6 +34,8 @@ export function usePublicFormFill<T>(
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  // Null until read, or for somebody with no file here: the question then says so.
+  const [assets, setAssets] = useState<PublicFormAsset[] | null>(null);
 
   const createsAccount = payload ? Boolean(toForm(payload).createsAccount) : false;
   // A form that opens a client file asks for an account just the same: the file is theirs.
@@ -50,6 +64,7 @@ export function usePublicFormFill<T>(
 
       const loaded = (await response.json()) as T;
       setPayload(loaded);
+      if (toForm(loaded).fields.some((field) => field.type === "ActifClient")) void loadAssets(toForm(loaded).id);
 
       // The public shape carries the options as one string per line, which is how they are
       // stored; AnswerField wants them split, like the staff shape it was written for.
@@ -111,8 +126,43 @@ export function usePublicFormFill<T>(
     }
   }
 
+  /** The assets on the filler's file here, through the account or the e-mailed link. */
+  async function loadAssets(formId: string) {
+    try {
+      const query = invitation ? `?jeton=${encodeURIComponent(invitation)}` : "";
+      const response = await fetch(`/api/proxy/public/formulaires/${encodeURIComponent(formId)}/actifs${query}`, {
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+      const list = (await response.json()) as PublicFormAsset[];
+      setAssets(list.length > 0 ? list : []);
+    } catch {
+      // The question says it has nothing to offer; the rest of the form still works.
+    }
+  }
+
+  /** Picking an asset with an address puts that address in the address questions: the work is there. */
   function setAnswer(fieldId: string, value: string) {
-    setAnswers((current) => ({ ...current, [fieldId]: value }));
+    const field = fields?.find((candidate) => candidate.id === fieldId);
+    const asset = field?.type === "ActifClient" ? assets?.find((candidate) => candidate.id === value) : undefined;
+    setAnswers((current) => {
+      const next = { ...current, [fieldId]: value };
+      if (asset?.line1) {
+        const parts: Record<string, string | null> = {
+          AdresseRue: asset.line1,
+          AdresseComplement: asset.line2,
+          AdresseVille: asset.city,
+          AdresseProvince: asset.province,
+          AdresseCodePostal: asset.postalCode,
+          AdressePays: asset.country,
+        };
+        for (const candidate of fields ?? []) {
+          const target = candidate.target ?? "Aucun";
+          if (target in parts) next[candidate.id] = parts[target] ?? "";
+        }
+      }
+      return next;
+    });
   }
 
   return {
@@ -120,6 +170,7 @@ export function usePublicFormFill<T>(
     fields,
     answers,
     setAnswer,
+    assets: assets ?? undefined,
     loading,
     sending,
     error,

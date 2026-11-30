@@ -5,6 +5,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ServiceWorker } from "@/components/pwa/service-worker";
 import { Providers } from "@/lib/providers";
+import { BrandTheme } from "@/components/layout/brand-theme";
+import { apiBaseUrl } from "@/lib/session";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -47,7 +49,22 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+/**
+ * The site's default colour, chosen by the super admin in Apparence. Read once a minute rather
+ * than on every page, and Vexta's own blue whenever the API cannot be reached.
+ */
+async function platformColor(): Promise<string | null> {
+  try {
+    const response = await fetch(`${apiBaseUrl()}/api/branding/couleur`, { next: { revalidate: 60 } });
+    if (!response.ok) return null;
+    return ((await response.json()) as { color: string | null }).color;
+  } catch {
+    return null;
+  }
+}
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const color = await platformColor();
   return (
     // suppressHydrationWarning: next-themes writes the theme class onto <html> before
     // React hydrates, so the server markup and the client tree differ by design.
@@ -57,6 +74,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
+        {/* First in the page, so a company's own colour, loaded later, still wins. */}
+        <BrandTheme color={color} />
         <Providers>
           <TooltipProvider>{children}</TooltipProvider>
         </Providers>

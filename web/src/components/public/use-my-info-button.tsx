@@ -17,6 +17,7 @@ interface MyProfile {
   city: string | null;
   province: string | null;
   postalCode: string | null;
+  country: string | null;
 }
 
 /** Which of the account's details goes in a question pointed at this target. */
@@ -40,6 +41,8 @@ function valueFor(target: string | undefined, me: MyProfile): string | null {
       return me.province;
     case "AdresseCodePostal":
       return me.postalCode;
+    case "AdressePays":
+      return me.country;
     default:
       return null;
   }

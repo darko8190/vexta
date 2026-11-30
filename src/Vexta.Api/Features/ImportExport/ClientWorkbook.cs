@@ -122,7 +122,11 @@ public class ClientWorkbook : IEntityWorkbook
             .GroupBy(c => WorkbookService.Normalise(c.Name))
             .ToDictionary(g => g.Key, g => g.First());
 
-        var number = existing.Count == 0 ? 0 : existing.Max(c => c.Number);
+        // Counted past the clients in the trash too: their numbers are still taken.
+        var number = await db.Clients.IgnoreQueryFilters()
+            .Where(c => c.TenantId == tenantId)
+            .MaxAsync(c => (int?)c.Number, ct) ?? 0;
+        var individuals = new List<Client>();
 
         foreach (var row in Rows(sheets, Main))
         {
@@ -169,6 +173,7 @@ public class ClientWorkbook : IEntityWorkbook
             client.IsTaxExempt = Cell.Flag(row.Get("Non taxable"));
             client.Notes = Cell.Text(row.Get("Notes"));
             client.UpdatedAt = DateTimeOffset.UtcNow;
+            if (type == ClientType.Particulier && (first is not null || last is not null)) individuals.Add(client);
 
             if (Cell.Text(row.Get("Adresse")) is { } line1)
             {
@@ -206,6 +211,28 @@ public class ClientWorkbook : IEntityWorkbook
         }
 
         // Saved before the sub-sheets so a brand new client has an id its contacts can hang off.
+        await db.SaveChangesAsync(ct);
+
+        // A person is their own first contact, as when a client is made from a form: pickable as
+        // a project's or a bill's contact at once. Not doubled when the contact is already there,
+        // by courriel or by name, nor counted: it comes with the client.
+        foreach (var person in individuals.DistinctBy(c => c.Id))
+        {
+            var has = await db.ClientContacts.AnyAsync(
+                c => c.ClientId == person.Id
+                     && ((person.Email != null && c.Email == person.Email)
+                         || (c.FirstName == (person.FirstName ?? "") && c.LastName == (person.LastName ?? ""))), ct);
+            if (has) continue;
+            db.ClientContacts.Add(new ClientContact
+            {
+                TenantId = tenantId,
+                ClientId = person.Id,
+                FirstName = person.FirstName ?? "",
+                LastName = person.LastName ?? "",
+                Email = person.Email,
+                Phone = person.Phone,
+            });
+        }
         await db.SaveChangesAsync(ct);
 
         foreach (var row in Rows(sheets, Contacts))

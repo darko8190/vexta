@@ -95,6 +95,7 @@ export const formFieldTypeLabels: Record<FormFieldType, string> = {
   Courriel: "Courriel",
   Telephone: "Téléphone",
   Fichier: "Fichier / image",
+  ActifClient: "Actif du client",
 };
 
 /** The line under each type in the list, so nobody has to try one to find out. */
@@ -109,6 +110,7 @@ export const formFieldTypeHints: Record<FormFieldType, string> = {
   Courriel: "Une adresse courriel.",
   Telephone: "Un numéro de téléphone.",
   Fichier: "Un fichier ou une image à téléverser.",
+  ActifClient: "Un de ses actifs (véhicule, bâtiment, appareil), pour la personne connectée à son compte.",
 };
 
 /** What a form is about. The order is the order they are offered in. */
@@ -155,6 +157,7 @@ export const formFieldTargetLabels: Record<FormFieldTarget, string> = {
   AdresseVille: "Client — ville",
   AdresseProvince: "Client — province",
   AdresseCodePostal: "Client — code postal",
+  AdressePays: "Client — pays",
 };
 
 /**

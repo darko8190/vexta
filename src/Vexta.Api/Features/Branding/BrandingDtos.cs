@@ -1,4 +1,4 @@
-namespace Vexta.Api.Features.Branding;
+﻿namespace Vexta.Api.Features.Branding;
 
 /// <summary>
 /// One entry per slot, so the front end knows which images were replaced without downloading
@@ -16,3 +16,6 @@ public record BrandingSlotDto(
 /// forwards JSON, and a one-off upload path for a 2 MB logo is not worth a second transport.
 /// </summary>
 public record UploadBrandingRequest(string ContentType, byte[] Content, int Width, int Height);
+
+/// <summary>The site's default colour, #RRGGBB, or null for Vexta's own.</summary>
+public record BrandColorDto(string? Color);

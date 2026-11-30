@@ -10,8 +10,26 @@ namespace Vexta.Api.Features.Branding;
 [ApiController]
 [Route("api/admin/branding")]
 [Authorize(Roles = Roles.Platform)]
-public class AdminBrandingController(IBrandingService branding) : ControllerBase
+public class AdminBrandingController(IBrandingService branding, IPlatformSettingsService settings) : ControllerBase
 {
+    /// <summary>The site's default colour. Empty puts Vexta's own blue back.</summary>
+    [HttpPut("couleur")]
+    public async Task<ActionResult<BrandColorDto>> SaveColor(BrandColorDto request, CancellationToken ct)
+    {
+        var color = request.Color?.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(color))
+        {
+            await settings.ClearAsync(PlatformSettingKeys.BrandColor, ct);
+            return Ok(new BrandColorDto(null));
+        }
+        if (!System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-F]{6}$"))
+        {
+            return BadRequest(new { message = "Format attendu : #RRGGBB." });
+        }
+        await settings.SetAsync(PlatformSettingKeys.BrandColor, color, ct);
+        return Ok(new BrandColorDto(color));
+    }
+
     [HttpPut("{slot}")]
     public async Task<IActionResult> Upload(string slot, UploadBrandingRequest request, CancellationToken ct)
     {

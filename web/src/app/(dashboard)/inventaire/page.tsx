@@ -8,7 +8,8 @@ import { ProductsSection } from "@/components/products/products-section";
 import { AssembliesSection } from "@/components/assemblies/assemblies-section";
 import { useAssembliesQuery } from "@/hooks/use-assemblies";
 import { SectionPlaceholder } from "@/components/projects/detail/section-placeholder";
-import { useProductCountQuery, useProductsToReorderQuery } from "@/hooks/use-products";
+import { useProductCountQuery, useProductsToReorderQuery, useTrackedProductCountQuery } from "@/hooks/use-products";
+import { TrackedProductsSection } from "@/components/products/tracked-products-section";
 import { ReorderSection } from "@/components/products/reorder-section";
 import { EquipmentSection } from "@/components/equipment/equipment-section";
 import { useEquipmentListQuery } from "@/hooks/use-equipment";
@@ -33,6 +34,7 @@ export default function InventoryPage() {
   const { data: assemblies } = useAssembliesQuery();
   const { data: productCount } = useProductCountQuery();
   const { data: toReorder } = useProductsToReorderQuery();
+  const { data: trackedCount } = useTrackedProductCountQuery();
   const { data: equipment } = useEquipmentListQuery(1, "");
   const { data: warehouses } = useWarehousesQuery();
 
@@ -42,7 +44,7 @@ export default function InventoryPage() {
     { key: "equipements", label: "Équipements", count: equipment?.totalCount ?? 0, icon: Wrench },
     { key: "entrepot", label: "Entrepôts", count: warehouses?.length ?? 0, icon: Warehouse },
     { key: "assemblages", label: "Assemblages", count: assemblies?.length ?? 0, icon: Blocks },
-    { key: "suivis", label: "Suivis d'inventaires", count: 0, icon: ClipboardList },
+    { key: "suivis", label: "Suivis d'inventaires", count: trackedCount ?? 0, icon: ClipboardList },
     // The two histories sit last and in this order on purpose: an order is placed before
     // the delivery that answers it, so reading down the rail follows what happened.
     { key: "historique-commandes", label: "Historique de commandes", count: 0, icon: ShoppingCart },
@@ -70,13 +72,7 @@ export default function InventoryPage() {
           {section === "equipements" && <EquipmentSection embedded />}
           {section === "entrepot" && <WarehousesSection />}
           {section === "assemblages" && <AssembliesSection openId={linkedAssembly} />}
-          {section === "suivis" && (
-            <SectionPlaceholder
-              icon={ClipboardList}
-              title="Suivis d'inventaires"
-              description="Les entrées, les sorties et les décomptes."
-            />
-          )}
+          {section === "suivis" && <TrackedProductsSection />}
           {section === "historique-commandes" && (
             <SectionPlaceholder
               icon={ShoppingCart}

@@ -35,9 +35,13 @@ public class ProductsController(
         [FromQuery] bool? lowStock,
         [FromQuery] Guid? parentId,
         [FromQuery] string? variants,
+        [FromQuery] bool? tracked,
         CancellationToken ct)
     {
         var products = db.Products.AsNoTracking().AsQueryable();
+
+        // Inventaire › Suivis d'inventaires: only the products whose stock is counted.
+        if (tracked == true) products = products.Where(p => p.TracksInventory);
 
         // A variant belongs on its parent's page, not beside it in the catalogue: a product
         // sold in four lengths would otherwise fill the list with four near-identical rows and

@@ -18,7 +18,12 @@ import { PurchaseOrdersSection } from "@/components/purchasing/purchase-orders-s
 import { SupplierFormSheet } from "@/components/purchasing/supplier-form-sheet";
 import { SupplierInvoicesSection } from "@/components/purchasing/supplier-invoices-section";
 import { useCanManage } from "@/hooks/use-can-create";
-import { useSupplierInvoicesQuery, useSupplierProductsQuery, useSupplierQuery } from "@/hooks/use-suppliers";
+import {
+  useGoodsReceiptsQuery,
+  useSupplierInvoicesQuery,
+  useSupplierProductsQuery,
+  useSupplierQuery,
+} from "@/hooks/use-suppliers";
 import { formatAmount } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -96,6 +101,8 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
   const { data: supplier, isLoading, isError } = useSupplierQuery(id);
   const { data: products } = useSupplierProductsQuery(id);
   const { data: invoices } = useSupplierInvoicesQuery({ supplierId: id });
+  // Same first page as the Réceptions tab asks for, so the count costs no extra request there.
+  const { data: receipts } = useGoodsReceiptsQuery(1, "", { supplierId: id });
   const canManage = useCanManage();
   const [section, setSection] = useState("details");
   const [ordering, setOrdering] = useState(false);
@@ -128,7 +135,7 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
     { key: "details", label: "Détails", icon: IdCard },
     { key: "produits", label: "Produits", count: products?.length ?? 0, icon: Package },
     { key: "commandes", label: "Commandes", count: supplier.orderCount, icon: ClipboardList },
-    { key: "receptions", label: "Réceptions", icon: PackageCheck },
+    { key: "receptions", label: "Réceptions", count: receipts?.totalCount ?? 0, icon: PackageCheck },
     { key: "factures", label: "Factures", count: invoices?.length ?? 0, icon: FileText },
   ];
 

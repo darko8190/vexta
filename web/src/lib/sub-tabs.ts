@@ -69,6 +69,8 @@ export const subTabScreens: SubTabScreen[] = [
     tabs: [
       { key: "commandes", label: "Commandes clients" },
       { key: "projets-a-assigner", label: "Projets à assigner" },
+      { key: "receptions-en-attente", label: "Réceptions en attente" },
+      { key: "candidats", label: "Candidats" },
     ],
   },
   {

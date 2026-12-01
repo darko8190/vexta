@@ -344,7 +344,7 @@ export function useScheduleBatch() {
 
 // ---- Candidats ----
 
-export function useCandidatesQuery(search: string, status?: string, jobPostingId?: string) {
+export function useCandidatesQuery(search: string, status?: string, jobPostingId?: string, enabled = true) {
   const params = new URLSearchParams();
   if (search.trim()) params.set("recherche", search.trim());
   if (status) params.set("statut", status);
@@ -354,6 +354,7 @@ export function useCandidatesQuery(search: string, status?: string, jobPostingId
   return useQuery({
     queryKey: [...RH, "candidats", search, status ?? "tous", jobPostingId ?? "toutes"],
     queryFn: () => api.get<Candidate[]>(`candidats${suffix ? `?${suffix}` : ""}`),
+    enabled,
   });
 }
 

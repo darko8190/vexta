@@ -637,14 +637,25 @@ function CandidateDetailSheet({
   );
 }
 
+/** Still waiting on a decision: not hired, refused or withdrawn. What À traiter lists and counts. */
+export function isPendingCandidate(candidate: Candidate) {
+  return (
+    !candidate.employeeId &&
+    (candidate.status === "Nouveau" || candidate.status === "Entrevue" || candidate.status === "Offre")
+  );
+}
+
 /** Who applied, newest first. A pile of CVs is worked from the top. */
 export function CandidatesSection({
   jobPosting,
   onClearJobPosting,
+  pendingOnly = false,
 }: {
   /** Set when the section was opened from one posting's application count. */
   jobPosting?: { id: string; title: string };
   onClearJobPosting?: () => void;
+  /** À traiter: only the candidates still waiting on a decision. */
+  pendingOnly?: boolean;
 } = {}) {
   const [search, setSearch] = useState("");
   const debounced = useDebouncedValue(search, 300);
@@ -729,7 +740,7 @@ export function CandidatesSection({
     </Button>
   );
 
-  const items = data ?? [];
+  const items = (data ?? []).filter((candidate) => !pendingOnly || isPendingCandidate(candidate));
 
   return (
     <div>
@@ -739,7 +750,9 @@ export function CandidatesSection({
           <p className="text-sm text-muted-foreground">
             {jobPosting
               ? `Les candidatures reçues pour « ${jobPosting.title} ».`
-              : "Qui a postulé, et où chacun est rendu."}
+              : pendingOnly
+                ? "Les candidatures nouvelles, en entrevue ou avec une offre : celles qui attendent une décision."
+                : "Qui a postulé, et où chacun est rendu."}
           </p>
         </div>
         {addButton}
@@ -787,11 +800,13 @@ export function CandidatesSection({
       ) : items.length === 0 ? (
         <EmptyState
           icon={UserSearch}
-          title={debounced ? "Aucun candidat trouvé" : "Aucun candidat"}
+          title={debounced ? "Aucun candidat trouvé" : pendingOnly ? "Aucun candidat à traiter" : "Aucun candidat"}
           description={
             debounced
               ? "Aucun nom, poste ou provenance ne correspond à cette recherche."
-              : "Ajoutez les gens qui postulent : vous les retrouverez quand un poste s'ouvrira."
+              : pendingOnly
+                ? "Toutes les candidatures ont reçu une réponse."
+                : "Ajoutez les gens qui postulent : vous les retrouverez quand un poste s'ouvrira."
           }
           action={debounced ? undefined : addButton}
         />

@@ -56,6 +56,8 @@ export interface ProductListFilters {
   lowStock?: boolean;
   /** "inclure": every variant under its parent. "seules": only variants. Left out: none. */
   variants?: "inclure" | "seules";
+  /** Only the products whose stock is counted. */
+  tracked?: boolean;
 }
 
 /**
@@ -70,13 +72,13 @@ function invalidate(queryClient: ReturnType<typeof useQueryClient>, id?: string)
 }
 
 export function useProductsQuery(filters: ProductListFilters) {
-  const { page, search, categoryId, subCategoryId, lowStock, variants } = filters;
+  const { page, search, categoryId, subCategoryId, lowStock, variants, tracked } = filters;
 
   return useQuery({
-    queryKey: ["products", "list", page, search, categoryId ?? "", subCategoryId ?? "", lowStock ?? false, variants ?? ""],
+    queryKey: ["products", "list", page, search, categoryId ?? "", subCategoryId ?? "", lowStock ?? false, variants ?? "", tracked ?? false],
     queryFn: () =>
       api.get<PagedResult<ProductRecord>>(
-        `products${buildQuery({ page, search, categoryId, subCategoryId, lowStock: lowStock || undefined, variants })}`,
+        `products${buildQuery({ page, search, categoryId, subCategoryId, lowStock: lowStock || undefined, variants, tracked: tracked || undefined })}`,
       ),
   });
 }
@@ -93,6 +95,16 @@ export function useProductsToReorderQuery() {
   return useQuery({
     queryKey: ["products", "a-commander"],
     queryFn: () => api.get<ProductRecord[]>("products/a-commander"),
+  });
+}
+
+/** How many products have their stock counted, for the Suivis d'inventaires badge. */
+export function useTrackedProductCountQuery() {
+  return useQuery({
+    queryKey: ["products", "count", "suivis"],
+    queryFn: () =>
+      api.get<PagedResult<ProductRecord>>(`products${buildQuery({ page: 1, pageSize: 1, variants: "inclure", tracked: true })}`),
+    select: (result) => result.totalCount,
   });
 }
 

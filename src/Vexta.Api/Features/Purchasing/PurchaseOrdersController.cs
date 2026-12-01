@@ -80,6 +80,46 @@ public class PurchaseOrdersController(VextaDbContext db, ICurrentUserService cur
         return Ok(new PurchaseOrderDetailDto(order, await LinesAsync(id, ct)));
     }
 
+    /// <summary>
+    /// Every product line still awaited, across every order placed and not fully received: what
+    /// the yard is waiting for, under À traiter › Réceptions en attente. Lines already complete
+    /// on a partly received order are left out.
+    /// </summary>
+    [HttpGet("lignes-en-attente")]
+    public async Task<ActionResult<List<PendingReceiptLineDto>>> PendingLines(CancellationToken ct)
+    {
+        var rows = await db.PurchaseOrderLines.AsNoTracking()
+            .Where(l => l.PurchaseOrder!.Status == PurchaseOrderStatus.Envoyee
+                        || l.PurchaseOrder!.Status == PurchaseOrderStatus.PartiellementRecue)
+            .Select(l => new
+            {
+                l.Id,
+                l.PurchaseOrderId,
+                l.PurchaseOrder!.Number,
+                SupplierName = l.PurchaseOrder!.Supplier!.Name,
+                l.PurchaseOrder!.Status,
+                l.PurchaseOrder!.OrderedOn,
+                l.PurchaseOrder!.ExpectedOn,
+                l.PurchaseOrder!.ProjectId,
+                ProjectNumber = l.PurchaseOrder!.Project == null ? (int?)null : l.PurchaseOrder!.Project.Number,
+                l.Description,
+                l.Unit,
+                l.Quantity,
+                Received = l.ReceiptLines.Sum(r => (decimal?)r.Quantity) ?? 0m,
+                l.SortOrder
+            })
+            .ToListAsync(ct);
+
+        return Ok(rows
+            .Where(r => r.Quantity - r.Received > 0)
+            // The oldest promise first: what should already be here is what to chase.
+            .OrderBy(r => r.ExpectedOn ?? r.OrderedOn).ThenBy(r => r.Number).ThenBy(r => r.SortOrder)
+            .Select(r => new PendingReceiptLineDto(
+                r.Id, r.PurchaseOrderId, r.Number, r.SupplierName, r.Status, r.OrderedOn, r.ExpectedOn,
+                r.ProjectId, r.ProjectNumber, r.Description, r.Unit, r.Quantity, r.Received, r.Quantity - r.Received))
+            .ToList());
+    }
+
     /// <summary>What is still owed on this order, for the delivery form to open with.</summary>
     [HttpGet("{id:guid}/restant")]
     public async Task<ActionResult<List<OutstandingLineDto>>> Outstanding(Guid id, CancellationToken ct)
@@ -126,6 +166,7 @@ public class PurchaseOrdersController(VextaDbContext db, ICurrentUserService cur
             Status = PurchaseOrderStatus.Brouillon,
             CreatedByUserId = currentUser.UserId
         };
+        ApplyDetails(order, request);
 
         db.PurchaseOrders.Add(order);
         ApplyLines(order, tenantId, request.Lines ?? []);
@@ -150,6 +191,7 @@ public class PurchaseOrdersController(VextaDbContext db, ICurrentUserService cur
         order.ExpectedOn = request.ExpectedOn;
         order.Reference = Clean(request.Reference);
         order.Note = Clean(request.Note);
+        ApplyDetails(order, request);
         order.UpdatedAt = DateTimeOffset.UtcNow;
 
         if (request.Lines is { } lines)
@@ -322,7 +364,7 @@ public class PurchaseOrdersController(VextaDbContext db, ICurrentUserService cur
 
             if (existing is null)
             {
-                order.Lines.Add(new PurchaseOrderLine
+                var line = new PurchaseOrderLine
                 {
                     TenantId = tenantId,
                     PurchaseOrderId = order.Id,
@@ -332,7 +374,12 @@ public class PurchaseOrdersController(VextaDbContext db, ICurrentUserService cur
                     Quantity = sent.Quantity,
                     UnitCost = sent.UnitCost,
                     SortOrder = i
-                });
+                };
+                // Added through the set, not only the collection: on a tracked order a line whose
+                // id is already set would otherwise be taken for an existing row and updated —
+                // zero rows, and the save fails.
+                db.PurchaseOrderLines.Add(line);
+                order.Lines.Add(line);
                 continue;
             }
 
@@ -375,10 +422,99 @@ public class PurchaseOrdersController(VextaDbContext db, ICurrentUserService cur
             o.Lines.Sum(l => (decimal?)(l.Quantity * l.UnitCost)) ?? 0m,
             o.Lines.Count,
             o.Receipts.Count,
-            o.CreatedAt);
+            o.CreatedAt,
+            o.DesiredOn,
+            o.ClientId,
+            o.Client != null ? o.Client.Name : null,
+            o.ResponsibleEmployeeId,
+            o.ResponsibleEmployee != null ? o.ResponsibleEmployee.FirstName + " " + o.ResponsibleEmployee.LastName : null,
+            o.DeliveryPlace,
+            o.DeliveryWarehouseId,
+            o.DeliveryLine1,
+            o.DeliveryCity,
+            o.DeliveryProvince,
+            o.DeliveryPostalCode,
+            o.DeliveryCountry,
+            o.DeliveryNote,
+            o.ExpectedSubtotal,
+            o.Invoices.Count);
+
+    /// <summary>The fields of the order form beyond the supplier and the project.</summary>
+    private static void ApplyDetails(PurchaseOrder order, SavePurchaseOrderRequest r)
+    {
+        order.DesiredOn = r.DesiredOn;
+        order.ClientId = r.ClientId;
+        order.ResponsibleEmployeeId = r.ResponsibleEmployeeId;
+        order.DeliveryPlace = r.DeliveryPlace;
+        order.DeliveryWarehouseId = r.DeliveryPlace == DeliveryPlace.Entrepot ? r.DeliveryWarehouseId : null;
+        order.DeliveryLine1 = Clean(r.DeliveryLine1);
+        order.DeliveryCity = Clean(r.DeliveryCity);
+        order.DeliveryProvince = Clean(r.DeliveryProvince);
+        order.DeliveryPostalCode = Clean(r.DeliveryPostalCode);
+        order.DeliveryCountry = Clean(r.DeliveryCountry);
+        order.DeliveryNote = Clean(r.DeliveryNote);
+        order.ExpectedSubtotal = r.ExpectedSubtotal;
+    }
+
+    /// <summary>
+    /// The address a delivery place stands for: the company's main address, a warehouse's, the
+    /// project's site. The order form fills its address fields with it, which stay editable.
+    /// </summary>
+    [HttpGet("adresse-livraison")]
+    public async Task<ActionResult<DeliveryAddressDto>> DeliveryAddress(
+        [FromQuery(Name = "lieu")] DeliveryPlace place,
+        [FromQuery(Name = "entrepot")] Guid? warehouseId,
+        [FromQuery(Name = "projet")] Guid? projectId,
+        CancellationToken ct)
+    {
+        var none = new DeliveryAddressDto(null, null, null, null, null);
+        switch (place)
+        {
+            case DeliveryPlace.SiegeSocial:
+            {
+                var main = await db.CompanyLocations.AsNoTracking()
+                    .OrderByDescending(l => l.IsPrimary).ThenBy(l => l.CreatedAt)
+                    .FirstOrDefaultAsync(ct);
+                return Ok(main is null ? none
+                    : new DeliveryAddressDto(Join(main.Line1, main.Line2), main.City, main.Province, main.PostalCode, main.Country));
+            }
+            case DeliveryPlace.Entrepot when warehouseId is { } id:
+            {
+                var location = await db.Warehouses.AsNoTracking()
+                    .Where(w => w.Id == id)
+                    .Select(w => w.CompanyLocation)
+                    .FirstOrDefaultAsync(ct);
+                return Ok(location is null ? none
+                    : new DeliveryAddressDto(Join(location.Line1, location.Line2), location.City, location.Province, location.PostalCode, location.Country));
+            }
+            case DeliveryPlace.Projet when projectId is { } id:
+            {
+                var address = await db.Projects.AsNoTracking()
+                    .Where(p => p.Id == id)
+                    .Select(p => p.SiteAddress ?? p.ClientAddress)
+                    .FirstOrDefaultAsync(ct);
+                return Ok(address is null ? none
+                    : new DeliveryAddressDto(Join(address.Line1, address.Line2), address.City, address.Province, address.PostalCode, address.Country));
+            }
+            default:
+                return Ok(none);
+        }
+
+        static string Join(string line1, string? line2) =>
+            string.IsNullOrWhiteSpace(line2) ? line1 : $"{line1}, {line2}";
+    }
 
     private async Task<string?> ValidateAsync(SavePurchaseOrderRequest r, CancellationToken ct)
     {
+        if (r.ClientId is { } clientId && !await db.Clients.AnyAsync(c => c.Id == clientId, ct))
+            return "Ce client n'existe plus.";
+        if (r.ResponsibleEmployeeId is { } employeeId && !await db.Employees.AnyAsync(e => e.Id == employeeId, ct))
+            return "Cet employé n'existe plus.";
+        if (r.DeliveryPlace == DeliveryPlace.Entrepot && r.DeliveryWarehouseId is { } warehouseId
+            && !await db.Warehouses.AnyAsync(w => w.Id == warehouseId, ct))
+            return "Cet entrepôt n'existe plus.";
+        if (r.ExpectedSubtotal is < 0) return "Le sous-total attendu ne peut pas être négatif.";
+        if (r.DeliveryNote is { Length: > 1000 }) return "La note pour le livreur est trop longue.";
         if (!await db.Suppliers.AnyAsync(s => s.Id == r.SupplierId, ct))
         {
             return "Choisissez le fournisseur chez qui la commande est passée.";
@@ -404,3 +540,20 @@ public class PurchaseOrdersController(VextaDbContext db, ICurrentUserService cur
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
+
+/// <summary>One product line still awaited on an order placed with a supplier.</summary>
+public record PendingReceiptLineDto(
+    Guid Id,
+    Guid PurchaseOrderId,
+    int OrderNumber,
+    string SupplierName,
+    PurchaseOrderStatus Status,
+    DateOnly OrderedOn,
+    DateOnly? ExpectedOn,
+    Guid? ProjectId,
+    int? ProjectNumber,
+    string Description,
+    string? Unit,
+    decimal Quantity,
+    decimal Received,
+    decimal Remaining);

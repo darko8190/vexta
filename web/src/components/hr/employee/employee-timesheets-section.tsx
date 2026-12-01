@@ -2,10 +2,23 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarClock, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ProjectPicker } from "@/components/invoices/project-picker";
+import { TimesheetFormSheet } from "@/components/projects/detail/timesheet-form-sheet";
 import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
 import { useEmployeeWeekQuery } from "@/hooks/use-employee-file";
@@ -33,12 +46,15 @@ function shiftWeek(iso: string, weeks: number): string {
 /**
  * The hours this person filed, week by week.
  *
- * Read-only here. Hours are filed against the job they were worked on, which is where the
- * project, the rate and the invoice all are; a second place to enter them would be a second
- * version of the same afternoon.
+ * Hours still belong to the job they were worked on — the project, its rate and its invoice —
+ * so « Ajouter des heures » asks which project first, then opens that project's own form with
+ * this person already chosen.
  */
-export function EmployeeTimesheetsSection({ employeeId }: { employeeId: string }) {
+export function EmployeeTimesheetsSection({ employeeId, canEdit = true }: { employeeId: string; canEdit?: boolean }) {
   const [week, setWeek] = useState(() => mondayOf(todayIso()));
+  const [choosing, setChoosing] = useState(false);
+  const [projectId, setProjectId] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
   const { data, isLoading, isError, error, refetch } = useEmployeeWeekQuery(employeeId, week);
 
   const entries = data?.entries ?? [];
@@ -65,8 +81,58 @@ export function EmployeeTimesheetsSection({ employeeId }: { employeeId: string }
           <Button variant="outline" size="icon" aria-label="Semaine suivante" onClick={() => setWeek(shiftWeek(week, 1))}>
             <ChevronRight />
           </Button>
+          {canEdit && (
+            <Button
+              onClick={() => {
+                setProjectId("");
+                setChoosing(true);
+              }}
+            >
+              <Plus />
+              Ajouter des heures
+            </Button>
+          )}
         </div>
       </div>
+
+      <Dialog open={choosing} onOpenChange={setChoosing}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Sur quel projet ?</DialogTitle>
+            <DialogDescription>Les heures se rangent sur le projet où elles ont été travaillées.</DialogDescription>
+          </DialogHeader>
+          <Field>
+            <FieldLabel htmlFor="employee-hours-project">
+              Projet
+              <RequiredMark />
+            </FieldLabel>
+            <ProjectPicker id="employee-hours-project" value={projectId} onChange={setProjectId} />
+          </Field>
+          <DialogFooter>
+            <DialogClose render={<Button type="button" variant="outline" />}>Annuler</DialogClose>
+            <Button
+              type="button"
+              disabled={!projectId}
+              onClick={() => {
+                setChoosing(false);
+                setFormOpen(true);
+              }}
+            >
+              Continuer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {projectId && (
+        <TimesheetFormSheet
+          key={projectId}
+          open={formOpen}
+          onOpenChange={setFormOpen}
+          projectId={projectId}
+          defaultEmployeeId={employeeId}
+        />
+      )}
 
       {isLoading ? (
         <div className="space-y-2">

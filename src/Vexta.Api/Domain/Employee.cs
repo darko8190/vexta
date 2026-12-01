@@ -25,6 +25,20 @@ public class Employee : IInvitable
     public string? JobTitle { get; set; }
     public string? Phone { get; set; }
 
+    /// <summary>Date de naissance: for the age a permit or an insurance asks about, and nothing else.</summary>
+    public DateOnly? BirthDate { get; set; }
+
+    /// <summary>
+    /// The CV the company keeps for somebody who has not written their own: the same fields as a
+    /// person's CV in their space, saved as the form sends them. Once the person has their own,
+    /// theirs is the one shown, and this one stays behind.
+    /// </summary>
+    public string? CvJson { get; set; }
+    public DateTimeOffset? CvUpdatedAt { get; set; }
+
+    /// <summary>When the company last asked the person to fill in their CV themselves.</summary>
+    public DateTimeOffset? CvRequestedAt { get; set; }
+
     /// <summary>
     /// Whether they still work here. An inactive employee keeps their record — their hours,
     /// their file, their history — but the company leaves their space switcher and they can no

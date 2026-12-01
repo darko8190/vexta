@@ -13,7 +13,8 @@ namespace Vexta.Api.Features.Purchasing;
 /// </summary>
 public record ExpenseListItemDto(
     Guid Id,
-    Guid ProjectId,
+    /// <summary>Null for an employee's own expense that belongs to no project.</summary>
+    Guid? ProjectId,
     int ProjectNumber,
     string ClientName,
     string Name,
@@ -121,8 +122,8 @@ public class ExpensesController(VextaDbContext db, ICurrentUserService currentUs
             .Select(x => new ExpenseListItemDto(
                 x.Id,
                 x.ProjectId,
-                x.Project!.Number,
-                x.Project!.Client!.Name,
+                x.Project == null ? 0 : x.Project.Number,
+                x.Project == null ? "Sans projet" : x.Project.Client!.Name,
                 x.Name,
                 x.Description,
                 x.ExpenseTypeId,

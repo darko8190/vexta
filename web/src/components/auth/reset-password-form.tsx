@@ -8,6 +8,7 @@ import * as z from "zod";
 import { CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Spinner } from "@/components/ui/spinner";
 import { PasswordInput } from "@/components/auth/password-input";
 import { PASSWORD_HINT, passwordSchema } from "@/lib/password";
@@ -98,7 +99,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="reset-password">Mot de passe</FieldLabel>
+                <FieldLabel htmlFor="reset-password">
+                  Mot de passe
+                  <RequiredMark />
+                </FieldLabel>
                 <PasswordInput
                   {...field}
                   id="reset-password"
@@ -120,7 +124,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="reset-confirmation">Confirmation</FieldLabel>
+                <FieldLabel htmlFor="reset-confirmation">
+                  Confirmation
+                  <RequiredMark />
+                </FieldLabel>
                 <PasswordInput
                   {...field}
                   id="reset-confirmation"

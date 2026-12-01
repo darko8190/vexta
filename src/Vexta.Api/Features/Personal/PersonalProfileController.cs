@@ -284,8 +284,11 @@ public class PersonalProfileController(
 
     // ---- Helpers ----
 
-    private Task<PersonalProfile?> LoadAsync(Guid userId, CancellationToken ct) =>
-        db.PersonalProfiles.AsNoTracking()
+    private Task<PersonalProfile?> LoadAsync(Guid userId, CancellationToken ct) => LoadAsync(db, userId, ct);
+
+    /// <summary>A person's CV with everything on it. Shared with the employee file, which reads it.</summary>
+    internal static Task<PersonalProfile?> LoadAsync(VextaDbContext db, Guid userId, CancellationToken ct) =>
+        db.PersonalProfiles.IgnoreQueryFilters().AsNoTracking()
             .Include(p => p.Experiences.OrderBy(x => x.SortOrder))
             .Include(p => p.Education.OrderBy(x => x.SortOrder))
             .Include(p => p.Credentials.OrderBy(x => x.SortOrder))
@@ -307,8 +310,13 @@ public class PersonalProfileController(
             .AnyAsync(m => m.Id == assetId && m.TenantId == tenantId, ct);
     }
 
-    private async Task<PersonalProfileDto> ToDtoAsync(
-        string firstName, string lastName, string email, PersonalProfile? profile, CancellationToken ct)
+    private Task<PersonalProfileDto> ToDtoAsync(
+        string firstName, string lastName, string email, PersonalProfile? profile, CancellationToken ct) =>
+        ToDtoAsync(db, firstName, lastName, email, profile, ct);
+
+    /// <summary>The CV as the screen reads it. Shared with the employee file.</summary>
+    internal static async Task<PersonalProfileDto> ToDtoAsync(
+        VextaDbContext db, string firstName, string lastName, string email, PersonalProfile? profile, CancellationToken ct)
     {
         var photoIds = profile?.Credentials.SelectMany(c => c.PhotoMediaAssetIds).Distinct().ToList() ?? [];
         var names = photoIds.Count == 0
@@ -385,7 +393,7 @@ public class PersonalProfileController(
             profile?.PostalCode);
     }
 
-    private static string? Problem(SavePersonalProfileRequest r)
+    internal static string? Problem(SavePersonalProfileRequest r)
     {
         if (r.Phone is { Length: > 40 }) return "Le téléphone ne peut pas dépasser 40 caractères.";
         if (r.Headline is { Length: > 200 }) return "Le titre ne peut pas dépasser 200 caractères.";

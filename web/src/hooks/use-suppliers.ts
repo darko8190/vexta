@@ -12,8 +12,7 @@ import type {
   SavePurchaseOrderValues,
   SaveSupplierValues,
   Supplier,
-  SupplierDirectoryEntry,
-} from "@/lib/types";
+  SupplierDirectoryEntry, PendingReceiptLine, DeliveryAddress, DeliveryPlace, SaveSupplierInvoiceValues, SupplierInvoice, SupplierProduct } from "@/lib/types";
 
 /**
  * Suppliers, orders and deliveries.
@@ -113,6 +112,15 @@ export function usePurchaseOrderQuery(id: string | undefined) {
 }
 
 /** What is still owed, so the delivery form opens with the right numbers rather than the ordered ones. */
+/** Every product line still awaited, across the orders placed and not fully received. */
+export function usePendingReceiptLinesQuery(enabled = true) {
+  return useQuery({
+    queryKey: [...KEY, "lignes-en-attente"],
+    queryFn: () => api.get<PendingReceiptLine[]>("commandes/lignes-en-attente"),
+    enabled,
+  });
+}
+
 export function useOutstandingLinesQuery(orderId: string | undefined) {
   return useQuery({
     queryKey: [...KEY, "restant", orderId],
@@ -188,6 +196,67 @@ export function useDeleteGoodsReceipt() {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`receptions/${id}`),
+    onSuccess: refresh,
+  });
+}
+
+// ---- Fiches ----
+
+export function useSupplierQuery(id: string | undefined) {
+  return useQuery({
+    queryKey: [...KEY, "fournisseur", id],
+    queryFn: () => api.get<Supplier>(`fournisseurs/${id}`),
+    enabled: Boolean(id),
+  });
+}
+
+export function useSupplierProductsQuery(id: string | undefined) {
+  return useQuery({
+    queryKey: [...KEY, "fournisseur", id, "produits"],
+    queryFn: () => api.get<SupplierProduct[]>(`fournisseurs/${id}/produits`),
+    enabled: Boolean(id),
+  });
+}
+
+/** The address a delivery place stands for, to fill the order's address fields with. */
+export function useDeliveryAddress() {
+  return useMutation({
+    mutationFn: ({ place, warehouseId, projectId }: { place: DeliveryPlace; warehouseId?: string; projectId?: string }) => {
+      const params = new URLSearchParams({ lieu: place });
+      if (warehouseId) params.set("entrepot", warehouseId);
+      if (projectId) params.set("projet", projectId);
+      return api.get<DeliveryAddress>(`commandes/adresse-livraison?${params.toString()}`);
+    },
+  });
+}
+
+// ---- Factures des fournisseurs ----
+
+export function useSupplierInvoicesQuery(filters: { supplierId?: string; orderId?: string }) {
+  const params = new URLSearchParams();
+  if (filters.supplierId) params.set("fournisseur", filters.supplierId);
+  if (filters.orderId) params.set("commande", filters.orderId);
+  return useQuery({
+    queryKey: [...KEY, "factures", filters.supplierId ?? "", filters.orderId ?? ""],
+    queryFn: () => api.get<SupplierInvoice[]>(`factures-fournisseurs?${params.toString()}`),
+  });
+}
+
+export function useSaveSupplierInvoice() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: ({ id, values }: { id: string | null; values: SaveSupplierInvoiceValues }) =>
+      id
+        ? api.put<SupplierInvoice>(`factures-fournisseurs/${id}`, values)
+        : api.post<SupplierInvoice>("factures-fournisseurs", values),
+    onSuccess: refresh,
+  });
+}
+
+export function useDeleteSupplierInvoice() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<void>(`factures-fournisseurs/${id}`),
     onSuccess: refresh,
   });
 }

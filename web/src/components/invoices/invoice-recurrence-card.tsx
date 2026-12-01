@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -234,7 +235,10 @@ export function RecurrenceDialog({
                 </Select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="recurrence-next">Prochaine facture le</FieldLabel>
+                <FieldLabel htmlFor="recurrence-next">
+                  Prochaine facture le
+                  <RequiredMark />
+                </FieldLabel>
                 <Input
                   id="recurrence-next"
                   type="date"

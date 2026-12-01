@@ -332,6 +332,25 @@ public class ClientsController(
             .Select(ContactToDto())
             .ToListAsync();
 
+        // The other way round: every client that lists this one as a contact appears here too,
+        // so « client 2 is client 1's contact » also reads « client 1 is client 2's contact ».
+        var listedBy = await db.ClientContacts.AsNoTracking()
+            .Where(c => c.LinkedClientId == id && c.ClientId != id)
+            .Select(c => new { c.Id, c.Role, Owner = c.Client! })
+            .ToListAsync();
+        var shown = items.Where(i => i.LinkedClientId is not null).Select(i => i.LinkedClientId!.Value).ToHashSet();
+        foreach (var link in listedBy.Where(l => !shown.Contains(l.Owner.Id)))
+        {
+            var owner = link.Owner;
+            var (first, last) = owner.Type == ClientType.Particulier
+                ? (owner.FirstName ?? owner.Name, owner.LastName ?? "")
+                : (owner.CompanyName ?? owner.Name, "");
+            items.Add(new ClientContactDto(
+                link.Id, id, first, last, link.Role, owner.Email, owner.Phone, null,
+                new ClientAccessDto(false, false, null, null), owner.CreatedAt,
+                owner.Id, owner.Name, true));
+        }
+
         return Ok(items);
     }
 
@@ -352,7 +371,8 @@ public class ClientsController(
             Role = Clean(request.Role),
             Email = Clean(request.Email),
             Phone = Clean(request.Phone),
-            Notes = Clean(request.Notes)
+            Notes = Clean(request.Notes),
+            LinkedClientId = await LinkedClientAsync(id, request)
         };
 
         db.ClientContacts.Add(contact);
@@ -381,6 +401,7 @@ public class ClientsController(
         contact.Email = Clean(request.Email);
         contact.Phone = Clean(request.Phone);
         contact.Notes = Clean(request.Notes);
+        contact.LinkedClientId = await LinkedClientAsync(id, request);
         contact.UpdatedAt = DateTimeOffset.UtcNow;
 
         await db.SaveChangesAsync();
@@ -631,10 +652,31 @@ public class ClientsController(
                 c.InvitationTokenHash != null && c.InvitationExpiresAt > DateTimeOffset.UtcNow,
                 c.InvitationExpiresAt,
                 c.InvitationSentAt),
-            c.CreatedAt);
+            c.CreatedAt,
+            c.LinkedClientId,
+            c.LinkedClient != null ? c.LinkedClient.Name : null,
+            false);
 
     private static ClientContactDto ToContactDto(ClientContact c) =>
-        new(c.Id, c.ClientId, c.FirstName, c.LastName, c.Role, c.Email, c.Phone, c.Notes, AccessOf(c), c.CreatedAt);
+        new(c.Id, c.ClientId, c.FirstName, c.LastName, c.Role, c.Email, c.Phone, c.Notes, AccessOf(c), c.CreatedAt,
+            c.LinkedClientId, c.LinkedClient?.Name);
+
+    /// <summary>
+    /// The client a contact is: the one chosen, or else the only other client with the same
+    /// e-mail — found on its own, so the link is there without anybody having to make it.
+    /// </summary>
+    private async Task<Guid?> LinkedClientAsync(Guid ownerId, UpsertClientContactRequest request)
+    {
+        if (request.LinkedClientId is { } chosen)
+            return chosen != ownerId && await db.Clients.AnyAsync(c => c.Id == chosen) ? chosen : null;
+
+        if (Clean(request.Email) is not { } email) return null;
+        var lower = email.ToLower();
+        var matches = await db.Clients.AsNoTracking()
+            .Where(c => c.Id != ownerId && c.Email != null && c.Email.ToLower() == lower)
+            .Select(c => c.Id).Take(2).ToListAsync();
+        return matches.Count == 1 ? matches[0] : null;
+    }
 
     private static ClientAccessDto AccessOf(IInvitable target) => new(
         target.UserId is not null,

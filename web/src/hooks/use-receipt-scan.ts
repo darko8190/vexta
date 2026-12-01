@@ -9,13 +9,17 @@ import type { ReceiptReading, ReceiptScanAvailability } from "@/lib/types";
  * this month — and the page does not need to know which: a button that cannot work is worse
  * than no button. The count is shown beside it so nobody is surprised by the last one.
  */
-export function useReceiptScanAvailabilityQuery(projectId: string | undefined) {
+export function useReceiptScanAvailabilityQuery(projectId: string | undefined, withoutProject = false) {
   return useQuery({
-    queryKey: ["projects", projectId, "lecture-recu"],
-    queryFn: () =>
-      api.get<ReceiptScanAvailability>(`projects/${projectId}/expenses/lecture-recu`),
-    enabled: Boolean(projectId),
+    queryKey: ["projects", projectId ?? "sans-projet", "lecture-recu"],
+    queryFn: () => api.get<ReceiptScanAvailability>(scanPath(projectId)),
+    enabled: Boolean(projectId) || withoutProject,
   });
+}
+
+/** An employee's own expense may have no project: the reading is then asked for on its own. */
+function scanPath(projectId: string | undefined): string {
+  return projectId ? `projects/${projectId}/expenses/lecture-recu` : "depenses/lecture-recu";
 }
 
 /**
@@ -24,13 +28,11 @@ export function useReceiptScanAvailabilityQuery(projectId: string | undefined) {
  * The API answers 200 even when it read nothing, with a message to show: a red error in front
  * of somebody holding a receipt is a dead end rather than an instruction.
  */
-export function useScanReceipt(projectId: string) {
+export function useScanReceipt(projectId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (mediaAssetId: string) =>
-      api.post<ReceiptReading>(`projects/${projectId}/expenses/lecture-recu`, { mediaAssetId }),
+    mutationFn: (mediaAssetId: string) => api.post<ReceiptReading>(scanPath(projectId), { mediaAssetId }),
     // The allowance moved, and it is on screen beside the button.
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "lecture-recu"] }),
+    onSuccess: () => queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes("lecture-recu") }),
   });
 }

@@ -240,9 +240,15 @@ function TierEditor({ form }: { form: UseFormReturn<FormValues> }) {
           {/* The headings sit above the rows rather than inside each one: three labels repeated
               on every line is more words than table. */}
           <div className="hidden gap-2 px-1 text-xs text-muted-foreground sm:grid sm:grid-cols-[1fr_1fr_1fr_auto]">
-            <span>À partir de</span>
+            <span>
+              À partir de
+              <RequiredMark />
+            </span>
             <span>Jusqu&apos;à</span>
-            <span>Marge</span>
+            <span>
+              Marge
+              <RequiredMark />
+            </span>
             <span className="w-9" />
           </div>
 

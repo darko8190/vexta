@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Spinner } from "@/components/ui/spinner";
 import { useClockPinQuery, useSetClockPin } from "@/hooks/use-time-clock";
 import { ApiError } from "@/lib/api";
@@ -44,7 +45,10 @@ export function ClockPinCard({ employeeId, hasAccess }: { employeeId: string; ha
       <CardContent>
         <div className="flex flex-wrap items-end gap-2">
           <Field className="max-w-48">
-            <FieldLabel htmlFor="clock-pin">{data?.hasCode ? "Nouveau code" : "Code"}</FieldLabel>
+            <FieldLabel htmlFor="clock-pin">
+              {data?.hasCode ? "Nouveau code" : "Code"}
+              <RequiredMark />
+            </FieldLabel>
             <Input
               id="clock-pin"
               inputMode="numeric"

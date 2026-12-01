@@ -22,6 +22,8 @@ export interface SaveEmployeeValues {
   role: AssignableRole;
   /** A role the company made; its base replaces `role`. */
   tenantRoleId?: string | null;
+  /** yyyy-MM-dd, or null for none. */
+  birthDate?: string | null;
 }
 
 export function useTeamQuery() {

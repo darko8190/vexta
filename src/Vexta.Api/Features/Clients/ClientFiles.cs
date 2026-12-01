@@ -135,4 +135,28 @@ public static class ClientFiles
         });
         return client;
     }
+
+    /// <summary>
+    /// The company's kind of asset of this name — « Voiture », « Maison » — added when the company
+    /// has none yet, so what a person files lands under the same kind the company already sorts by.
+    /// </summary>
+    public static async Task<Guid?> AssetTypeAsync(VextaDbContext db, Guid tenantId, string? typeName, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(typeName)) return null;
+        var name = typeName.Trim();
+        if (name.Length > 100) name = name[..100];
+        var lower = name.ToLower();
+        var typeId = await db.ClientAssetTypes.IgnoreQueryFilters()
+            .Where(t => t.TenantId == tenantId && t.Name.ToLower() == lower)
+            .Select(t => (Guid?)t.Id)
+            .FirstOrDefaultAsync(ct);
+        typeId ??= db.ChangeTracker.Entries<ClientAssetType>()
+            .Select(e => e.Entity)
+            .FirstOrDefault(t => t.TenantId == tenantId && t.Name.ToLower() == lower)?.Id;
+        if (typeId is not null) return typeId;
+
+        var type = new ClientAssetType { TenantId = tenantId, Name = name };
+        db.ClientAssetTypes.Add(type);
+        return type.Id;
+    }
 }

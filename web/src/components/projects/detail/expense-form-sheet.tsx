@@ -26,10 +26,14 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useCreateExpenseType,
+  useExpenseByIdQuery,
   useExpenseQuery,
   useExpenseTypesQuery,
+  useSaveEmployeeExpense,
   useSaveExpense,
 } from "@/hooks/use-expenses";
+import { ProjectPicker } from "@/components/invoices/project-picker";
+import { EmployeePicker } from "@/components/team/employee-picker";
 import { useUploadMedia, MAX_UPLOAD_BYTES } from "@/hooks/use-media";
 import { useReceiptScanAvailabilityQuery, useScanReceipt } from "@/hooks/use-receipt-scan";
 import { ApiError } from "@/lib/api";
@@ -79,28 +83,49 @@ function amountField(value: number | null | undefined): string {
 export function ExpenseFormSheet({
   open,
   onOpenChange,
-  projectId,
+  projectId: fixedProjectId,
+  employeeId,
   expense,
   defaultTaskId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  projectId: string;
+  /** The project whose tab opened it. Omitted with `employeeId`, where the project is chosen, or none. */
+  projectId?: string;
+  /**
+   * Opened from an employee's file: the expense is theirs, to be paid back, and the project
+   * becomes an optional field.
+   */
+  employeeId?: string;
   expense?: ProjectExpense;
   /** Opened from a task's page: a new row is filed against that task until somebody says otherwise. */
   defaultTaskId?: string;
 }) {
   const isEditing = Boolean(expense);
-  const save = useSaveExpense(projectId);
+  // Without a project imposed by the page, the project is a field like any other, and optional.
+  const forEmployee = !fixedProjectId;
+  // From the company-wide list: who is to be paid back is a field too, and optional.
+  const [payee, setPayee] = useState(expense?.employeeId ?? "");
+  // In an employee's file the project is a choice, and may stay empty.
+  const [chosenProject, setChosenProject] = useState(expense?.projectId ?? "");
+  const projectId = fixedProjectId ?? (chosenProject || undefined);
+  const saveOnProject = useSaveExpense(fixedProjectId ?? "");
+  const saveForEmployee = useSaveEmployeeExpense(employeeId);
+  const save = forEmployee ? saveForEmployee : saveOnProject;
   const upload = useUploadMedia();
-  const { data: scanning } = useReceiptScanAvailabilityQuery(projectId);
+  const { data: scanning } = useReceiptScanAvailabilityQuery(projectId, forEmployee);
   const scan = useScanReceipt(projectId);
   const { data: types, isLoading: typesLoading } = useExpenseTypesQuery();
   const createType = useCreateExpenseType();
 
   // Only when editing: a new expense has no photographs to fetch, and the signed links the
   // detail endpoint returns expire, so they are asked for when the panel opens.
-  const { data: detail } = useExpenseQuery(projectId, open && expense ? expense.id : undefined);
+  const { data: detailOnProject } = useExpenseQuery(
+    forEmployee ? undefined : projectId,
+    open && expense && !forEmployee ? expense.id : undefined,
+  );
+  const { data: detailById } = useExpenseByIdQuery(open && expense && forEmployee ? expense.id : undefined);
+  const detail = forEmployee ? detailById : detailOnProject;
 
   // Null until something is added or removed, and then it is the whole list. Derived from what
   // the server returned until that point, which is what keeps the photographs out of an effect:
@@ -269,9 +294,11 @@ export function ExpenseFormSheet({
           // The crew never sees what the client is charged, so it leaves it as the office set it.
           sellingPrice: crew ? (expense?.sellingPrice ?? null) : sellingPrice,
           spentOn: values.spentOn || null,
-          projectTaskId: values.projectTaskId || null,
-          isBillable: values.isBillable,
+          projectTaskId: projectId ? values.projectTaskId || null : null,
+          isBillable: projectId ? values.isBillable : false,
           mediaAssetIds: attachments.map((photo) => photo.mediaAssetId),
+          ...(forEmployee ? { projectId: chosenProject || null } : {}),
+          ...(forEmployee && !employeeId ? { employeeId: payee || null } : {}),
         },
       });
 
@@ -302,7 +329,11 @@ export function ExpenseFormSheet({
         <SheetHeader>
           <SheetTitle>{isEditing ? "Modifier la dépense" : "Nouvelle dépense"}</SheetTitle>
           <SheetDescription>
-            Ce qui a été payé sur le chantier, avec la preuve en photo.
+            {employeeId
+              ? "Ce que la personne a payé de sa poche et qui lui sera remboursé, avec la preuve en photo."
+              : forEmployee
+                ? "Une dépense de l'entreprise, sur un projet ou non, avec la preuve en photo."
+              : "Ce qui a été payé sur le chantier, avec la preuve en photo."}
           </SheetDescription>
         </SheetHeader>
 
@@ -422,18 +453,47 @@ export function ExpenseFormSheet({
               )}
             />
 
-            <Controller
-              name="projectTaskId"
-              control={form.control}
-              render={({ field }) => (
-                <TaskPickerField
-                  id="expense-task"
-                  projectId={projectId}
-                  value={field.value || null}
-                  onChange={(taskId) => field.onChange(taskId ?? "")}
+            {forEmployee && (
+              <Field>
+                <FieldLabel htmlFor="expense-project">Projet</FieldLabel>
+                <ProjectPicker
+                  id="expense-project"
+                  value={chosenProject}
+                  onChange={(value) => {
+                    setChosenProject(value);
+                    form.setValue("projectTaskId", "");
+                  }}
                 />
-              )}
-            />
+                <FieldDescription>
+                  Facultatif : une dépense sans projet n&apos;est facturée à personne.
+                </FieldDescription>
+              </Field>
+            )}
+
+            {forEmployee && !employeeId && (
+              <Field>
+                <FieldLabel htmlFor="expense-payee">À rembourser à</FieldLabel>
+                <EmployeePicker id="expense-payee" value={payee} onChange={setPayee} />
+                <FieldDescription>
+                  Facultatif : l&apos;employé qui l&apos;a payée de sa poche. Elle paraît dans ses Dépenses.
+                </FieldDescription>
+              </Field>
+            )}
+
+            {projectId && (
+              <Controller
+                name="projectTaskId"
+                control={form.control}
+                render={({ field }) => (
+                  <TaskPickerField
+                    id="expense-task"
+                    projectId={projectId}
+                    value={field.value || null}
+                    onChange={(taskId) => field.onChange(taskId ?? "")}
+                  />
+                )}
+              />
+            )}
             <Controller
               name="description"
               control={form.control}
@@ -571,6 +631,7 @@ export function ExpenseFormSheet({
               </FieldDescription>
             </Field>
 
+            {projectId && (
             <Controller
               name="isBillable"
               control={form.control}
@@ -583,6 +644,7 @@ export function ExpenseFormSheet({
                 </Field>
               )}
             />
+            )}
           </FieldGroup>
         </form>
 

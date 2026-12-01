@@ -10,6 +10,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import * as z from "zod";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -277,7 +278,10 @@ function CompanyStep() {
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="company-name">Nom de l&apos;entreprise</FieldLabel>
+                  <FieldLabel htmlFor="company-name">
+                    Nom de l&apos;entreprise
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     {...field}
                     id="company-name"

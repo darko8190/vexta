@@ -53,6 +53,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { InlineSheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -749,7 +750,10 @@ function SaveTemplateDialog({ quote, onClose }: { quote: QuoteRecord; onClose: (
         </DialogHeader>
         <div className="px-4">
           <Field>
-            <FieldLabel htmlFor="quote-template-name">Nom du modèle</FieldLabel>
+            <FieldLabel htmlFor="quote-template-name">
+              Nom du modèle
+              <RequiredMark />
+            </FieldLabel>
             <Input
               id="quote-template-name"
               value={name}

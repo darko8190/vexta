@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
@@ -271,7 +272,10 @@ function QuestionRow({
     <div className="grid gap-3 rounded-lg border border-border p-3">
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px_200px_auto]">
         <label className="space-y-1">
-          <span className="text-xs font-medium text-muted-foreground">Question</span>
+          <span className="text-xs font-medium text-muted-foreground">
+            Question
+            <RequiredMark />
+          </span>
           <Input
             maxLength={300}
             placeholder="Combien de kilomètres avez-vous parcourus ?"

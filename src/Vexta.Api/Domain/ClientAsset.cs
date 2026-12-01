@@ -98,6 +98,22 @@ public class ClientAsset
 }
 
 /// <summary>
+/// A company deleted its copy of something a client added from their own space. Without this the
+/// person's space would hand the company a fresh copy the next time it opens, since every company
+/// the person is a client of is meant to have one: the deletion would not stick.
+/// </summary>
+public class ClientAssetRemoval
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+
+    /// <summary>The <see cref="ClientAsset.OwnerKey"/> of the copy the company deleted.</summary>
+    public Guid OwnerKey { get; set; }
+
+    public DateTimeOffset RemovedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
 /// One of the company's kinds of asset: Véhicule, Maison, Bloc appartements, Machinerie.
 ///
 /// Created from the dropdown that uses it, like an expense category. A garage will end up with

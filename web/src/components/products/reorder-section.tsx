@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -229,7 +230,10 @@ function CreateOrderDialog({
         </DialogHeader>
 
         <Field>
-          <FieldLabel htmlFor="reorder-supplier">Fournisseur</FieldLabel>
+          <FieldLabel htmlFor="reorder-supplier">
+            Fournisseur
+            <RequiredMark />
+          </FieldLabel>
           <Select value={supplierId} onValueChange={(value) => setSupplierId(value ?? "")}>
             <SelectTrigger id="reorder-supplier" className="w-full">
               <SelectValue placeholder="Choisir le fournisseur">

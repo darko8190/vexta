@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
@@ -306,7 +307,10 @@ function MaintenanceFormSheet({
         <div className="flex-1 overflow-y-auto px-4">
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="maintenance-label">Entretien</FieldLabel>
+              <FieldLabel htmlFor="maintenance-label">
+                Entretien
+                <RequiredMark />
+              </FieldLabel>
               <Input
                 id="maintenance-label"
                 maxLength={200}
@@ -332,7 +336,10 @@ function MaintenanceFormSheet({
                 </Select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="maintenance-next">Prochain le</FieldLabel>
+                <FieldLabel htmlFor="maintenance-next">
+                  Prochain le
+                  <RequiredMark />
+                </FieldLabel>
                 <Input
                   id="maintenance-next"
                   type="date"
@@ -355,7 +362,10 @@ function MaintenanceFormSheet({
             </Field>
             {remind && (
               <Field className="max-w-xs">
-                <FieldLabel htmlFor="maintenance-remind-days">Combien de jours avant</FieldLabel>
+                <FieldLabel htmlFor="maintenance-remind-days">
+                  Combien de jours avant
+                  <RequiredMark />
+                </FieldLabel>
                 <Input
                   id="maintenance-remind-days"
                   type="number"
@@ -437,6 +447,7 @@ function MarkDoneDialog({
             <FieldLabel htmlFor="maintenance-done-on">
               <CalendarClock className="size-4" />
               Fait le
+              <RequiredMark />
             </FieldLabel>
             <Input
               id="maintenance-done-on"

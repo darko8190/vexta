@@ -36,16 +36,23 @@ export function SupplierFormSheet({
   open,
   onOpenChange,
   supplier,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   supplier?: Supplier;
+  /** Handed the supplier just saved, so a form that opened this one can select it. */
+  onSaved?: (supplier: Supplier) => void;
 }) {
   const isEditing = Boolean(supplier);
   const save = useSaveSupplier();
 
   const [name, setName] = useState(supplier?.name ?? "");
-  const [contactName, setContactName] = useState(supplier?.contactName ?? "");
+  // Older suppliers kept the contact's whole name in one field: it lands in Prénom until split.
+  const [contactFirstName, setContactFirstName] = useState(
+    supplier?.contactFirstName ?? (supplier?.contactLastName ? "" : (supplier?.contactName ?? "")),
+  );
+  const [contactLastName, setContactLastName] = useState(supplier?.contactLastName ?? "");
   const [email, setEmail] = useState(supplier?.email ?? "");
   const [phone, setPhone] = useState(supplier?.phone ?? "");
   const [website, setWebsite] = useState(supplier?.website ?? "");
@@ -75,11 +82,13 @@ export function SupplierFormSheet({
     }
 
     try {
-      await save.mutateAsync({
+      const saved = await save.mutateAsync({
         id: supplier?.id ?? null,
         values: {
           name: name.trim(),
-          contactName: contactName.trim() || null,
+          contactName: `${contactFirstName.trim()} ${contactLastName.trim()}`.trim() || null,
+          contactFirstName: contactFirstName.trim() || null,
+          contactLastName: contactLastName.trim() || null,
           email: email.trim() || null,
           phone: phone.trim() || null,
           website: website.trim() || null,
@@ -94,6 +103,7 @@ export function SupplierFormSheet({
         },
       });
       toast.success(isEditing ? "Fournisseur mis à jour." : "Fournisseur ajouté.");
+      onSaved?.(saved);
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Impossible d'enregistrer ce fournisseur.");
@@ -146,12 +156,21 @@ export function SupplierFormSheet({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="supplier-contact">Personne-ressource</FieldLabel>
+                <FieldLabel htmlFor="supplier-contact">Prénom de la personne-ressource</FieldLabel>
                 <Input
                   id="supplier-contact"
-                  value={contactName}
-                  onChange={(event) => setContactName(event.target.value)}
-                  placeholder={ex("Sylvie au comptoir")}
+                  value={contactFirstName}
+                  onChange={(event) => setContactFirstName(event.target.value)}
+                  placeholder={ex("Sylvie")}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="supplier-contact-last">Nom de la personne-ressource</FieldLabel>
+                <Input
+                  id="supplier-contact-last"
+                  value={contactLastName}
+                  onChange={(event) => setContactLastName(event.target.value)}
+                  placeholder={ex("Bélanger")}
                 />
               </Field>
               <Field>

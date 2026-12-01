@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Mail, MoreHorizontal, Pencil, Phone, Plus, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -22,6 +25,7 @@ import { rowOpenClassName, rowOpenProps } from "@/components/layout/row-open";
 import { cn } from "@/lib/utils";
 
 export function ClientContactsSection({ clientId }: { clientId: string }) {
+  const router = useRouter();
   const { data, isLoading, isError, isPlaceholderData, error: loadError, refetch } = useClientContactsQuery(clientId);
   const remove = useDeleteClientContact(clientId);
 
@@ -94,8 +98,14 @@ export function ClientContactsSection({ clientId }: { clientId: string }) {
         <ul className="space-y-2">
           {data.map((contact) => (
             <li
-              key={contact.id}
-              {...rowOpenProps(() => { setEditing(contact); setFormOpen(true); }, "Ouvrir la fiche")}
+              key={`${contact.id}-${contact.isReverse ? "inverse" : "direct"}`}
+              {...rowOpenProps(
+                () =>
+                  contact.isReverse && contact.linkedClientId
+                    ? router.push(`/clients/${contact.linkedClientId}`)
+                    : (setEditing(contact), setFormOpen(true)),
+                contact.isReverse ? "Ouvrir la fiche du client" : "Ouvrir la fiche",
+              )}
               className={cn("flex items-start gap-3 rounded-lg border border-border bg-card p-3", rowOpenClassName)}
             >
               <div className="min-w-0 flex-1">
@@ -105,6 +115,18 @@ export function ClientContactsSection({ clientId }: { clientId: string }) {
                   </span>
                   {contact.role && (
                     <span className="text-sm text-muted-foreground">· {contact.role}</span>
+                  )}
+                  {contact.isReverse ? (
+                    <Badge variant="outline">Vous a comme contact</Badge>
+                  ) : (
+                    contact.linkedClientId && (
+                      <Link
+                        href={`/clients/${contact.linkedClientId}`}
+                        className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+                      >
+                        Client · {contact.linkedClientName}
+                      </Link>
+                    )
                   )}
                 </div>
 
@@ -128,6 +150,7 @@ export function ClientContactsSection({ clientId }: { clientId: string }) {
                 )}
               </div>
 
+              {!contact.isReverse && (
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`Actions pour ${contact.firstName} ${contact.lastName}`} />}>
                   <MoreHorizontal />
@@ -148,6 +171,7 @@ export function ClientContactsSection({ clientId }: { clientId: string }) {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              )}
             </li>
           ))}
         </ul>

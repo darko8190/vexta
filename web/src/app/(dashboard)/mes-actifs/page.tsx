@@ -4,22 +4,15 @@ import { useState } from "react";
 import { Car, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { assetKindGroups, assetKinds } from "@/lib/asset-kinds";
+  AssetKindFields,
+  EMPTY_ASSET_DRAFT,
+  assetDraftPayload,
+  assetDraftProblem,
+  type AssetDraft,
+} from "@/components/assets/asset-kind-fields";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { RequiredMark } from "@/components/ui/required-mark";
 import { ApiError } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -158,59 +151,23 @@ function AssetCard({ asset }: { asset: MyAsset }) {
 function AddAssetSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { data: companies, isLoading } = useMyAssetCompaniesQuery(open);
   const create = useCreateMyAsset();
-  const [kindName, setKindName] = useState<string | null>(null);
-  const [label, setLabel] = useState("");
-  const [make, setMake] = useState("");
-  const [model, setModel] = useState("");
-  const [year, setYear] = useState("");
-  const [serial, setSerial] = useState("");
-  const [reference, setReference] = useState("");
-  const [usage, setUsage] = useState("");
-  const [details, setDetails] = useState<Record<string, string>>({});
-  const [notes, setNotes] = useState("");
+  const [draft, setDraft] = useState<AssetDraft>(EMPTY_ASSET_DRAFT);
 
   const list = companies ?? [];
-  const kind = assetKinds.find((item) => item.name === kindName) ?? null;
 
   function close() {
     onOpenChange(false);
-    setKindName(null);
-    setLabel("");
-    setMake("");
-    setModel("");
-    setYear("");
-    setSerial("");
-    setReference("");
-    setUsage("");
-    setDetails({});
-    setNotes("");
+    setDraft(EMPTY_ASSET_DRAFT);
   }
 
   async function submit() {
-    if (!kind) {
-      toast.error("Choisissez le type d'actif.");
-      return;
-    }
-    if (!label.trim()) {
-      toast.error("Donnez un nom à cet actif.");
+    const problem = assetDraftProblem(draft);
+    if (problem) {
+      toast.error(problem);
       return;
     }
     try {
-      await create.mutateAsync({
-        typeName: kind.name,
-        label: label.trim(),
-        make: kind.make ? make.trim() || null : null,
-        model: kind.model ? model.trim() || null : null,
-        year: kind.year && year ? Number(year) : null,
-        serialNumber: kind.serial ? serial.trim() || null : null,
-        reference: kind.reference ? reference.trim() || null : null,
-        usage: kind.usageUnit && usage ? Number(usage.replace(",", ".")) : null,
-        usageUnit: kind.usageUnit && usage ? kind.usageUnit : null,
-        details: (kind.details ?? [])
-          .map((detail) => ({ label: detail.label, value: (details[detail.label] ?? "").trim() }))
-          .filter((detail) => detail.value),
-        notes: notes.trim() || null,
-      });
+      await create.mutateAsync(assetDraftPayload(draft));
       toast.success(
         list.length > 1 ? "Actif ajouté à votre dossier chez chacune de vos entreprises." : "Actif ajouté.",
       );
@@ -239,124 +196,7 @@ function AddAssetSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
               chez vos entreprises : passez une commande ou remplissez le formulaire client d&apos;une entreprise d&apos;abord.
             </p>
           ) : (
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="asset-kind">
-                  Type
-                  <RequiredMark />
-                </FieldLabel>
-                <Select value={kindName} onValueChange={(value) => setKindName(value)}>
-                  <SelectTrigger id="asset-kind" className="w-full">
-                    <SelectValue>{(value: string | null) => value ?? "Choisir le type"}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {assetKindGroups.map((group) => (
-                      <SelectGroup key={group}>
-                        <SelectLabel>{group}</SelectLabel>
-                        {assetKinds
-                          .filter((item) => item.group === group)
-                          .map((item) => (
-                            <SelectItem key={item.name} value={item.name}>
-                              {item.name}
-                            </SelectItem>
-                          ))}
-                      </SelectGroup>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-
-              {kind && (
-                <>
-                  <Field>
-                    <FieldLabel htmlFor="asset-label">
-                      Nom
-                      <RequiredMark />
-                    </FieldLabel>
-                    <Input
-                      id="asset-label"
-                      value={label}
-                      onChange={(event) => setLabel(event.target.value)}
-                      placeholder={kind.example}
-                    />
-                    <FieldDescription>Le nom que vous lui donnez, pour le reconnaître.</FieldDescription>
-                  </Field>
-                  {(kind.make || kind.model) && (
-                    <div className="grid grid-cols-2 gap-3">
-                      {kind.make && (
-                        <Field>
-                          <FieldLabel htmlFor="asset-make">Marque</FieldLabel>
-                          <Input id="asset-make" value={make} onChange={(event) => setMake(event.target.value)} />
-                        </Field>
-                      )}
-                      {kind.model && (
-                        <Field>
-                          <FieldLabel htmlFor="asset-model">Modèle</FieldLabel>
-                          <Input id="asset-model" value={model} onChange={(event) => setModel(event.target.value)} />
-                        </Field>
-                      )}
-                    </div>
-                  )}
-                  {(kind.year || kind.usageUnit) && (
-                    <div className="grid grid-cols-2 gap-3">
-                      {kind.year && (
-                        <Field>
-                          <FieldLabel htmlFor="asset-year">{kind.year}</FieldLabel>
-                          <Input
-                            id="asset-year"
-                            type="number"
-                            inputMode="numeric"
-                            value={year}
-                            onChange={(event) => setYear(event.target.value)}
-                          />
-                        </Field>
-                      )}
-                      {kind.usageUnit && (
-                        <Field>
-                          <FieldLabel htmlFor="asset-usage">
-                            {kind.usageUnit === "km" ? "Kilométrage" : "Heures d'utilisation"}
-                          </FieldLabel>
-                          <Input
-                            id="asset-usage"
-                            inputMode="decimal"
-                            value={usage}
-                            onChange={(event) => setUsage(event.target.value)}
-                            placeholder={kind.usageUnit}
-                          />
-                        </Field>
-                      )}
-                    </div>
-                  )}
-                  {kind.serial && (
-                    <Field>
-                      <FieldLabel htmlFor="asset-serial">{kind.serial}</FieldLabel>
-                      <Input id="asset-serial" value={serial} onChange={(event) => setSerial(event.target.value)} />
-                    </Field>
-                  )}
-                  {kind.reference && (
-                    <Field>
-                      <FieldLabel htmlFor="asset-reference">{kind.reference}</FieldLabel>
-                      <Input id="asset-reference" value={reference} onChange={(event) => setReference(event.target.value)} />
-                    </Field>
-                  )}
-                  {(kind.details ?? []).map((detail, index) => (
-                    <Field key={detail.label}>
-                      <FieldLabel htmlFor={`asset-detail-${index}`}>{detail.label}</FieldLabel>
-                      <Input
-                        id={`asset-detail-${index}`}
-                        value={details[detail.label] ?? ""}
-                        placeholder={detail.placeholder}
-                        onChange={(event) => setDetails((current) => ({ ...current, [detail.label]: event.target.value }))}
-                      />
-                    </Field>
-                  ))}
-                  <Field>
-                    <FieldLabel htmlFor="asset-notes">Notes</FieldLabel>
-                    <Textarea id="asset-notes" rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
-                  </Field>
-                </>
-              )}
-            </FieldGroup>
+            <AssetKindFields value={draft} onChange={setDraft} />
           )}
         </div>
         <SheetFooter>

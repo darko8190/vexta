@@ -34,6 +34,7 @@ public class ProjectExpensesController(
     /// spent, and it is about the company and the platform rather than about this project.
     /// </summary>
     [HttpGet("lecture-recu")]
+    [HttpGet("~/api/depenses/lecture-recu")]
     public async Task<ActionResult<ReceiptScanAvailabilityDto>> ScanAvailability(CancellationToken ct)
     {
         var state = await receipts.AvailabilityAsync(ct);
@@ -51,11 +52,13 @@ public class ProjectExpensesController(
     /// 400 in front of somebody holding a receipt is a dead end rather than an instruction.
     /// </summary>
     [HttpPost("lecture-recu")]
+    [HttpPost("~/api/depenses/lecture-recu")]
     [RequireBusinessTenant]
     public async Task<ActionResult<ReceiptReadingDto>> ReadReceipt(
         Guid projectId, ReadReceiptRequest request, CancellationToken ct)
     {
-        if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) return NotFound();
+        // Without a project in the address — an employee's own expense — there is none to check.
+        if (projectId != Guid.Empty && !await db.Projects.AnyAsync(p => p.Id == projectId, ct)) return NotFound();
 
         var result = await receipts.ReadAsync(request.MediaAssetId, ct);
 
@@ -87,6 +90,7 @@ public class ProjectExpensesController(
     }
 
     [HttpGet("{id:guid}")]
+    [HttpGet("~/api/depenses/{id:guid}")]
     public async Task<ActionResult<ProjectExpenseDetailDto>> Get(Guid id, CancellationToken ct)
     {
         var expense = await db.ProjectExpenses.AsNoTracking()
@@ -150,7 +154,106 @@ public class ProjectExpensesController(
         return await Get(expense.Id, ct);
     }
 
+    /// <summary>
+    /// One employee's expenses — on a project or on none — the ones they paid and are to be paid
+    /// back for. Shown under Dépenses in their file.
+    /// </summary>
+    [HttpGet("~/api/rh/employes/{employeeId:guid}/depenses")]
+    public async Task<ActionResult<List<ProjectExpenseDto>>> ListForEmployee(Guid employeeId, CancellationToken ct)
+    {
+        if (!await db.Employees.AnyAsync(e => e.Id == employeeId, ct)) return NotFound();
+
+        return Ok(await db.ProjectExpenses.AsNoTracking()
+            .Where(x => x.EmployeeId == employeeId)
+            .OrderByDescending(x => x.SpentOn)
+            .ThenByDescending(x => x.CreatedAt)
+            .Select(ToDto())
+            .ToListAsync(ct));
+    }
+
+    /// <summary>
+    /// An expense an employee paid themselves. The same as a project's, except that the project
+    /// is optional: a parking ticket downtown is paid back whether or not a job asked for it.
+    /// </summary>
+    [HttpPost("~/api/rh/employes/{employeeId:guid}/depenses")]
+    [RequireBusinessTenant]
+    public async Task<ActionResult<ProjectExpenseDetailDto>> CreateForEmployee(
+        Guid employeeId, SaveProjectExpenseRequest request, CancellationToken ct)
+    {
+        if (!await db.Employees.AnyAsync(e => e.Id == employeeId, ct)) return NotFound();
+        return await CreateLooseAsync(request, employeeId, ct);
+    }
+
+    /// <summary>
+    /// An expense from the company-wide list, where the project is a field like any other and
+    /// may stay empty, and so may who is to be paid back.
+    /// </summary>
+    [HttpPost("~/api/depenses")]
+    [RequireBusinessTenant]
+    public async Task<ActionResult<ProjectExpenseDetailDto>> CreateAnywhere(
+        SaveProjectExpenseRequest request, CancellationToken ct)
+    {
+        if (request.EmployeeId is { } employeeId && !await db.Employees.AnyAsync(e => e.Id == employeeId, ct))
+            return BadRequest(new { message = "Cet employé n'existe plus." });
+        return await CreateLooseAsync(request, request.EmployeeId, ct);
+    }
+
+    /// <summary>An expense whose project is optional: shared by the employee's file and the company-wide list.</summary>
+    private async Task<ActionResult<ProjectExpenseDetailDto>> CreateLooseAsync(
+        SaveProjectExpenseRequest request, Guid? employeeId, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+
+        if (request.ProjectId is { } projectId)
+        {
+            var status = await db.Projects.Where(p => p.Id == projectId)
+                .Select(p => (ProjectStatus?)p.Status).FirstOrDefaultAsync(ct);
+            if (status is null) return BadRequest(new { message = "Ce projet n'existe plus." });
+            if (ProjectLock.Problem(status.Value) is { } locked) return BadRequest(new { message = locked });
+            if (await ProjectTaskLink.ProblemAsync(db, projectId, request.ProjectTaskId, ct) is { } wrongTask)
+                return BadRequest(new { message = wrongTask });
+        }
+        else if (request.ProjectTaskId is not null)
+        {
+            return BadRequest(new { message = "Une dépense sans projet n'a pas de tâche." });
+        }
+
+        if (Problem(request) is { } problem) return BadRequest(new { message = problem });
+        if (!await db.ExpenseTypes.AnyAsync(t => t.Id == request.ExpenseTypeId, ct))
+        {
+            return BadRequest(new { message = "Ce type de dépense n'existe pas." });
+        }
+
+        var expense = new ProjectExpense
+        {
+            TenantId = tenantId,
+            ProjectId = request.ProjectId,
+            EmployeeId = employeeId,
+            CreatedByUserId = currentUser.UserId,
+            Name = request.Name.Trim(),
+            Description = Clean(request.Description),
+            ExpenseTypeId = request.ExpenseTypeId,
+            Cost = request.Cost,
+            SellingPrice = request.SellingPrice,
+            SpentOn = request.SpentOn,
+            ProjectTaskId = request.ProjectTaskId,
+            // Nothing to bill when there is no job to bill it to.
+            IsBillable = request.ProjectId is not null && (request.IsBillable ?? true)
+        };
+
+        db.ProjectExpenses.Add(expense);
+
+        if (await ApplyPhotosAsync(expense, request.MediaAssetIds, tenantId, ct) is { } photoProblem)
+        {
+            return BadRequest(new { message = photoProblem });
+        }
+
+        await db.SaveChangesAsync(ct);
+        return await Get(expense.Id, ct);
+    }
+
     [HttpPut("{id:guid}")]
+    [HttpPut("~/api/depenses/{id:guid}")]
     public async Task<ActionResult<ProjectExpenseDetailDto>> Update(
         Guid id, SaveProjectExpenseRequest request, CancellationToken ct)
     {
@@ -171,7 +274,12 @@ public class ProjectExpensesController(
             return BadRequest(new { message = "Ce type de dépense n'existe pas." });
         }
 
-        if (await ProjectTaskLink.ProblemAsync(db, expense.ProjectId, request.ProjectTaskId, ct) is { } wrongTask)
+        if (expense.ProjectId is null && request.ProjectTaskId is not null)
+        {
+            return BadRequest(new { message = "Une dépense sans projet n'a pas de tâche." });
+        }
+        if (expense.ProjectId is { } ownerId
+            && await ProjectTaskLink.ProblemAsync(db, ownerId, request.ProjectTaskId, ct) is { } wrongTask)
         {
             return BadRequest(new { message = wrongTask });
         }
@@ -204,6 +312,7 @@ public class ProjectExpensesController(
     /// nothing the invoice was built from.
     /// </summary>
     [HttpPatch("{id:guid}/statut")]
+    [HttpPatch("~/api/depenses/{id:guid}/statut")]
     [Authorize(Roles = Roles.Managers)]
     public async Task<ActionResult<ProjectExpenseDetailDto>> SetStatus(Guid id, SetExpenseStatusRequest request, CancellationToken ct)
     {
@@ -216,7 +325,8 @@ public class ProjectExpensesController(
         return await Get(id, ct);
     }
 
-
+    [HttpDelete("{id:guid}")]
+    [HttpDelete("~/api/depenses/{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         var expense = await db.ProjectExpenses.Include(x => x.Project)
@@ -343,9 +453,11 @@ public class ProjectExpensesController(
             x.CreatedAt,
             x.UpdatedAt,
             x.Status,
-            x.Project!.Number,
-            x.Project!.Client!.Name,
-            x.IsBillable);
+            x.Project == null ? 0 : x.Project.Number,
+            x.Project == null ? null : x.Project.Client!.Name,
+            x.IsBillable,
+            x.EmployeeId,
+            x.Employee == null ? null : x.Employee.FirstName + " " + x.Employee.LastName);
 }
 
 /// <summary>

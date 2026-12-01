@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import {
   Sheet,
   SheetClose,
@@ -46,7 +47,8 @@ import { cn } from "@/lib/utils";
 
 const formSchema = z.object({
   employeeId: z.string().min(1, "Choisissez de qui ce contact est le proche."),
-  name: z.string().trim().min(1, "Le nom est requis.").max(150, "150 caractères maximum."),
+  firstName: z.string().trim().min(1, "Le prénom est requis.").max(100, "100 caractères maximum."),
+  lastName: z.string().trim().max(100, "100 caractères maximum."),
   relationship: z.string().trim().max(60, "60 caractères maximum."),
   phone: z.string().trim().min(1, "Le numéro est requis.").max(40, "40 caractères maximum."),
   altPhone: z.string().trim().max(40, "40 caractères maximum."),
@@ -64,7 +66,9 @@ type FormValues = z.infer<typeof formSchema>;
 function toFormValues(contact: EmergencyContact | undefined, employeeId: string | undefined): FormValues {
   return {
     employeeId: contact?.employeeId ?? employeeId ?? "",
-    name: contact?.name ?? "",
+    // Older contacts kept the whole name in one field: it lands in Prénom until somebody splits it.
+    firstName: contact?.firstName ?? contact?.name ?? "",
+    lastName: contact?.lastName ?? "",
     relationship: contact?.relationship ?? "",
     phone: contact?.phone ?? "",
     altPhone: contact?.altPhone ?? "",
@@ -99,7 +103,9 @@ function ContactFormSheet({
         id: contact?.id ?? null,
         values: {
           employeeId: values.employeeId,
-          name: values.name,
+          name: `${values.firstName} ${values.lastName}`.trim(),
+          firstName: values.firstName,
+          lastName: values.lastName || null,
           relationship: values.relationship || null,
           phone: values.phone,
           altPhone: values.altPhone || null,
@@ -140,7 +146,10 @@ function ContactFormSheet({
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="contact-employee">Employé</FieldLabel>
+                    <FieldLabel htmlFor="contact-employee">
+                      Employé
+                      <RequiredMark />
+                    </FieldLabel>
                     <EmployeePicker
                       id="contact-employee"
                       value={field.value}
@@ -155,16 +164,33 @@ function ContactFormSheet({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Controller
-                name="name"
+                name="firstName"
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="contact-name">Nom</FieldLabel>
-                    <Input {...field} id="contact-name" placeholder={ex("Julie Tremblay")} aria-invalid={fieldState.invalid} />
+                    <FieldLabel htmlFor="contact-firstname">
+                      Prénom
+                      <RequiredMark />
+                    </FieldLabel>
+                    <Input {...field} id="contact-firstname" placeholder={ex("Julie")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
                 )}
               />
+              <Controller
+                name="lastName"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="contact-lastname">Nom</FieldLabel>
+                    <Input {...field} id="contact-lastname" placeholder={ex("Tremblay")} aria-invalid={fieldState.invalid} />
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
               <Controller
                 name="relationship"
                 control={form.control}
@@ -184,7 +210,10 @@ function ContactFormSheet({
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="contact-phone">Téléphone</FieldLabel>
+                    <FieldLabel htmlFor="contact-phone">
+                      Téléphone
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="contact-phone" type="tel" placeholder={ex("418 555-0100")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>

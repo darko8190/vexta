@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
@@ -30,7 +31,9 @@ import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
 import { EmployeePicker } from "@/components/team/employee-picker";
+import { EmployeeMultiSelect } from "@/components/team/employee-multi-select";
 import {
+  useCredentialTypesQuery,
   useCredentialsQuery,
   useDeleteCredential,
   useSaveCredential,
@@ -45,6 +48,9 @@ import { rowOpenClassName, rowOpenProps } from "@/components/layout/row-open";
 import { cn } from "@/lib/utils";
 
 const kinds = Object.keys(credentialKindLabels) as CredentialKind[];
+
+/** The type select's value for a type the company named: « type:<name> ». */
+const OWN_TYPE = "type:";
 
 /** Within this many days, a card is « bientôt expirée »: time enough to book the course. */
 const SOON_DAYS = 60;
@@ -86,7 +92,30 @@ function CredentialFormSheet({
   const [file, setFile] = useState<File | null>(null);
 
   const [owner, setOwner] = useState(credential?.employeeId ?? employeeId ?? "");
-  const [kind, setKind] = useState<CredentialKind>(credential?.kind ?? "Formation");
+  // A new one can go to several people at once: the whole crew took the same course.
+  const [owners, setOwners] = useState<string[]>(employeeId ? [employeeId] : []);
+  const [kindChoice, setKindChoice] = useState<string>(
+    credential?.kindLabel ? `${OWN_TYPE}${credential.kindLabel}` : (credential?.kind ?? "Formation"),
+  );
+  const [addingType, setAddingType] = useState(false);
+  const [newType, setNewType] = useState("");
+  const { data: ownTypes } = useCredentialTypesQuery(open);
+  const kindLabel = kindChoice.startsWith(OWN_TYPE) ? kindChoice.slice(OWN_TYPE.length) : null;
+  const kind: CredentialKind = kindLabel ? (credential?.kind ?? "Formation") : (kindChoice as CredentialKind);
+  const typeNames = Array.from(new Set([...(ownTypes ?? []), ...(kindLabel ? [kindLabel] : [])]));
+  const multiple = !credential && !employeeId;
+
+  function addType() {
+    const typed = newType.trim();
+    if (!typed) return;
+    if (typed.length > 60) {
+      toast.error("Le type ne peut pas dépasser 60 caractères.");
+      return;
+    }
+    setKindChoice(`${OWN_TYPE}${typed}`);
+    setNewType("");
+    setAddingType(false);
+  }
   const [name, setName] = useState(credential?.name ?? "");
   const [issuer, setIssuer] = useState(credential?.issuer ?? "");
   const [reference, setReference] = useState(credential?.reference ?? "");
@@ -95,7 +124,8 @@ function CredentialFormSheet({
   const [note, setNote] = useState(credential?.note ?? "");
 
   async function onSubmit() {
-    if (!owner) {
+    const people = multiple ? owners : [owner];
+    if (people.length === 0 || !people[0]) {
       toast.error("Choisissez de qui il s'agit.");
       return;
     }
@@ -109,11 +139,13 @@ function CredentialFormSheet({
       // order leaves a credential pointing at nothing.
       const assetId = file ? (await upload.mutateAsync(file)).id : credential?.mediaAssetId ?? null;
 
+      for (const person of people) {
       await save.mutateAsync({
         id: credential?.id ?? null,
         values: {
-          employeeId: owner,
+          employeeId: person,
           kind,
+          kindLabel,
           name: name.trim(),
           issuer: issuer.trim() || null,
           reference: reference.trim() || null,
@@ -123,8 +155,9 @@ function CredentialFormSheet({
           note: note.trim() || null,
         },
       });
+      }
 
-      toast.success(isEditing ? "Mise à jour." : "Ajoutée au dossier.");
+      toast.success(isEditing ? "Mise à jour." : people.length > 1 ? `Ajoutée au dossier de ${people.length} employés.` : "Ajoutée au dossier.");
       onOpenChange(false);
     } catch (error) {
       toast.error(
@@ -152,32 +185,96 @@ function CredentialFormSheet({
 
         <div className="flex-1 overflow-y-auto px-4">
           <FieldGroup>
-            {!employeeId && (
+            {multiple && (
               <Field>
-                <FieldLabel htmlFor="credential-employee">Employé</FieldLabel>
+                <FieldLabel htmlFor="credential-employees">
+                  Employés
+                  <RequiredMark />
+                </FieldLabel>
+                <EmployeeMultiSelect
+                  id="credential-employees"
+                  value={owners}
+                  onChange={setOwners}
+                  emptyLabel="Choisir les employés"
+                />
+                <FieldDescription>Une même formation pour plusieurs personnes : une fiche chacune.</FieldDescription>
+              </Field>
+            )}
+            {isEditing && !employeeId && (
+              <Field>
+                <FieldLabel htmlFor="credential-employee">
+                  Employé
+                  <RequiredMark />
+                </FieldLabel>
                 <EmployeePicker id="credential-employee" value={owner} onChange={setOwner} />
               </Field>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
+            <div className="grid gap-4 sm:grid-cols-[14rem_1fr]">
               <Field>
                 <FieldLabel htmlFor="credential-kind">Type</FieldLabel>
-                <Select value={kind} onValueChange={(value) => setKind((value ?? "Formation") as CredentialKind)}>
-                  <SelectTrigger id="credential-kind" className="w-full">
-                    <SelectValue>{(value: CredentialKind) => credentialKindLabels[value]}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {kinds.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {credentialKindLabels[value]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex gap-2">
+                  <Select value={kindChoice} onValueChange={(value) => setKindChoice(value ?? "Formation")}>
+                    <SelectTrigger id="credential-kind" className="w-full min-w-0">
+                      <SelectValue>
+                        {(value: string) =>
+                          value.startsWith(OWN_TYPE)
+                            ? value.slice(OWN_TYPE.length)
+                            : credentialKindLabels[value as CredentialKind]
+                        }
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {kinds.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {credentialKindLabels[value]}
+                        </SelectItem>
+                      ))}
+                      {typeNames.map((typeName) => (
+                        <SelectItem key={typeName} value={`${OWN_TYPE}${typeName}`}>
+                          {typeName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Ajouter un type"
+                    title="Ajouter un type"
+                    onClick={() => setAddingType((current) => !current)}
+                  >
+                    <Plus />
+                  </Button>
+                </div>
+                {addingType && (
+                  <div className="flex gap-2">
+                    <Input
+                      aria-label="Nouveau type"
+                      value={newType}
+                      onChange={(event) => setNewType(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          addType();
+                        }
+                      }}
+                      placeholder={ex("Attestation")}
+                      autoFocus
+                    />
+                    <Button type="button" onClick={addType} disabled={!newType.trim()}>
+                      Ajouter
+                    </Button>
+                  </div>
+                )}
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="credential-name">Nom</FieldLabel>
+                <FieldLabel htmlFor="credential-name">
+                  Nom
+                  <RequiredMark />
+                </FieldLabel>
                 <Input
                   id="credential-name"
                   value={name}
@@ -429,7 +526,7 @@ export function CredentialsSection({ employeeId }: { employeeId?: string }) {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium text-foreground">{credential.name}</span>
-                          <Badge variant="secondary">{credentialKindLabels[credential.kind]}</Badge>
+                          <Badge variant="secondary">{(credential.kindLabel ?? credentialKindLabels[credential.kind])}</Badge>
                           <Badge variant={expiry.variant}>{expiry.text}</Badge>
                           {credential.fromCv && <Badge variant="outline">Du CV de l&apos;employé</Badge>}
                         </div>

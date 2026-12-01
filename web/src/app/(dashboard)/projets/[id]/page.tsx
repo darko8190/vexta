@@ -33,6 +33,7 @@ import { useProjectSettingsQuery } from "@/hooks/use-project-settings";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
@@ -658,7 +659,10 @@ function SaveProjectTemplateDialog({
           </DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="project-template-name">Nom du modèle</FieldLabel>
+          <FieldLabel htmlFor="project-template-name">
+            Nom du modèle
+            <RequiredMark />
+          </FieldLabel>
           <Input id="project-template-name" value={name} maxLength={200} onChange={(event) => setName(event.target.value)} />
         </Field>
         <DialogFooter>

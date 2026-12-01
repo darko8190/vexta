@@ -11,8 +11,19 @@ public class ProjectExpense
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
 
-    public Guid ProjectId { get; set; }
+    /// <summary>
+    /// The job it was spent on. Null for an employee's own expense filed only to be paid back —
+    /// the parking downtown, the course they paid for — which belongs to no project.
+    /// </summary>
+    public Guid? ProjectId { get; set; }
     public Project? Project { get; set; }
+
+    /// <summary>
+    /// Who paid it out of their own pocket and is to be paid back. Shown in their file under
+    /// Dépenses; null for what the company paid itself.
+    /// </summary>
+    public Guid? EmployeeId { get; set; }
+    public Employee? Employee { get; set; }
 
     /// <summary>
     /// The task on this job that this line belongs to, or null for something posted against the

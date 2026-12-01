@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -214,7 +215,10 @@ function SupplierDialog({
         </DialogHeader>
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="ps-supplier">Fournisseur</FieldLabel>
+            <FieldLabel htmlFor="ps-supplier">
+              Fournisseur
+              <RequiredMark />
+            </FieldLabel>
             <Select value={supplierId} onValueChange={(value) => setSupplierId(value ?? "")} disabled={Boolean(row)}>
               <SelectTrigger id="ps-supplier" className="w-full">
                 <SelectValue placeholder="Choisir un fournisseur">

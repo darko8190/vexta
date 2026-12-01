@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
@@ -130,14 +131,6 @@ function toFormValues(job?: JobPosting): FormValues {
     recipientEmployeeIds: job?.applicationEmployeeIds ?? [],
     requirements: job?.requirements ?? [],
   };
-}
-
-function RequiredMark() {
-  return (
-    <span className="text-destructive" aria-hidden="true">
-      {" *"}
-    </span>
-  );
 }
 
 function JobFormSheet({
@@ -293,7 +286,10 @@ function JobFormSheet({
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="job-openings">Postes à combler</FieldLabel>
+                    <FieldLabel htmlFor="job-openings">
+                      Postes à combler
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input
                       {...field}
                       id="job-openings"

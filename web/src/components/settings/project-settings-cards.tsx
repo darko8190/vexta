@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
@@ -588,7 +589,10 @@ function AutoLineRow({
 
       <div className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_90px_110px_110px_auto_auto]">
         <label className="space-y-1">
-          <span className="text-xs font-medium text-muted-foreground">Description</span>
+          <span className="text-xs font-medium text-muted-foreground">
+            Description
+            <RequiredMark />
+          </span>
           <Input
             maxLength={500}
             placeholder={labour ? "Inspection" : "Frais de déplacement"}
@@ -598,7 +602,10 @@ function AutoLineRow({
           />
         </label>
         <label className="space-y-1">
-          <span className="text-xs font-medium text-muted-foreground">{labour ? "Heures" : "Quantité"}</span>
+          <span className="text-xs font-medium text-muted-foreground">
+            {labour ? "Heures" : "Quantité"}
+            <RequiredMark />
+          </span>
           <Input
             type="number"
             min="0"

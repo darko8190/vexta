@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkbookMenu } from "@/components/import-export/workbook-menu";
 import { useState, useEffect } from "react";
 import { MoreHorizontal, Pencil, Plus, Trash2, Wrench } from "lucide-react";
 import { toast } from "sonner";
@@ -157,13 +158,21 @@ export function EquipmentSection({ embedded = false }: { embedded?: boolean }) {
               Vos machines et outils, et ce qu&apos;une heure ou une journée de chacun coûte et se facture.
             </p>
           </div>
-          {createButton}
+          <div className="flex flex-wrap items-center gap-2">
+            <WorkbookMenu entity="equipements" label="équipements" />
+            {createButton}
+          </div>
         </div>
       ) : (
         <PageHeader
           title="Équipements"
           description="Vos machines et outils, et ce qu'une heure ou une journée de chacun coûte et se facture."
-          action={createButton}
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <WorkbookMenu entity="equipements" label="équipements" />
+              {createButton}
+            </div>
+          }
         />
       )}
 

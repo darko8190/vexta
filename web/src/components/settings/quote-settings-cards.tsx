@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -175,7 +176,10 @@ function ReminderCard({ kind }: { kind: keyof typeof reminderCopy }) {
         {on && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field>
-              <FieldLabel htmlFor={`${kind}-reminder-count`}>Nombre de relances</FieldLabel>
+              <FieldLabel htmlFor={`${kind}-reminder-count`}>
+                Nombre de relances
+                <RequiredMark />
+              </FieldLabel>
               <Input
                 id={`${kind}-reminder-count`}
                 type="number"
@@ -193,7 +197,10 @@ function ReminderCard({ kind }: { kind: keyof typeof reminderCopy }) {
               </FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor={`${kind}-reminder-days`}>{copy.days}</FieldLabel>
+              <FieldLabel htmlFor={`${kind}-reminder-days`}>
+                {copy.days}
+                <RequiredMark />
+              </FieldLabel>
               <Input
                 id={`${kind}-reminder-days`}
                 type="number"

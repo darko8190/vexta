@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -287,7 +288,10 @@ function PersonalSpace({ state }: { state: BillingState }) {
           </CardHeader>
           <CardContent>
             <Field>
-              <FieldLabel htmlFor="upgrade-company">Nom de l&apos;entreprise</FieldLabel>
+              <FieldLabel htmlFor="upgrade-company">
+                Nom de l&apos;entreprise
+                <RequiredMark />
+              </FieldLabel>
               <Input
                 id="upgrade-company"
                 value={companyName}
@@ -297,7 +301,10 @@ function PersonalSpace({ state }: { state: BillingState }) {
             </Field>
 
             <Field className="mt-4">
-              <FieldLabel>Forfait</FieldLabel>
+              <FieldLabel>
+                Forfait
+                <RequiredMark />
+              </FieldLabel>
               {plansLoading ? (
                 <FieldDescription>Chargement des forfaits…</FieldDescription>
               ) : !plans || plans.length === 0 ? (

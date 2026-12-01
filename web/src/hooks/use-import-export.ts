@@ -2,7 +2,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 
 /** The four lists a workbook can carry. The slug is what the route takes. */
-export type ImportableEntity = "clients" | "employes" | "fournisseurs" | "produits";
+export type ImportableEntity =
+  | "clients"
+  | "employes"
+  | "fournisseurs"
+  | "produits"
+  | "equipements"
+  | "entrepots"
+  | "assemblages";
 
 export interface ImportResult {
   created: number;

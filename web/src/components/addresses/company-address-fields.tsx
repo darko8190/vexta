@@ -2,6 +2,7 @@
 
 import { Controller, useWatch, type FieldPath, type FieldValues, type UseFormReturn } from "react-hook-form";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { CountrySelect, SubdivisionField } from "@/components/addresses/country-field";
 import { isKnownSubdivision, subdivisionLabel } from "@/lib/geo";
@@ -61,7 +62,10 @@ export function CompanyAddressFields<T extends FieldValues & CompanyAddressValue
         control={form.control}
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor={`${idPrefix}-line1`}>Adresse</FieldLabel>
+            <FieldLabel htmlFor={`${idPrefix}-line1`}>
+              Adresse
+              {!personal && <RequiredMark />}
+            </FieldLabel>
             <Input
               {...field}
               value={field.value ?? ""}
@@ -91,7 +95,10 @@ export function CompanyAddressFields<T extends FieldValues & CompanyAddressValue
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={`${idPrefix}-city`}>Ville</FieldLabel>
+              <FieldLabel htmlFor={`${idPrefix}-city`}>
+                Ville
+                {!personal && <RequiredMark />}
+              </FieldLabel>
               <Input
                 {...field}
                 value={field.value ?? ""}
@@ -108,7 +115,10 @@ export function CompanyAddressFields<T extends FieldValues & CompanyAddressValue
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={`${idPrefix}-postal`}>Code postal</FieldLabel>
+              <FieldLabel htmlFor={`${idPrefix}-postal`}>
+                Code postal
+                {!personal && <RequiredMark />}
+              </FieldLabel>
               <Input
                 {...field}
                 value={field.value ?? ""}
@@ -128,7 +138,10 @@ export function CompanyAddressFields<T extends FieldValues & CompanyAddressValue
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={`${idPrefix}-country`}>Pays</FieldLabel>
+              <FieldLabel htmlFor={`${idPrefix}-country`}>
+                Pays
+                {!personal && <RequiredMark />}
+              </FieldLabel>
               <CountrySelect
                 id={`${idPrefix}-country`}
                 value={(field.value ?? "") as string}

@@ -35,6 +35,23 @@ public class FormAssetCode(IDataProtectionProvider protection, IMemoryCache cach
     private ITimeLimitedDataProtector Proofs =>
         protection.CreateProtector("Vexta.Forms.AssetProof").ToTimeLimitedDataProtector();
 
+    /// <summary>Addresses one caller may check for assets in an hour, before a code is asked for.</summary>
+    private const int LookupsPerAddressPerHour = 30;
+
+    /// <summary>
+    /// Counts a check of whether an address has assets, and says whether this caller has made too
+    /// many. The check answers yes or no without a code, so it is held to a pace a person types at.
+    /// </summary>
+    public bool LookupAllowed(string? caller)
+    {
+        if (caller is null) return true;
+        var key = $"asset-lookup-caller:{caller}";
+        var count = cache.TryGetValue(key, out int seen) ? seen : 0;
+        if (count >= LookupsPerAddressPerHour) return false;
+        Count(key, count + 1, TimeSpan.FromHours(1));
+        return true;
+    }
+
     /// <summary>Why no code may be sent to this caller now, or null.</summary>
     public string? Problem(string? caller)
     {

@@ -173,6 +173,14 @@ public class ClientAssetsController(VextaDbContext db, ICurrentUserService curre
             .FirstOrDefaultAsync(a => a.Id == id && a.ClientId == clientId, ct);
         if (asset is null) return NotFound();
 
+        // One the client added themselves stays deleted here: their space would otherwise hand
+        // the company a new copy, and the client would go on seeing it.
+        if (asset.OwnerKey is { } ownerKey
+            && !await db.ClientAssetRemovals.AnyAsync(r => r.OwnerKey == ownerKey, ct))
+        {
+            db.ClientAssetRemovals.Add(new ClientAssetRemoval { TenantId = asset.TenantId, OwnerKey = ownerKey });
+        }
+
         db.ClientAssets.Remove(asset);
         await db.SaveChangesAsync(ct);
         return NoContent();

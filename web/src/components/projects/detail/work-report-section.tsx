@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -252,11 +253,17 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
               {!punchMode && (
                 <>
                   <Field>
-                    <FieldLabel htmlFor="report-start">Début</FieldLabel>
+                    <FieldLabel htmlFor="report-start">
+                      Début
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input id="report-start" type="time" value={start} onChange={(event) => setStart(event.target.value)} />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="report-end">Fin</FieldLabel>
+                    <FieldLabel htmlFor="report-end">
+                      Fin
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input id="report-end" type="time" value={end} onChange={(event) => setEnd(event.target.value)} />
                   </Field>
                 </>
@@ -280,7 +287,10 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
                 {materials.map((row) => (
                   <div key={row.key} className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_auto]">
                     <Field>
-                      <FieldLabel htmlFor={`report-material-${row.key}`}>Matériel</FieldLabel>
+                      <FieldLabel htmlFor={`report-material-${row.key}`}>
+                        Matériel
+                        <RequiredMark />
+                      </FieldLabel>
                       {row.productId ? (
                         <div className="flex h-9 items-center justify-between gap-2 rounded-md border border-border px-3 text-sm">
                           <span className="truncate">{row.description}</span>
@@ -306,7 +316,10 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
                       )}
                     </Field>
                     <Field>
-                      <FieldLabel htmlFor={`report-material-qty-${row.key}`}>Quantité{row.unit ? ` (${row.unit})` : ""}</FieldLabel>
+                      <FieldLabel htmlFor={`report-material-qty-${row.key}`}>
+                        Quantité{row.unit ? ` (${row.unit})` : ""}
+                        <RequiredMark />
+                      </FieldLabel>
                       <Input
                         id={`report-material-qty-${row.key}`}
                         inputMode="decimal"
@@ -358,7 +371,10 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
                   return (
                     <div key={row.key} className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_auto]">
                       <Field>
-                        <FieldLabel htmlFor={`report-equipment-${row.key}`}>Équipement</FieldLabel>
+                        <FieldLabel htmlFor={`report-equipment-${row.key}`}>
+                          Équipement
+                          <RequiredMark />
+                        </FieldLabel>
                         <Select
                           value={row.equipmentId}
                           onValueChange={(value: string | null) =>
@@ -382,6 +398,7 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
                       <Field>
                         <FieldLabel htmlFor={`report-equipment-qty-${row.key}`}>
                           Combien de temps ?{picked ? ` (${equipmentUnitLabels[picked.unit]}s)` : ""}
+                          <RequiredMark />
                         </FieldLabel>
                         <Input
                           id={`report-equipment-qty-${row.key}`}
@@ -433,7 +450,10 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
                 {expenses.map((row) => (
                   <div key={row.key} className="grid items-end gap-2 sm:grid-cols-[12rem_minmax(0,1fr)_8rem_auto]">
                     <Field>
-                      <FieldLabel htmlFor={`report-expense-type-${row.key}`}>Type</FieldLabel>
+                      <FieldLabel htmlFor={`report-expense-type-${row.key}`}>
+                        Type
+                        <RequiredMark />
+                      </FieldLabel>
                       <Select
                         value={row.expenseTypeId}
                         onValueChange={(value: string | null) =>
@@ -455,7 +475,10 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
                       </Select>
                     </Field>
                     <Field>
-                      <FieldLabel htmlFor={`report-expense-name-${row.key}`}>Description</FieldLabel>
+                      <FieldLabel htmlFor={`report-expense-name-${row.key}`}>
+                        Description
+                        <RequiredMark />
+                      </FieldLabel>
                       <Input
                         id={`report-expense-name-${row.key}`}
                         maxLength={200}
@@ -466,7 +489,10 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
                       />
                     </Field>
                     <Field>
-                      <FieldLabel htmlFor={`report-expense-cost-${row.key}`}>Montant</FieldLabel>
+                      <FieldLabel htmlFor={`report-expense-cost-${row.key}`}>
+                        Montant
+                        <RequiredMark />
+                      </FieldLabel>
                       <Input
                         id={`report-expense-cost-${row.key}`}
                         inputMode="decimal"

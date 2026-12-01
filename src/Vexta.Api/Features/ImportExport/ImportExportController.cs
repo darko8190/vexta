@@ -45,6 +45,9 @@ public class ImportExportController(
         new EmployeeWorkbook(),
         new SupplierWorkbook(),
         new ProductWorkbook(),
+        new EquipmentWorkbook(),
+        new WarehouseWorkbook(),
+        new AssemblyWorkbook(),
     ];
 
     [HttpGet("{entity}/modele")]

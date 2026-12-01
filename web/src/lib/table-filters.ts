@@ -40,3 +40,27 @@ export function filtersToQuery(filters: TableFilters): Record<string, string> {
   }
   return query;
 }
+
+/**
+ * Whether a row passes the filters, for a list held whole in the browser rather than filtered by
+ * the API. The value of each column is read through `value`.
+ */
+export function matchesColumnFilters(
+  filters: TableFilters,
+  value: (key: string) => string | number | null | undefined,
+): boolean {
+  for (const [key, filter] of Object.entries(cleanFilters(filters))) {
+    const raw = value(key);
+    if (filter.text?.trim()) {
+      const wanted = filter.text.trim().toLocaleLowerCase("fr-CA");
+      if (!String(raw ?? "").toLocaleLowerCase("fr-CA").includes(wanted)) return false;
+    }
+    if (filter.values?.length && !filter.values.includes(String(raw ?? ""))) return false;
+    const number = typeof raw === "number" ? raw : Number(raw);
+    if (filter.min?.trim() && !(number >= Number(filter.min.replace(",", ".")))) return false;
+    if (filter.max?.trim() && !(number <= Number(filter.max.replace(",", ".")))) return false;
+    if (filter.from && !(String(raw ?? "") >= filter.from)) return false;
+    if (filter.to && !(String(raw ?? "") <= filter.to)) return false;
+  }
+  return true;
+}

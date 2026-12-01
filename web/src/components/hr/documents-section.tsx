@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, FileText, MoreHorizontal, Trash2, Upload } from "lucide-react";
+import { Download, FileText, MoreHorizontal, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
@@ -36,6 +37,7 @@ import type { HrDocument } from "@/lib/types";
 import { ex } from "@/lib/placeholders";
 
 const WHOLE_COMPANY = "entreprise";
+const NO_CATEGORY = "__aucune__";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} o`;
@@ -53,7 +55,24 @@ function UploadSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (ope
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategory, setNewCategory] = useState("");
   const [employeeId, setEmployeeId] = useState(WHOLE_COMPANY);
+  const { data: documents } = useDocumentsQuery();
+
+  // The company's categories are the ones already used: a dropdown of those, so « Contrat » is
+  // not filed once as « Contrat » and once as « Contrats ».
+  const categories = Array.from(
+    new Set([...(documents ?? []).map((document) => document.category?.trim() ?? ""), category].filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b, "fr"));
+
+  function addCategory() {
+    const name = newCategory.trim();
+    if (!name) return;
+    setCategory(name);
+    setNewCategory("");
+    setAddingCategory(false);
+  }
 
   const pending = upload.isPending || save.isPending;
 
@@ -116,7 +135,10 @@ function UploadSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (ope
 
         <div className="flex-1 space-y-6 overflow-y-auto px-4">
           <Field>
-            <FieldLabel htmlFor="document-file">Fichier</FieldLabel>
+            <FieldLabel htmlFor="document-file">
+              Fichier
+              <RequiredMark />
+            </FieldLabel>
             <input
               ref={fileInput}
               id="document-file"
@@ -140,7 +162,10 @@ function UploadSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (ope
           </Field>
 
           <Field>
-            <FieldLabel htmlFor="document-title">Titre</FieldLabel>
+            <FieldLabel htmlFor="document-title">
+              Titre
+              <RequiredMark />
+            </FieldLabel>
             <Input
               id="document-title"
               value={title}
@@ -151,12 +176,51 @@ function UploadSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (ope
 
           <Field>
             <FieldLabel htmlFor="document-category">Catégorie</FieldLabel>
-            <Input
-              id="document-category"
-              value={category}
-              onChange={(event) => setCategory(event.target.value)}
-              placeholder={ex("Contrat")}
-            />
+            <div className="flex gap-2">
+              <Select value={category || NO_CATEGORY} onValueChange={(value) => setCategory(!value || value === NO_CATEGORY ? "" : value)}>
+                <SelectTrigger id="document-category" className="w-full">
+                  <SelectValue>{(value: string) => (value === NO_CATEGORY ? "Aucune" : value)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_CATEGORY}>Aucune</SelectItem>
+                  {categories.map((name) => (
+                    <SelectItem key={name} value={name}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Ajouter une catégorie"
+                title="Ajouter une catégorie"
+                onClick={() => setAddingCategory((current) => !current)}
+              >
+                <Plus />
+              </Button>
+            </div>
+            {addingCategory && (
+              <div className="flex gap-2">
+                <Input
+                  aria-label="Nouvelle catégorie"
+                  value={newCategory}
+                  onChange={(event) => setNewCategory(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      addCategory();
+                    }
+                  }}
+                  placeholder={ex("Contrat")}
+                  autoFocus
+                />
+                <Button type="button" onClick={addCategory} disabled={!newCategory.trim()}>
+                  Ajouter
+                </Button>
+              </div>
+            )}
           </Field>
 
           <Field>

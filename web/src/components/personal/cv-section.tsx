@@ -22,6 +22,7 @@ import { CvCredentials } from "@/components/personal/cv-credentials";
 import { CvLanguages } from "@/components/personal/cv-languages";
 import { LoadErrorState } from "@/components/layout/load-error-state";
 import { usePersonalProfileQuery, useSavePersonalProfile } from "@/hooks/use-personal-profile";
+import { useEmployeeCvQuery, useSaveEmployeeCv } from "@/hooks/use-employee-file";
 import { ApiError } from "@/lib/api";
 import { defaultCountryName, isKnownSubdivision, subdivisionLabel } from "@/lib/geo";
 import { ex } from "@/lib/placeholders";
@@ -165,9 +166,27 @@ function toFormValues(profile?: PersonalProfile): FormValues {
  * is the gate between the person and a job application. "Incomplete" without saying what is
  * incomplete is the one message nobody can act on.
  */
-export function CvSection() {
-  const { data: profile, isLoading, isError, error, refetch } = usePersonalProfileQuery();
-  const save = useSavePersonalProfile();
+export function CvSection({
+  employeeId,
+  readOnly = false,
+}: {
+  /**
+   * An employee's CV on their file, kept by the company: the same form, saved to the file.
+   * Omitted: the person's own CV, in their space.
+   */
+  employeeId?: string;
+  /** Shown but not changed: the person keeps it themselves. */
+  readOnly?: boolean;
+} = {}) {
+  const mine = usePersonalProfileQuery(!employeeId);
+  const theirs = useEmployeeCvQuery(employeeId);
+  const source = employeeId
+    ? { ...theirs, data: theirs.data?.profile }
+    : mine;
+  const { data: profile, isLoading, isError, error, refetch } = source;
+  const saveMine = useSavePersonalProfile();
+  const saveTheirs = useSaveEmployeeCv(employeeId);
+  const save = employeeId ? saveTheirs : saveMine;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -239,7 +258,7 @@ export function CvSection() {
       });
       toast.success("CV enregistré.");
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Impossible d'enregistrer votre CV.");
+      toast.error(err instanceof ApiError ? err.message : "Impossible d'enregistrer ce CV.");
     }
   }
 
@@ -259,7 +278,7 @@ export function CvSection() {
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} noValidate className="space-y-4">
-      {profile && !profile.isComplete && (
+      {!employeeId && profile && !profile.isComplete && (
         <Alert>
           <TriangleAlert />
           <AlertTitle>Il manque {profile.missing.join(" et ")}</AlertTitle>
@@ -270,7 +289,7 @@ export function CvSection() {
         </Alert>
       )}
 
-      {profile?.isComplete && (
+      {!employeeId && profile?.isComplete && (
         <Alert>
           <BadgeCheck />
           <AlertTitle>Votre CV est prêt</AlertTitle>
@@ -280,6 +299,7 @@ export function CvSection() {
         </Alert>
       )}
 
+      <fieldset disabled={readOnly} className="min-w-0">
       <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
         <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <TabsList variant="line" className="mb-4">
@@ -296,8 +316,8 @@ export function CvSection() {
             <CardHeader>
               <CardTitle>Vous</CardTitle>
               <CardDescription>
-                {profile?.firstName} {profile?.lastName} — {profile?.email}. Le nom et le courriel
-                viennent de votre compte.
+                {profile?.firstName} {profile?.lastName} — {profile?.email}. Le nom et le courriel{" "}
+                {employeeId ? "viennent de la fiche de l'employé." : "viennent de votre compte."}
               </CardDescription>
             </CardHeader>
 
@@ -720,13 +740,23 @@ export function CvSection() {
           <CvLanguages control={form.control} />
         </TabsContent>
       </Tabs>
+      </fieldset>
 
-      <div className="flex justify-end">
-        <Button type="submit" disabled={save.isPending}>
-          {save.isPending && <Spinner />}
-          Enregistrer mon CV
-        </Button>
-      </div>
+      {!employeeId && (
+        <p className="text-sm text-muted-foreground">
+          Les entreprises qui vous emploient sur Vexta voient ce CV dans votre fiche d&apos;employé, tel que vous le
+          tenez ici.
+        </p>
+      )}
+
+      {!readOnly && (
+        <div className="flex justify-end">
+          <Button type="submit" disabled={save.isPending}>
+            {save.isPending && <Spinner />}
+            {employeeId ? "Enregistrer le CV" : "Enregistrer mon CV"}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

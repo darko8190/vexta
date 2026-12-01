@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -927,7 +928,10 @@ function WidgetForm({
 
           {kind === "Statistique" && (
             <Field>
-              <FieldLabel htmlFor="widget-metric">Chiffre</FieldLabel>
+              <FieldLabel htmlFor="widget-metric">
+                Chiffre
+                <RequiredMark />
+              </FieldLabel>
               <Select value={settings.metric ?? ""} onValueChange={(value) => change({ metric: value ?? undefined })}>
                 <SelectTrigger id="widget-metric" className="w-full">
                   <SelectValue placeholder="Choisir un chiffre">
@@ -948,7 +952,10 @@ function WidgetForm({
           {kind === "Graphique" && (
             <>
               <Field>
-                <FieldLabel htmlFor="widget-series">Données</FieldLabel>
+                <FieldLabel htmlFor="widget-series">
+                  Données
+                  <RequiredMark />
+                </FieldLabel>
                 <Select value={settings.series ?? ""} onValueChange={(value) => change({ series: value ?? undefined })}>
                   <SelectTrigger id="widget-series" className="w-full">
                     <SelectValue placeholder="Choisir les données">
@@ -994,7 +1001,10 @@ function WidgetForm({
           {kind === "Image" && (
             <>
               <Field>
-                <FieldLabel>Image</FieldLabel>
+                <FieldLabel>
+                  Image
+                  <RequiredMark />
+                </FieldLabel>
                 <div className="overflow-hidden rounded-lg border border-border">
                   {imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- a signed link from storage
@@ -1037,7 +1047,10 @@ function WidgetForm({
           {kind === "Tableau" && (
             <>
               <Field>
-                <FieldLabel htmlFor="widget-table">Liste</FieldLabel>
+                <FieldLabel htmlFor="widget-table">
+                  Liste
+                  <RequiredMark />
+                </FieldLabel>
                 <Select
                   value={settings.table ?? ""}
                   onValueChange={(value) => change({ table: value ?? undefined, columns: undefined })}
@@ -1105,7 +1118,10 @@ function WidgetForm({
 
           {kind === "Note" && (
             <Field>
-              <FieldLabel htmlFor="widget-text">Note</FieldLabel>
+              <FieldLabel htmlFor="widget-text">
+                Note
+                <RequiredMark />
+              </FieldLabel>
               <Textarea
                 id="widget-text"
                 rows={6}
@@ -1119,7 +1135,10 @@ function WidgetForm({
 
           {kind === "Liens" && (
             <Field>
-              <FieldLabel>Liens</FieldLabel>
+              <FieldLabel>
+                Liens
+                <RequiredMark />
+              </FieldLabel>
               <ul className="space-y-2">
                 {links.map((link, index) => (
                   <li key={index} className="flex gap-2">

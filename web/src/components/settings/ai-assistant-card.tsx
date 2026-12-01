@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -225,7 +226,10 @@ export function AiAssistantCard() {
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="ai-model">Modèle</FieldLabel>
+          <FieldLabel htmlFor="ai-model">
+            Modèle
+            <RequiredMark />
+          </FieldLabel>
           <Input
             id="ai-model"
             value={currentModel}

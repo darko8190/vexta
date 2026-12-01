@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkbookMenu } from "@/components/import-export/workbook-menu";
 import { useState } from "react";
 import { Blocks, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -137,7 +138,10 @@ export function AssembliesSection({ openId }: { openId?: string | null }) {
           <h2 className="text-base font-semibold text-foreground">Assemblages</h2>
           <p className="text-sm text-muted-foreground">Les ensembles préparés d&apos;avance et installés tels quels.</p>
         </div>
-        {createButton}
+        <div className="flex flex-wrap items-center gap-2">
+          <WorkbookMenu entity="assemblages" label="assemblages" />
+          {createButton}
+        </div>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">

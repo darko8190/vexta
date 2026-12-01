@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Sheet,
@@ -26,6 +27,8 @@ import { useContactRolesQuery, useSaveClientContact } from "@/hooks/use-clients"
 import { ApiError } from "@/lib/api";
 import type { ClientContact } from "@/lib/types";
 import { ex } from "@/lib/placeholders";
+import { ClientPicker } from "@/components/clients/client-picker";
+import { useClientSummaryQuery } from "@/hooks/use-clients";
 
 const formSchema = z.object({
   firstName: z.string().trim().min(1, "Le prénom est requis.").max(100, "100 caractères maximum."),
@@ -38,6 +41,7 @@ const formSchema = z.object({
     .max(256)
     .refine((v) => v === "" || z.string().email().safeParse(v).success, "Courriel invalide."),
   notes: z.string().trim().max(1000, "1000 caractères maximum."),
+  linkedClientId: z.string(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -50,6 +54,7 @@ function toFormValues(contact?: ClientContact): FormValues {
     phone: contact?.phone ?? "",
     email: contact?.email ?? "",
     notes: contact?.notes ?? "",
+    linkedClientId: contact?.linkedClientId ?? "",
   };
 }
 
@@ -70,6 +75,7 @@ export function ClientContactFormSheet({
   const isEditing = Boolean(contact);
   const save = useSaveClientContact(clientId);
   const { data: roles } = useContactRolesQuery();
+  const { data: clients } = useClientSummaryQuery(open);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -91,6 +97,7 @@ export function ClientContactFormSheet({
           email: values.email || null,
           phone: values.phone || null,
           notes: values.notes || null,
+          linkedClientId: values.linkedClientId || null,
         },
       });
       toast.success(isEditing ? "Contact mis à jour." : "Contact ajouté.");
@@ -121,13 +128,44 @@ export function ClientContactFormSheet({
           noValidate
         >
           <FieldGroup>
+            <Controller
+              name="linkedClientId"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="contact-client">Ce contact est un client</FieldLabel>
+                  <ClientPicker
+                    id="contact-client"
+                    value={field.value}
+                    onChange={(value) => {
+                      field.onChange(value === clientId ? "" : value);
+                      const chosen = clients?.find((item) => item.id === value);
+                      if (!chosen || value === clientId) return;
+                      // Filled from the client's file, still editable.
+                      const [first, ...rest] = chosen.name.trim().split(/\s+/);
+                      if (!form.getValues("firstName")) form.setValue("firstName", first ?? "");
+                      if (!form.getValues("lastName")) form.setValue("lastName", rest.join(" "));
+                      if (!form.getValues("email") && chosen.email) form.setValue("email", chosen.email);
+                    }}
+                  />
+                  <FieldDescription>
+                    Facultatif. Lié, ce client verra aussi celui-ci dans ses propres contacts. Sans choix, un
+                    courriel identique à celui d&apos;un client fait le lien tout seul.
+                  </FieldDescription>
+                </Field>
+              )}
+            />
+
             <div className="grid gap-4 sm:grid-cols-2">
               <Controller
                 name="firstName"
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="contact-firstname">Prénom</FieldLabel>
+                    <FieldLabel htmlFor="contact-firstname">
+                      Prénom
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="contact-firstname" placeholder={ex("Jean")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -138,7 +176,10 @@ export function ClientContactFormSheet({
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="contact-lastname">Nom</FieldLabel>
+                    <FieldLabel htmlFor="contact-lastname">
+                      Nom
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="contact-lastname" placeholder={ex("Lavoie")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>

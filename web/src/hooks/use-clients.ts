@@ -65,6 +65,8 @@ export interface ClientContactFormValues {
   email: string | null;
   phone: string | null;
   notes: string | null;
+  /** The client this contact is, when it is one of the company's clients. */
+  linkedClientId?: string | null;
 }
 
 /**

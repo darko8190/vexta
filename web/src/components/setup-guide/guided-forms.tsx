@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -89,7 +90,10 @@ function CompanyNameForm({ profile, onDone }: Done & { profile: CompanyProfile }
     >
       <FieldGroup>
         <Field data-invalid={Boolean(nameError)}>
-          <FieldLabel htmlFor="guide-name">Nom de l&apos;entreprise</FieldLabel>
+          <FieldLabel htmlFor="guide-name">
+            Nom de l&apos;entreprise
+            <RequiredMark />
+          </FieldLabel>
           <Input
             id="guide-name"
             value={name}

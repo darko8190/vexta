@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -171,7 +172,10 @@ export function ModuleFormSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="module-title">Titre</FieldLabel>
+                  <FieldLabel htmlFor="module-title">
+                    Titre
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input {...field} id="module-title" placeholder={ex("Clients")} aria-invalid={fieldState.invalid} />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
@@ -183,7 +187,10 @@ export function ModuleFormSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="module-description">Description</FieldLabel>
+                  <FieldLabel htmlFor="module-description">
+                    Description
+                    <RequiredMark />
+                  </FieldLabel>
                   <Textarea
                     {...field}
                     id="module-description"

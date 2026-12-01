@@ -119,6 +119,8 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<InvoiceRefund> InvoiceRefunds => Set<InvoiceRefund>();
     public DbSet<InvoiceCredit> InvoiceCredits => Set<InvoiceCredit>();
     public DbSet<ClientAssetType> ClientAssetTypes => Set<ClientAssetType>();
+    public DbSet<ClientAssetRemoval> ClientAssetRemovals => Set<ClientAssetRemoval>();
+    public DbSet<SupplierInvoice> SupplierInvoices => Set<SupplierInvoice>();
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
     public DbSet<AssignmentQuestion> AssignmentQuestions => Set<AssignmentQuestion>();
     public DbSet<ProjectAssignment> ProjectAssignments => Set<ProjectAssignment>();
@@ -451,6 +453,9 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
         builder.Entity<ClientContact>(e =>
         {
             e.HasOne(c => c.Client).WithMany(c => c.Contacts).HasForeignKey(c => c.ClientId).OnDelete(DeleteBehavior.Cascade);
+            // SetNull: deleting the client a contact pointed to leaves the contact as typed.
+            e.HasOne(c => c.LinkedClient).WithMany().HasForeignKey(c => c.LinkedClientId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(c => c.LinkedClientId);
             e.Property(c => c.FirstName).HasMaxLength(100);
             e.Property(c => c.LastName).HasMaxLength(100);
             e.Property(c => c.Role).HasMaxLength(100);
@@ -600,6 +605,8 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
                 .HasForeignKey(c => c.EmployeeId).OnDelete(DeleteBehavior.Cascade);
 
             e.Property(c => c.Name).HasMaxLength(150);
+            e.Property(c => c.FirstName).HasMaxLength(100);
+            e.Property(c => c.LastName).HasMaxLength(100);
             e.Property(c => c.Relationship).HasMaxLength(60);
             e.Property(c => c.Phone).HasMaxLength(40);
             e.Property(c => c.AltPhone).HasMaxLength(40);
@@ -757,6 +764,8 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
         {
             e.Property(s => s.Name).HasMaxLength(200);
             e.Property(s => s.ContactName).HasMaxLength(150);
+            e.Property(s => s.ContactFirstName).HasMaxLength(100);
+            e.Property(s => s.ContactLastName).HasMaxLength(100);
             e.Property(s => s.Email).HasMaxLength(256);
             e.Property(s => s.Phone).HasMaxLength(40);
             e.Property(s => s.Website).HasMaxLength(300);
@@ -794,6 +803,19 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
 
             e.Property(o => o.Reference).HasMaxLength(100);
             e.Property(o => o.Note).HasMaxLength(2000);
+            e.Property(o => o.DeliveryNote).HasMaxLength(1000);
+            e.Property(o => o.DeliveryLine1).HasMaxLength(200);
+            e.Property(o => o.DeliveryCity).HasMaxLength(100);
+            e.Property(o => o.DeliveryProvince).HasMaxLength(100);
+            e.Property(o => o.DeliveryPostalCode).HasMaxLength(20);
+            e.Property(o => o.DeliveryCountry).HasMaxLength(100);
+            e.Property(o => o.ExpectedSubtotal).HasPrecision(14, 2);
+
+            // SetNull all three: losing a customer, an employee or a warehouse must not take the
+            // record of what was bought with it.
+            e.HasOne(o => o.Client).WithMany().HasForeignKey(o => o.ClientId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(o => o.ResponsibleEmployee).WithMany().HasForeignKey(o => o.ResponsibleEmployeeId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(o => o.DeliveryWarehouse).WithMany().HasForeignKey(o => o.DeliveryWarehouseId).OnDelete(DeleteBehavior.SetNull);
 
             // The supplier has this number written down too, so two orders must never share it.
             e.HasIndex(o => new { o.TenantId, o.Number }).IsUnique();
@@ -844,6 +866,27 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.Property(l => l.Quantity).HasPrecision(14, 3);
 
             e.HasQueryFilter(l => l.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<SupplierInvoice>(e =>
+        {
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Subtotal).HasPrecision(14, 2);
+            e.Property(x => x.Taxes).HasPrecision(14, 2);
+            e.Property(x => x.Note).HasMaxLength(2000);
+            e.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            // SetNull: deleting an order does not delete what the supplier billed.
+            e.HasOne(x => x.PurchaseOrder).WithMany(o => o.Invoices)
+                .HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.MediaAsset).WithMany().HasForeignKey(x => x.MediaAssetId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => new { x.TenantId, x.SupplierId });
+            e.HasQueryFilter(x => x.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<ClientAssetRemoval>(e =>
+        {
+            e.HasIndex(r => new { r.OwnerKey, r.TenantId }).IsUnique();
+            e.HasQueryFilter(r => r.TenantId == CurrentTenantId);
         });
 
         builder.Entity<ClientAssetType>(e =>
@@ -1073,6 +1116,11 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
         {
             e.HasOne(x => x.Project).WithMany(p => p.Expenses)
                 .HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+
+            // SetNull: an employee who leaves does not take the expenses already paid back.
+            e.HasOne(x => x.Employee).WithMany()
+                .HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => x.EmployeeId);
 
             // SetNull: removing a task from the plan must not take the hours or the money
             // spent while it existed. The line stays on the job, attached to nothing.
@@ -2254,7 +2302,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             switch (entry.Entity)
             {
                 case TimesheetEntry t: projectIds.Add(t.ProjectId); break;
-                case ProjectExpense x: projectIds.Add(x.ProjectId); break;
+                case ProjectExpense { ProjectId: { } expenseProject }: projectIds.Add(expenseProject); break;
                 case ProjectMaterial m: projectIds.Add(m.ProjectId); break;
                 case ProjectExtraCharge c: projectIds.Add(c.ProjectId); break;
                 case ProjectEquipment q: projectIds.Add(q.ProjectId); break;

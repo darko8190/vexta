@@ -81,7 +81,9 @@ public class SuppliersController(
         {
             TenantId = tenantId,
             Name = name,
-            ContactName = Clean(request.ContactName),
+            ContactName = ContactOf(request),
+            ContactFirstName = Clean(request.ContactFirstName),
+            ContactLastName = Clean(request.ContactLastName),
             Email = Clean(request.Email),
             Phone = Clean(request.Phone),
             Website = Clean(request.Website),
@@ -124,7 +126,9 @@ public class SuppliersController(
         }
 
         supplier.Name = name;
-        supplier.ContactName = Clean(request.ContactName);
+        supplier.ContactName = ContactOf(request);
+        supplier.ContactFirstName = Clean(request.ContactFirstName);
+        supplier.ContactLastName = Clean(request.ContactLastName);
         supplier.Email = Clean(request.Email);
         supplier.Phone = Clean(request.Phone);
         supplier.Website = Clean(request.Website);
@@ -245,6 +249,20 @@ public class SuppliersController(
     /// the prices this company pays. The supplier knows this company as one of its client files:
     /// the one carrying the account, or the address, of somebody who works here.
     /// </summary>
+    /// <summary>The company's own products this supplier sells, with their code and price there.</summary>
+    [HttpGet("{id:guid}/produits")]
+    public async Task<ActionResult<List<SupplierProductDto>>> Products(Guid id, CancellationToken ct)
+    {
+        if (!await db.Suppliers.AnyAsync(s => s.Id == id, ct)) return NotFound();
+        return Ok(await db.ProductSuppliers.AsNoTracking()
+            .Where(p => p.SupplierId == id)
+            .OrderBy(p => p.Product!.Title)
+            .Select(p => new SupplierProductDto(
+                p.ProductId, p.Product!.Title, p.Product!.Code, p.Product!.Unit,
+                p.SupplierCode, p.Cost, p.LeadTimeDays, p.IsPreferred))
+            .ToListAsync(ct));
+    }
+
     [HttpGet("{id:guid}/catalogue")]
     public async Task<ActionResult<SupplierCatalogDto>> Catalogue(Guid id, CancellationToken ct)
     {
@@ -375,7 +393,15 @@ public class SuppliersController(
             s.InvitationSentAt,
             s.Orders.Count,
             s.Orders.Count(o => o.Status == PurchaseOrderStatus.Envoyee
-                             || o.Status == PurchaseOrderStatus.PartiellementRecue));
+                             || o.Status == PurchaseOrderStatus.PartiellementRecue),
+            s.ContactFirstName,
+            s.ContactLastName);
+
+    /// <summary>The contact's whole name: the two parts when sent, the single field otherwise.</summary>
+    private static string? ContactOf(SaveSupplierRequest r) =>
+        Clean(r.ContactFirstName) is null && Clean(r.ContactLastName) is null
+            ? Clean(r.ContactName)
+            : Clean($"{r.ContactFirstName?.Trim()} {r.ContactLastName?.Trim()}");
 
     /// <summary>
     /// The address is required, because it is what a supplier is recognised by when it signs up

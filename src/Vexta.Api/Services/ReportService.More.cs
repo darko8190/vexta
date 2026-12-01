@@ -361,8 +361,8 @@ public partial class ReportService
             m => m.ProjectId, m => m.Quantity * m.UnitCost, m => m.Quantity * m.UnitPrice);
         var labour = await Sum(db.TimesheetEntries.AsNoTracking().Where(m => ids.Contains(m.ProjectId)),
             m => m.ProjectId, _ => 0m, m => m.Hours * (m.HourlyRate ?? rate));
-        var expenses = await Sum(db.ProjectExpenses.AsNoTracking().Where(m => ids.Contains(m.ProjectId)),
-            m => m.ProjectId, m => m.Cost ?? 0m, m => m.SellingPrice ?? 0m);
+        var expenses = await Sum(db.ProjectExpenses.AsNoTracking().Where(m => m.ProjectId != null && ids.Contains(m.ProjectId.Value)),
+            m => m.ProjectId!.Value, m => m.Cost ?? 0m, m => m.SellingPrice ?? 0m);
         var charges = await Sum(db.ProjectExtraCharges.AsNoTracking().Where(m => ids.Contains(m.ProjectId)),
             m => m.ProjectId, m => m.Cost ?? 0m, m => m.SellingPrice ?? 0m);
         var settings = await db.BillingSettings.AsNoTracking().FirstOrDefaultAsync(ct);

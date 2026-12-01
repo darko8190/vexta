@@ -11,6 +11,7 @@ import { LocationFormSheet } from "@/components/hr/locations-section";
 import { useLocationsQuery } from "@/hooks/use-hr";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -234,7 +235,10 @@ export function CompanyInfoSection({ profile, canEdit }: { profile: CompanyProfi
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="company-name">Nom</FieldLabel>
+                    <FieldLabel htmlFor="company-name">
+                      Nom
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="company-name" disabled={!canEdit} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>

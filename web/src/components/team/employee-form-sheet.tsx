@@ -33,6 +33,7 @@ import { userRoleHints, userRoleLabels } from "@/lib/labels";
 import { assignableRoles, type AssignableRole, type Employee } from "@/lib/types";
 import { useTenantRolesQuery, type TenantRole } from "@/hooks/use-tenant-roles";
 import { ex } from "@/lib/placeholders";
+import { todayIso } from "@/lib/dates";
 
 const formSchema = z.object({
   firstName: z.string().trim().min(1, "Le prénom est requis.").max(100, "100 caractères maximum."),
@@ -40,6 +41,7 @@ const formSchema = z.object({
   email: z.string().trim().min(1, "Le courriel est requis.").email("Courriel invalide."),
   jobTitle: z.string().trim().max(100, "100 caractères maximum."),
   phone: z.string().trim().max(40, "40 caractères maximum."),
+  birthDate: z.string(),
   // A built-in role, or « role:<id> » for one the company made.
   role: z.string().min(1),
   isActive: z.boolean(),
@@ -54,6 +56,7 @@ function toFormValues(employee?: Employee): FormValues {
     email: employee?.email ?? "",
     jobTitle: employee?.jobTitle ?? "",
     phone: employee?.phone ?? "",
+    birthDate: employee?.birthDate ?? "",
     // Employé by default, which can do the least: a form someone closes without thinking about
     // the question must not hand out an administrator.
     role: employee?.tenantRoleId ? `role:${employee.tenantRoleId}` : (employee?.role ?? "TenantUser"),
@@ -108,6 +111,7 @@ export function EmployeeFormSheet({
           email: values.email,
           jobTitle: values.jobTitle ? values.jobTitle : null,
           phone: values.phone ? values.phone : null,
+          birthDate: values.birthDate || null,
           ...roleValues(values.role, companyRoles),
           isActive: values.isActive,
         },
@@ -218,6 +222,17 @@ export function EmployeeFormSheet({
                   <FieldLabel htmlFor="employee-phone">Téléphone</FieldLabel>
                   <Input {...field} id="employee-phone" type="tel" placeholder={ex("514 555-0199")} aria-invalid={fieldState.invalid} />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+
+            <Controller
+              name="birthDate"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="employee-birthdate">Date de naissance</FieldLabel>
+                  <Input {...field} id="employee-birthdate" type="date" max={todayIso()} />
                 </Field>
               )}
             />

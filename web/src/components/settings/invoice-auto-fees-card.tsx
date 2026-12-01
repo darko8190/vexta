@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import {
@@ -81,8 +82,14 @@ export function InvoiceAutoFeesCard() {
           <>
             {fees.length > 0 && (
               <div className={`hidden gap-2 px-2 text-xs font-medium text-muted-foreground sm:grid ${GRID}`}>
-                <span>Description</span>
-                <span className="text-right">Qté</span>
+                <span>
+                  Description
+                  <RequiredMark />
+                </span>
+                <span className="text-right">
+                  Qté
+                  <RequiredMark />
+                </span>
                 <span className="text-right">Prix</span>
                 <span />
                 <span />

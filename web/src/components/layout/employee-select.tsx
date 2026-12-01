@@ -1,5 +1,6 @@
 "use client";
 
+import { RequiredMark } from "@/components/ui/required-mark";
 import { useQuery } from "@tanstack/react-query";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,6 +28,7 @@ export function EmployeeSelect({
   fallbackName,
   description,
   emptyLabel = "Aucun",
+  required = false,
 }: {
   id: string;
   label: string;
@@ -36,13 +38,18 @@ export function EmployeeSelect({
   fallbackName?: string | null;
   description?: string;
   emptyLabel?: string;
+  /** Shows the required mark: the form refuses to save without a choice. */
+  required?: boolean;
 }) {
   const { data } = useEmployeesQuery();
   const employees = data?.employees ?? [];
 
   return (
     <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id}>
+        {label}
+        {required && <RequiredMark />}
+      </FieldLabel>
       <Select
         value={value || NOBODY}
         onValueChange={(next: string | null) => onChange(!next || next === NOBODY ? "" : next)}

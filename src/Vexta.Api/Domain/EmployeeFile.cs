@@ -56,6 +56,13 @@ public class EmergencyContact
 
     public required string Name { get; set; }
 
+    /// <summary>
+    /// The name in two, like every other person in the app. <see cref="Name"/> stays the whole
+    /// name, which older rows only have.
+    /// </summary>
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
+
     /// <summary>"Conjointe", "Mère", "Voisin". Free text: nobody's family fits a dropdown.</summary>
     public string? Relationship { get; set; }
 
@@ -192,6 +199,12 @@ public class LeaveRequest
 
     public LeaveKind Kind { get; set; } = LeaveKind.Vacances;
 
+    /// <summary>
+    /// A reason the company named itself — « Deuil », « Juré » — with <see cref="Kind"/> set to
+    /// Autre. Offered again on the next request once it has been used.
+    /// </summary>
+    public string? KindLabel { get; set; }
+
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
 
@@ -277,6 +290,12 @@ public class EmployeeCredential
     public Employee? Employee { get; set; }
 
     public CredentialKind Kind { get; set; } = CredentialKind.Formation;
+
+    /// <summary>
+    /// A type the company named itself — « Attestation », « Cours en ligne » — shown in place of
+    /// <see cref="Kind"/> and offered again on the next one.
+    /// </summary>
+    public string? KindLabel { get; set; }
 
     public required string Name { get; set; }
 

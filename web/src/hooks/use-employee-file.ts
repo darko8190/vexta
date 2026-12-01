@@ -24,8 +24,7 @@ import type {
   ScheduleWeek,
   Planning,
   ScheduleBatch,
-  ScheduleBatchResult,
-} from "@/lib/types";
+  ScheduleBatchResult, PersonalProfile, SavePersonalProfileValues } from "@/lib/types";
 import type { EmployeeFileCounts, EmployeeWeek } from "@/lib/types";
 
 /**
@@ -108,6 +107,15 @@ export function useCredentialsQuery(employeeId?: string) {
   return useQuery({
     queryKey: [...RH, "formations", employeeId ?? "toutes"],
     queryFn: () => api.get<EmployeeCredential[]>(query("rh/formations", employeeId)),
+  });
+}
+
+/** The credential types the company has named itself. */
+export function useCredentialTypesQuery(enabled = true) {
+  return useQuery({
+    queryKey: [...RH, "types-formation"],
+    queryFn: () => api.get<string[]>("rh/formations/types"),
+    enabled,
   });
 }
 
@@ -237,6 +245,24 @@ export function useCreateLeave() {
   return useMutation({
     mutationFn: (values: SaveLeaveValues) => api.post<LeaveRequest>("conges", values),
     onSuccess: refresh,
+  });
+}
+
+export function useUpdateLeave() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: ({ id, values }: { id: string; values: SaveLeaveValues }) =>
+      api.put<LeaveRequest>(`conges/${id}`, values),
+    onSuccess: refresh,
+  });
+}
+
+/** The reasons the company has named itself on earlier requests. */
+export function useLeaveReasonsQuery(enabled = true) {
+  return useQuery({
+    queryKey: [...RH, "motifs-conge"],
+    queryFn: () => api.get<string[]>("conges/motifs"),
+    enabled,
   });
 }
 
@@ -392,5 +418,42 @@ export function useEmployeeFileCountsQuery(employeeId: string) {
   return useQuery({
     queryKey: [...RH, "sections", employeeId],
     queryFn: () => api.get<EmployeeFileCounts>(`rh/employes/${employeeId}/sections`),
+  });
+}
+
+// ---- CV complet ----
+
+/** One CV per person: theirs when they keep one in their space, otherwise the one the company keeps. */
+export interface EmployeeCv {
+  profile: PersonalProfile;
+  /** Written by the person in their own space: read from there, not changed here. */
+  keptByEmployee: boolean;
+  hasAccount: boolean;
+  requestedAt: string | null;
+}
+
+export function useEmployeeCvQuery(employeeId: string | undefined) {
+  return useQuery({
+    queryKey: [...RH, "cv-complet", employeeId],
+    queryFn: () => api.get<EmployeeCv>(`rh/employes/${employeeId}/cv-complet`),
+    enabled: Boolean(employeeId),
+  });
+}
+
+export function useSaveEmployeeCv(employeeId: string | undefined) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (values: SavePersonalProfileValues) =>
+      api.put<EmployeeCv>(`rh/employes/${employeeId}/cv-complet`, values),
+    onSuccess: refresh,
+  });
+}
+
+/** Asks the person, by e-mail, to write their CV in their own space. */
+export function useRequestEmployeeCv(employeeId: string) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: () => api.post<EmployeeCv>(`rh/employes/${employeeId}/cv-complet/demande`, {}),
+    onSuccess: refresh,
   });
 }

@@ -2,7 +2,6 @@
 
 import { Suspense, use, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { ArrowLeft, FileText, Pencil, Receipt } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/layout/empty-state";
 import { ExpenseFormSheet } from "@/components/projects/detail/expense-form-sheet";
 import { useCanCreate } from "@/hooks/use-can-create";
-import { useExpenseQuery, useSetExpenseStatus } from "@/hooks/use-expenses";
+import { useExpenseByIdQuery, useSetExpenseStatusById } from "@/hooks/use-expenses";
 import { ApiError } from "@/lib/api";
 import { formatDateOnly } from "@/lib/dates";
 import { expenseStatusBadgeVariant, expenseStatusLabels } from "@/lib/labels";
@@ -37,15 +36,15 @@ export default function ExpenseDetailPage({ params }: { params: Promise<{ id: st
 
 function ExpenseDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const projectId = useSearchParams().get("projet") ?? undefined;
   const canManage = useCanCreate();
-  const { data, isLoading, isError } = useExpenseQuery(projectId, id);
-  const setStatus = useSetExpenseStatus(projectId ?? "");
+  // By its own id: an employee's expense may have no project to reach it through.
+  const { data, isLoading, isError } = useExpenseByIdQuery(id);
+  const setStatus = useSetExpenseStatusById();
   const [editing, setEditing] = useState(false);
 
   if (isLoading) return <Skeleton className="h-64 w-full" />;
 
-  if (isError || !data || !projectId) {
+  if (isError || !data) {
     return (
       <EmptyState
         icon={Receipt}
@@ -104,9 +103,14 @@ function ExpenseDetail({ params }: { params: Promise<{ id: string }> }) {
           </div>
           <h1 className="mt-2 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{expense.name}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            <Link href={`/projets/${expense.projectId}`} className="underline-offset-4 hover:underline">
-              {formatProjectNumber(expense.projectNumber)}
-            </Link>
+            {expense.projectId ? (
+              <Link href={`/projets/${expense.projectId}`} className="underline-offset-4 hover:underline">
+                {formatProjectNumber(expense.projectNumber)}
+              </Link>
+            ) : (
+              "Sans projet"
+            )}
+            {expense.employeeName && ` · à rembourser à ${expense.employeeName}`}
             {expense.clientName && ` · ${expense.clientName}`}
             {expense.projectTaskTitle && ` · ${expense.projectTaskTitle}`}
           </p>
@@ -178,7 +182,7 @@ function ExpenseDetail({ params }: { params: Promise<{ id: string }> }) {
       </div>
 
       {editing && (
-        <ExpenseFormSheet open onOpenChange={(open) => !open && setEditing(false)} projectId={projectId} expense={expense} />
+        <ExpenseFormSheet open onOpenChange={(open) => !open && setEditing(false)} projectId={expense.projectId ?? undefined} employeeId={expense.projectId ? undefined : (expense.employeeId ?? undefined)} expense={expense} />
       )}
     </div>
   );

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Textarea } from "@/components/ui/textarea";
@@ -211,7 +212,10 @@ export function PlanFormSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="plan-name">Nom du forfait</FieldLabel>
+                  <FieldLabel htmlFor="plan-name">
+                    Nom du forfait
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input {...field} id="plan-name" placeholder={ex("Essentiel")} aria-invalid={fieldState.invalid} />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
@@ -241,7 +245,10 @@ export function PlanFormSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="plan-amount">Tarif mensuel (CAD)</FieldLabel>
+                  <FieldLabel htmlFor="plan-amount">
+                    Tarif mensuel (CAD)
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     {...field}
                     id="plan-amount"

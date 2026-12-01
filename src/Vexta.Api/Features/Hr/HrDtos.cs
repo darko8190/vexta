@@ -40,7 +40,9 @@ public record EmergencyContactDto(
     string? AltPhone,
     string? Email,
     bool IsPrimary,
-    string? Note);
+    string? Note,
+    string? FirstName = null,
+    string? LastName = null);
 
 public record SaveEmergencyContactRequest(
     Guid EmployeeId,
@@ -50,7 +52,10 @@ public record SaveEmergencyContactRequest(
     string? AltPhone,
     string? Email,
     bool IsPrimary,
-    string? Note);
+    string? Note,
+    /// <summary>The name in two. Sent, they make <see cref="Name"/>.</summary>
+    string? FirstName = null,
+    string? LastName = null);
 
 // ---- Salaires ----
 
@@ -97,7 +102,9 @@ public record LeaveRequestDto(
     string? DecisionNote,
     /// <summary>Days inclusive of both ends, so a single-day leave reads 1.</summary>
     int Days,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    /// <summary>The company's own reason, when <see cref="Kind"/> is Autre.</summary>
+    string? KindLabel = null);
 
 public record SaveLeaveRequest(
     /// <summary>Ignored when an employee files their own: that one is taken from the token.</summary>
@@ -106,7 +113,9 @@ public record SaveLeaveRequest(
     DateOnly StartDate,
     DateOnly EndDate,
     decimal? Hours,
-    string? Note);
+    string? Note,
+    /// <summary>A reason the company names itself; the kind is then Autre.</summary>
+    string? KindLabel = null);
 
 public record DecideLeaveRequest(bool Approve, string? DecisionNote);
 
@@ -136,7 +145,7 @@ public record PlanningTeamDto(Guid Id, string Name);
 
 public record PlanningLeaveDto(
     Guid Id, Guid EmployeeId, LeaveKind Kind, DateOnly StartDate, DateOnly EndDate, decimal? Hours,
-    LeaveStatus Status, string? Note);
+    LeaveStatus Status, string? Note, string? KindLabel = null);
 
 /// <summary>
 /// An open project and what the period plans on it. Assigned means at least one shift in the
@@ -195,7 +204,9 @@ public record EmployeeCredentialDto(
     /// <summary>The photos past the first.</summary>
     List<Guid>? MoreMediaAssetIds = null,
     /// <summary>Copied from the employee's own CV, and kept up to date from there.</summary>
-    bool FromCv = false);
+    bool FromCv = false,
+    /// <summary>A type the company named itself, shown in place of the kind.</summary>
+    string? KindLabel = null);
 
 public record SaveEmployeeCredentialRequest(
     Guid EmployeeId,
@@ -206,7 +217,9 @@ public record SaveEmployeeCredentialRequest(
     DateOnly? IssuedOn,
     DateOnly? ExpiresOn,
     Guid? MediaAssetId,
-    string? Note);
+    string? Note,
+    /// <summary>A type the company names itself, shown in place of the kind.</summary>
+    string? KindLabel = null);
 
 // ---- CV ----
 
@@ -409,4 +422,10 @@ public record EmployeeFileCountsDto(
     int Credentials,
     int PendingLeaves,
     int HourBankEntries,
-    int Documents);
+    int Documents,
+    /// <summary>Shifts this week: the week the Horaire tab opens on.</summary>
+    int ShiftsThisWeek = 0,
+    /// <summary>Time entries this week: the week the Feuilles de temps tab opens on.</summary>
+    int TimesheetEntriesThisWeek = 0,
+    /// <summary>Expenses this person paid themselves, still to be paid back or not.</summary>
+    int Expenses = 0);

@@ -128,7 +128,8 @@ public class LeaveController(
         {
             TenantId = tenantId,
             EmployeeId = id,
-            Kind = request.Kind,
+            Kind = KindOf(request),
+            KindLabel = LabelOf(request),
             StartDate = request.StartDate,
             EndDate = request.EndDate,
             Hours = request.Hours,
@@ -140,6 +141,76 @@ public class LeaveController(
         await NotifyAsync(leave, leaveSettings, ct);
 
         return Ok(await DtoAsync(leave.Id, ct));
+    }
+
+    /// <summary>
+    /// The reasons the company has named itself on earlier requests, offered next to the
+    /// built-in ones so « Deuil » is typed once.
+    /// </summary>
+    [HttpGet("motifs")]
+    public async Task<ActionResult<List<string>>> Reasons(CancellationToken ct)
+    {
+        var labels = await db.LeaveRequests.AsNoTracking()
+            .Where(l => l.KindLabel != null)
+            .Select(l => l.KindLabel!)
+            .Distinct()
+            .ToListAsync(ct);
+        return Ok(labels.OrderBy(l => l, StringComparer.Create(new System.Globalization.CultureInfo("fr-CA"), true)).ToList());
+    }
+
+    /// <summary>
+    /// Changes a request — its reason, its dates, its hours — from its own window, whatever it
+    /// stands at. An approved one taken from the hour bank has its movement follow.
+    /// </summary>
+    [HttpPut("{id:guid}")]
+    [Authorize(Roles = Roles.Managers)]
+    public async Task<ActionResult<LeaveRequestDto>> Update(Guid id, SaveLeaveRequest request, CancellationToken ct)
+    {
+        var leave = await db.LeaveRequests.FirstOrDefaultAsync(l => l.Id == id, ct);
+        if (leave is null) return NotFound();
+        if (Validate(request) is { } error) return BadRequest(new { message = error });
+
+        leave.Kind = KindOf(request);
+        leave.KindLabel = LabelOf(request);
+        leave.StartDate = request.StartDate;
+        leave.EndDate = request.EndDate;
+        leave.Hours = request.Hours;
+        leave.Note = Clean(request.Note);
+        leave.UpdatedAt = DateTimeOffset.UtcNow;
+
+        if (leave.HourBankEntryId is { } entryId
+            && await db.HourBankEntries.FirstOrDefaultAsync(h => h.Id == entryId, ct) is { } entry)
+        {
+            if (leave.Kind == LeaveKind.BanqueHeures && leave.Status == LeaveStatus.Approuve)
+            {
+                entry.Date = leave.StartDate;
+                entry.Hours = -Math.Abs(leave.Hours ?? DefaultHours(leave));
+                entry.Reason = $"Congé approuvé du {leave.StartDate:d MMMM yyyy} au {leave.EndDate:d MMMM yyyy}";
+            }
+            else
+            {
+                db.HourBankEntries.Remove(entry);
+                leave.HourBankEntryId = null;
+            }
+        }
+        else if (leave.Kind == LeaveKind.BanqueHeures && leave.Status == LeaveStatus.Approuve
+                 && currentUser.TenantId is { } tenantId)
+        {
+            var added = new HourBankEntry
+            {
+                TenantId = tenantId,
+                EmployeeId = leave.EmployeeId,
+                Date = leave.StartDate,
+                Hours = -Math.Abs(leave.Hours ?? DefaultHours(leave)),
+                Reason = $"Congé approuvé du {leave.StartDate:d MMMM yyyy} au {leave.EndDate:d MMMM yyyy}",
+                CreatedByUserId = currentUser.UserId
+            };
+            db.HourBankEntries.Add(added);
+            leave.HourBankEntryId = added.Id;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Ok(await DtoAsync(id, ct));
     }
 
     /// <summary>
@@ -297,7 +368,14 @@ public class LeaveController(
             l.DecidedAt,
             l.DecisionNote,
             l.EndDate.DayNumber - l.StartDate.DayNumber + 1,
-            l.CreatedAt);
+            l.CreatedAt,
+            l.KindLabel);
+
+    /// <summary>A reason named by the company is an Autre with its own words.</summary>
+    private static LeaveKind KindOf(SaveLeaveRequest r) =>
+        Clean(r.KindLabel) is not null ? LeaveKind.Autre : r.Kind;
+
+    private static string? LabelOf(SaveLeaveRequest r) => Clean(r.KindLabel);
 
     /// <summary>
     /// Eight hours a day when nobody said otherwise. A guess, and the screen says so — but a
@@ -311,6 +389,7 @@ public class LeaveController(
         if (r.EndDate < r.StartDate) return "La fin du congé ne peut pas précéder son début.";
         if (r.EndDate.DayNumber - r.StartDate.DayNumber > 366) return "Un congé ne peut pas durer plus d'un an.";
         if (r.Hours is { } hours && (hours <= 0 || hours > 2000m)) return "Le nombre d'heures doit être réaliste.";
+        if (r.KindLabel is { } label && label.Trim().Length > 60) return "Le motif ne peut pas dépasser 60 caractères.";
         return null;
     }
 

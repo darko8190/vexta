@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -157,6 +158,7 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
         <Field>
           <FieldLabel htmlFor="feedback-message">
             {kind === "bug" ? "Description du bogue" : "Votre suggestion"}
+            <RequiredMark />
           </FieldLabel>
           <Textarea
             id="feedback-message"

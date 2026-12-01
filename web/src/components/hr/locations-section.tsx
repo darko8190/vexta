@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import {
   Sheet,
   SheetClose,
@@ -145,7 +146,10 @@ export function LocationFormSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="location-label">Nom du lieu</FieldLabel>
+                  <FieldLabel htmlFor="location-label">
+                    Nom du lieu
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input {...field} id="location-label" placeholder={ex("Siège social")} aria-invalid={fieldState.invalid} />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
@@ -157,7 +161,10 @@ export function LocationFormSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="location-line1">Adresse</FieldLabel>
+                  <FieldLabel htmlFor="location-line1">
+                    Adresse
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input {...field} id="location-line1" placeholder={ex("1200 rue Principale")} aria-invalid={fieldState.invalid} />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
@@ -170,7 +177,10 @@ export function LocationFormSheet({
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="location-city">Ville</FieldLabel>
+                    <FieldLabel htmlFor="location-city">
+                      Ville
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="location-city" placeholder={ex("Québec")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -195,7 +205,10 @@ export function LocationFormSheet({
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="location-postal">Code postal</FieldLabel>
+                    <FieldLabel htmlFor="location-postal">
+                      Code postal
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="location-postal" placeholder={ex("G1R 2B5")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>

@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -877,7 +878,10 @@ function CellInspector({
 
       {cell.kind === "Galerie" && (
         <Field>
-          <FieldLabel htmlFor="cell-gallery">Galerie</FieldLabel>
+          <FieldLabel htmlFor="cell-gallery">
+            Galerie
+            <RequiredMark />
+          </FieldLabel>
           <Select
             value={cell.galleryId ?? NONE}
             disabled={!canEdit}
@@ -905,7 +909,10 @@ function CellInspector({
 
       {cell.kind === "Image" && (
         <Field>
-          <FieldLabel htmlFor="cell-image">Photo</FieldLabel>
+          <FieldLabel htmlFor="cell-image">
+            Photo
+            <RequiredMark />
+          </FieldLabel>
           <div className="flex h-24 items-center justify-center overflow-hidden rounded border border-border bg-muted/40">
             {cell.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -930,7 +937,10 @@ function CellInspector({
 
       {cell.kind === "Formulaire" && (
         <Field>
-          <FieldLabel htmlFor="cell-form">Formulaire</FieldLabel>
+          <FieldLabel htmlFor="cell-form">
+            Formulaire
+            <RequiredMark />
+          </FieldLabel>
           <Select
             value={cell.formTemplateId ?? NONE}
             disabled={!canEdit}

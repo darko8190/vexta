@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Ban, ClipboardList, MoreHorizontal, PackageCheck, Pencil, Plus, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ClickableRow } from "@/components/layout/clickable-row";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
@@ -26,7 +28,6 @@ import { PurchaseOrderSheet } from "@/components/purchasing/purchase-order-sheet
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import {
   useDeletePurchaseOrder,
-  usePurchaseOrderQuery,
   usePurchaseOrdersQuery,
   useSetPurchaseOrderStatus,
 } from "@/hooks/use-suppliers";
@@ -51,7 +52,9 @@ const statuses = Object.keys(purchaseOrderStatusLabels) as PurchaseOrderStatus[]
  * The two received states are never set from here: they are read off the deliveries. A status
  * somebody can tick is a status that says a truck arrived when it did not.
  */
-export function PurchaseOrdersSection() {
+/** The orders placed with suppliers. On a supplier's file, only theirs. */
+export function PurchaseOrdersSection({ supplierId }: { supplierId?: string } = {}) {
+  const router = useRouter();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -60,18 +63,16 @@ export function PurchaseOrdersSection() {
   const { data, isLoading, isError, error, refetch, isPlaceholderData } = usePurchaseOrdersQuery(
     page,
     debounced,
-    { status: (status || undefined) as PurchaseOrderStatus | undefined },
+    { status: (status || undefined) as PurchaseOrderStatus | undefined, supplierId },
   );
   const setStatusMutation = useSetPurchaseOrderStatus();
   const remove = useDeletePurchaseOrder();
 
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [receiving, setReceiving] = useState<PurchaseOrder | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PurchaseOrder | undefined>(undefined);
 
-  // Only fetched while a sheet is open on it, so the list does not pull every order's lines.
-  const { data: editing } = usePurchaseOrderQuery(editingId ?? undefined);
+  const openOrder = (id: string) => router.push(`/approvisionnement/commandes/${id}`);
 
   async function changeStatus(id: string, next: PurchaseOrderStatus) {
     try {
@@ -233,14 +234,14 @@ export function PurchaseOrdersSection() {
                   <SortableHead label="Fournisseur" sortKey="fournisseur" sort={sort} onSort={setSort} className="hidden sm:table-cell" />
                   <SortableHead label="Projet" sortKey="projet" sort={sort} onSort={setSort} className="hidden lg:table-cell" />
                   <SortableHead label="Statut" sortKey="statut" sort={sort} onSort={setSort} className="hidden md:table-cell" />
-                  <SortableHead label="Promise" sortKey="promise" sort={sort} onSort={setSort} className="hidden lg:table-cell" />
+                  <SortableHead label="Souhaitée" sortKey="souhaitee" sort={sort} onSort={setSort} className="hidden lg:table-cell" />
                   <SortableHead label="Total" sortKey="total" sort={sort} onSort={setSort} className="text-right" />
                   <TableHead className="w-10" />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sortRows(items, sort, byKeys((order) => ({ numero: order.number, fournisseur: order.supplierName, projet: order.projectNumber, statut: order.status, promise: order.expectedOn, total: order.total }))).map((order) => (
-                  <TableRow key={order.id}>
+                {sortRows(items, sort, byKeys((order) => ({ numero: order.number, fournisseur: order.supplierName, projet: order.projectNumber, statut: order.status, souhaitee: order.desiredOn ?? order.expectedOn, total: order.total }))).map((order) => (
+                  <ClickableRow key={order.id} label={`Ouvrir la commande ${order.number}`} onOpen={() => openOrder(order.id)}>
                     {selectable && <SelectRowCell selection={selection} row={order} label={`la commande ${order.number}`} />}
                     <TableCell>
                       <span className="font-medium tabular-nums text-foreground">{order.number}</span>
@@ -278,7 +279,7 @@ export function PurchaseOrdersSection() {
                     </TableCell>
 
                     <TableCell className="hidden tabular-nums text-muted-foreground lg:table-cell">
-                      {formatDateOnly(order.expectedOn)}
+                      {formatDateOnly(order.desiredOn ?? order.expectedOn)}
                     </TableCell>
 
                     <TableCell className="text-right font-medium tabular-nums text-foreground">
@@ -295,7 +296,7 @@ export function PurchaseOrdersSection() {
                           }
                         />
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => setEditingId(order.id)}>
+                          <DropdownMenuItem onClick={() => openOrder(order.id)}>
                             <Pencil />
                             Ouvrir
                           </DropdownMenuItem>
@@ -328,7 +329,7 @@ export function PurchaseOrdersSection() {
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
-                  </TableRow>
+                  </ClickableRow>
                 ))}
               </TableBody>
             </Table>
@@ -340,17 +341,6 @@ export function PurchaseOrdersSection() {
 
       {creating && (
         <PurchaseOrderSheet open onOpenChange={(open) => !open && setCreating(false)} />
-      )}
-
-      {/* Mounted only once its lines are in hand: a sheet that opens empty and fills itself a
-          moment later is a sheet somebody starts typing into twice. */}
-      {editingId && editing && (
-        <PurchaseOrderSheet
-          key={editingId}
-          open
-          onOpenChange={(open) => !open && setEditingId(null)}
-          detail={editing}
-        />
       )}
 
       {receiving && (

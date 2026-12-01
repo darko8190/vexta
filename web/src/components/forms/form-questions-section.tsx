@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -184,7 +185,10 @@ export function FormQuestionsSection({
 
                 <div className="min-w-0 flex-1 space-y-3">
                   <Field>
-                    <FieldLabel htmlFor={`question-${row.key}`}>Libellé</FieldLabel>
+                    <FieldLabel htmlFor={`question-${row.key}`}>
+                      Libellé
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input
                       id={`question-${row.key}`}
                       value={row.label}
@@ -252,7 +256,10 @@ export function FormQuestionsSection({
                   {/* Only the two types that offer choices ask for them. */}
                   {(row.type === "Choix" || row.type === "MultiChoix") && (
                     <Field>
-                      <FieldLabel htmlFor={`options-${row.key}`}>Choix offerts</FieldLabel>
+                      <FieldLabel htmlFor={`options-${row.key}`}>
+                        Choix offerts
+                        <RequiredMark />
+                      </FieldLabel>
                       <Textarea
                         id={`options-${row.key}`}
                         rows={3}

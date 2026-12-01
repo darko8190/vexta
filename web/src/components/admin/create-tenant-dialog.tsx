@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Spinner } from "@/components/ui/spinner";
 import { PasswordInput } from "@/components/auth/password-input";
 import { useCreateTenant } from "@/hooks/use-tenants";
@@ -70,7 +71,10 @@ export function CreateTenantDialog({ open, onOpenChange }: { open: boolean; onOp
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="tenant-company">Nom de l&apos;entreprise</FieldLabel>
+                  <FieldLabel htmlFor="tenant-company">
+                    Nom de l&apos;entreprise
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input {...field} id="tenant-company" aria-invalid={fieldState.invalid} />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
@@ -82,7 +86,10 @@ export function CreateTenantDialog({ open, onOpenChange }: { open: boolean; onOp
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="tenant-first">Prénom admin</FieldLabel>
+                    <FieldLabel htmlFor="tenant-first">
+                      Prénom admin
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="tenant-first" aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -93,7 +100,10 @@ export function CreateTenantDialog({ open, onOpenChange }: { open: boolean; onOp
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="tenant-last">Nom admin</FieldLabel>
+                    <FieldLabel htmlFor="tenant-last">
+                      Nom admin
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="tenant-last" aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -105,7 +115,10 @@ export function CreateTenantDialog({ open, onOpenChange }: { open: boolean; onOp
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="tenant-email">Courriel admin</FieldLabel>
+                  <FieldLabel htmlFor="tenant-email">
+                    Courriel admin
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input {...field} id="tenant-email" type="email" aria-invalid={fieldState.invalid} />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
@@ -116,7 +129,10 @@ export function CreateTenantDialog({ open, onOpenChange }: { open: boolean; onOp
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="tenant-password">Mot de passe temporaire</FieldLabel>
+                  <FieldLabel htmlFor="tenant-password">
+                    Mot de passe temporaire
+                    <RequiredMark />
+                  </FieldLabel>
                   <PasswordInput {...field} id="tenant-password" autoComplete="new-password" aria-invalid={fieldState.invalid} />
                   <FieldDescription>{PASSWORD_HINT}</FieldDescription>
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}

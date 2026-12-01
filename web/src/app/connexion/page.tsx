@@ -9,6 +9,7 @@ import { Controller, useForm } from "react-hook-form";
 import * as z from "zod";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { PasswordInput } from "@/components/auth/password-input";
@@ -124,7 +125,10 @@ function LoginForm({ retour }: { retour: string | null }) {
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="login-email">Courriel</FieldLabel>
+                  <FieldLabel htmlFor="login-email">
+                    Courriel
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     {...field}
                     id="login-email"
@@ -144,7 +148,10 @@ function LoginForm({ retour }: { retour: string | null }) {
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <div className="flex items-center justify-between gap-2">
-                    <FieldLabel htmlFor="login-password">Mot de passe</FieldLabel>
+                    <FieldLabel htmlFor="login-password">
+                      Mot de passe
+                      <RequiredMark />
+                    </FieldLabel>
                     {/* Beside the field it concerns rather than at the bottom of the card:
                         this is looked for at the moment the password will not come to mind. */}
                     <Link

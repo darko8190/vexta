@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -303,7 +304,10 @@ function AddImageDialog({
         >
           <FieldGroup>
             <Field data-invalid={missingFile}>
-              <FieldLabel htmlFor="product-image-file">Image</FieldLabel>
+              <FieldLabel htmlFor="product-image-file">
+                Image
+                <RequiredMark />
+              </FieldLabel>
               {preview && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={preview} alt="" className="max-h-48 w-full rounded-md border border-border object-contain" />

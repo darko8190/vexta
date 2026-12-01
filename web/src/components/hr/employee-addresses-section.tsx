@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import {
   Sheet,
   SheetClose,
@@ -147,7 +148,10 @@ function AddressFormSheet({
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="address-employee">Employé</FieldLabel>
+                    <FieldLabel htmlFor="address-employee">
+                      Employé
+                      <RequiredMark />
+                    </FieldLabel>
                     <EmployeePicker
                       id="address-employee"
                       value={field.value}
@@ -165,7 +169,10 @@ function AddressFormSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="address-line1">Adresse</FieldLabel>
+                  <FieldLabel htmlFor="address-line1">
+                    Adresse
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input {...field} id="address-line1" placeholder={ex("1200 rue Principale")} aria-invalid={fieldState.invalid} />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
@@ -178,7 +185,10 @@ function AddressFormSheet({
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="address-city">Ville</FieldLabel>
+                    <FieldLabel htmlFor="address-city">
+                      Ville
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="address-city" placeholder={ex("Québec")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -203,7 +213,10 @@ function AddressFormSheet({
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="address-postal">Code postal</FieldLabel>
+                    <FieldLabel htmlFor="address-postal">
+                      Code postal
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="address-postal" placeholder={ex("G1R 2B5")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>

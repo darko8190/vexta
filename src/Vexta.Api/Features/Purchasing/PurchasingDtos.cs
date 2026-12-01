@@ -31,7 +31,9 @@ public record SupplierDto(
     /// <summary>How many orders have been placed with them, open or not.</summary>
     int OrderCount,
     /// <summary>Orders placed but not fully received. The number somebody is chasing.</summary>
-    int OpenOrderCount);
+    int OpenOrderCount,
+    string? ContactFirstName = null,
+    string? ContactLastName = null);
 
 public record SaveSupplierRequest(
     string Name,
@@ -46,7 +48,10 @@ public record SaveSupplierRequest(
     string? PostalCode,
     string? Country,
     string? Notes,
-    bool IsActive);
+    bool IsActive,
+    /// <summary>The contact's name in two. Sent, they make <see cref="ContactName"/>.</summary>
+    string? ContactFirstName = null,
+    string? ContactLastName = null);
 
 /// <summary>
 /// A company already on Vexta, offered while a supplier is being added.
@@ -98,7 +103,22 @@ public record PurchaseOrderDto(
     decimal Total,
     int LineCount,
     int ReceiptCount,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    DateOnly? DesiredOn = null,
+    Guid? ClientId = null,
+    string? ClientName = null,
+    Guid? ResponsibleEmployeeId = null,
+    string? ResponsibleName = null,
+    DeliveryPlace DeliveryPlace = DeliveryPlace.SiegeSocial,
+    Guid? DeliveryWarehouseId = null,
+    string? DeliveryLine1 = null,
+    string? DeliveryCity = null,
+    string? DeliveryProvince = null,
+    string? DeliveryPostalCode = null,
+    string? DeliveryCountry = null,
+    string? DeliveryNote = null,
+    decimal? ExpectedSubtotal = null,
+    int InvoiceCount = 0);
 
 public record PurchaseOrderDetailDto(PurchaseOrderDto Order, IReadOnlyList<PurchaseOrderLineDto> Lines);
 
@@ -122,7 +142,22 @@ public record SavePurchaseOrderRequest(
     DateOnly? ExpectedOn,
     string? Reference,
     string? Note,
-    IReadOnlyList<SavePurchaseOrderLineRequest>? Lines);
+    IReadOnlyList<SavePurchaseOrderLineRequest>? Lines,
+    DateOnly? DesiredOn = null,
+    Guid? ClientId = null,
+    Guid? ResponsibleEmployeeId = null,
+    DeliveryPlace DeliveryPlace = DeliveryPlace.SiegeSocial,
+    Guid? DeliveryWarehouseId = null,
+    string? DeliveryLine1 = null,
+    string? DeliveryCity = null,
+    string? DeliveryProvince = null,
+    string? DeliveryPostalCode = null,
+    string? DeliveryCountry = null,
+    string? DeliveryNote = null,
+    decimal? ExpectedSubtotal = null);
+
+/// <summary>The address a delivery place stands for, to fill the order's address fields with.</summary>
+public record DeliveryAddressDto(string? Line1, string? City, string? Province, string? PostalCode, string? Country);
 
 /// <summary>Sending or cancelling. Received is never set by hand — deliveries decide it.</summary>
 public record SetPurchaseOrderStatusRequest(PurchaseOrderStatus Status);
@@ -170,3 +205,8 @@ public record OutstandingLineDto(
     decimal Ordered,
     decimal Received,
     decimal Outstanding);
+
+/// <summary>One of the company's products as this supplier sells it.</summary>
+public record SupplierProductDto(
+    Guid ProductId, string Title, string? Code, string? Unit,
+    string? SupplierCode, decimal? Cost, int? LeadTimeDays, bool IsPreferred);

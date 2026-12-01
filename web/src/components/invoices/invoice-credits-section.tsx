@@ -9,6 +9,7 @@ import { Info, Plus, ReceiptText, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import {
   Sheet,
   SheetClose,
@@ -266,7 +267,10 @@ function CreditSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={Boolean(fieldState.error)}>
-                  <FieldLabel htmlFor="credit-amount">Montant, taxes comprises</FieldLabel>
+                  <FieldLabel htmlFor="credit-amount">
+                    Montant, taxes comprises
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     id="credit-amount"
                     inputMode="decimal"
@@ -296,7 +300,10 @@ function CreditSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={Boolean(fieldState.error)}>
-                  <FieldLabel htmlFor="credit-reason">Raison</FieldLabel>
+                  <FieldLabel htmlFor="credit-reason">
+                    Raison
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     id="credit-reason"
                     placeholder={ex("Porte non installée")}
@@ -314,7 +321,10 @@ function CreditSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={Boolean(fieldState.error)}>
-                  <FieldLabel htmlFor="credit-date">Date</FieldLabel>
+                  <FieldLabel htmlFor="credit-date">
+                    Date
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input id="credit-date" type="date" aria-invalid={Boolean(fieldState.error)} {...field} />
                   {fieldState.error && <FieldError errors={[fieldState.error]} />}
                 </Field>

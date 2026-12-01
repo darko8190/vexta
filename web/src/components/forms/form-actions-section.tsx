@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -191,7 +192,10 @@ export function FormActionsSection({
                   {row.kind === "EnvoyerCourriel" && (
                     <>
                       <Field>
-                        <FieldLabel htmlFor={`recipients-${row.key}`}>Destinataires</FieldLabel>
+                        <FieldLabel htmlFor={`recipients-${row.key}`}>
+                          Destinataires
+                          <RequiredMark />
+                        </FieldLabel>
                         <Input
                           id={`recipients-${row.key}`}
                           value={row.recipients ?? ""}

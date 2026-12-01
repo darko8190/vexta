@@ -295,16 +295,21 @@ public class PublicFormsController(
 
             foreach (var (fieldId, fresh) in described)
             {
+                var filed = $"Ajouté par le formulaire « {context.Title} » le {BusinessDay.Today:yyyy-MM-dd}.";
                 var asset = new ClientAsset
                 {
                     TenantId = context.TenantId,
                     ClientId = client.Id,
+                    AssetTypeId = await ClientFiles.AssetTypeAsync(db, context.TenantId, fresh.TypeName, ct),
                     Label = fresh.Label!.Trim(),
                     Make = Clean(fresh.Make),
                     Model = Clean(fresh.Model),
                     Year = fresh.Year,
                     SerialNumber = Clean(fresh.SerialNumber),
-                    Notes = $"Ajouté par le formulaire « {context.Title} » le {BusinessDay.Today:yyyy-MM-dd}."
+                    Reference = Clean(fresh.Reference),
+                    Usage = fresh.Usage,
+                    UsageUnit = fresh.Usage is null ? null : Clean(fresh.UsageUnit),
+                    Notes = fresh.NotesText() is { } notes ? $"{notes}\n{filed}" : filed
                 };
                 db.ClientAssets.Add(asset);
                 assets[fieldId] = asset;
@@ -397,10 +402,34 @@ public class PublicFormsController(
     }
 
     /// <summary>
+    /// Whether the address typed on a quote request has assets on file at the company, so the page
+    /// offers a code only when there is something to find. Says nothing of what they are: the list
+    /// itself still waits for the code.
+    /// </summary>
+    [HttpPost("~/api/public/formulaires/{formId:guid}/actifs/connus")]
+    public async Task<ActionResult<AssetLookupDto>> HasAssets(
+        Guid formId, AssetCodeRequest request, CancellationToken ct)
+    {
+        var shared = await PublicFormGate.ResolveSharedAsync(db, formId, ct);
+        if (shared is null || shared.Form.Kind != FormKind.Soumission) return NotFound();
+
+        var email = request.Email?.Trim() ?? "";
+        if (!System.Net.Mail.MailAddress.TryCreate(email, out _) || email.Length > 254)
+            return Ok(new AssetLookupDto(false));
+
+        if (!assetCode.LookupAllowed(HttpContext.Connection.RemoteIpAddress?.ToString()))
+            return StatusCode(StatusCodes.Status429TooManyRequests,
+                new { message = "Plusieurs courriels ont déjà été vérifiés. Réessayez dans une heure." });
+
+        var client = await FormInvitation.ClientForAsync(db, shared.Form.TenantId, email, ct);
+        var known = client is not null && await db.ClientAssets.IgnoreQueryFilters()
+            .AnyAsync(a => a.TenantId == shared.Form.TenantId && a.ClientId == client.Id && a.IsActive, ct);
+        return Ok(new AssetLookupDto(known));
+    }
+
+    /// <summary>
     /// Sends a code to the address typed on a quote request, when it belongs to one of the
     /// company's clients, so the person can pick among the assets the company keeps for them.
-    /// The answer is the same whether or not the address is known: the page must not tell a
-    /// stranger who the company's clients are.
     /// </summary>
     [HttpPost("~/api/public/formulaires/{formId:guid}/actifs/code")]
     public async Task<ActionResult<AssetCodeChallengeDto>> SendAssetCode(
@@ -553,6 +582,9 @@ public record PublicFormAnswer(Guid FieldId, string? Value);
 public record SubmitPublicFormRequest(List<PublicFormAnswer>? Answers, string? Invitation = null, string? AssetProof = null);
 
 public record AssetCodeRequest(string? Email);
+
+/// <summary>Whether an address has assets on file, before any code is sent.</summary>
+public record AssetLookupDto(bool Known);
 
 /// <summary>Kept by the page and sent back with the code.</summary>
 public record AssetCodeChallengeDto(string Challenge);

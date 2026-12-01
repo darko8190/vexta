@@ -49,7 +49,11 @@ export function useSaveTeam() {
   return useMutation({
     mutationFn: ({ id, values }: { id?: string; values: SaveTeamValues }) =>
       id ? api.put<TeamRecord>(`hr/teams/${id}`, values) : api.post<TeamRecord>("hr/teams", values),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: HR_KEY }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: HR_KEY });
+      // An employee's file lists their teams.
+      queryClient.invalidateQueries({ queryKey: ["team", "employees"] });
+    },
   });
 }
 

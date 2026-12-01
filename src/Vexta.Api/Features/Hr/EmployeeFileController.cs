@@ -189,7 +189,9 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
         {
             TenantId = tenantId,
             EmployeeId = request.EmployeeId,
-            Name = request.Name.Trim(),
+            Name = FullName(request),
+            FirstName = Clean(request.FirstName),
+            LastName = Clean(request.LastName),
             Relationship = Clean(request.Relationship),
             Phone = request.Phone.Trim(),
             AltPhone = Clean(request.AltPhone),
@@ -213,7 +215,9 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
 
         if (request.IsPrimary && !contact.IsPrimary) await ClearPrimaryContactAsync(contact.EmployeeId, id, ct);
 
-        contact.Name = request.Name.Trim();
+        contact.Name = FullName(request);
+        contact.FirstName = Clean(request.FirstName);
+        contact.LastName = Clean(request.LastName);
         contact.Relationship = Clean(request.Relationship);
         contact.Phone = request.Phone.Trim();
         contact.AltPhone = Clean(request.AltPhone);
@@ -285,7 +289,8 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
                 FileName = c.MediaAsset != null ? c.MediaAsset.FileName : null,
                 c.Note,
                 c.MoreMediaAssetIds,
-                c.PersonalCredentialId
+                c.PersonalCredentialId,
+                c.KindLabel
             })
             .ToListAsync(ct);
 
@@ -295,9 +300,21 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
             c.Id, c.EmployeeId, c.EmployeeName, c.Kind, c.Name, c.Issuer, c.Reference,
             c.IssuedOn, c.ExpiresOn, c.MediaAssetId, c.FileName, c.Note,
             c.ExpiresOn is { } on ? on.DayNumber - today.DayNumber : null,
-            c.MoreMediaAssetIds, c.PersonalCredentialId != null)).ToList();
+            c.MoreMediaAssetIds, c.PersonalCredentialId != null, c.KindLabel)).ToList();
 
         return Ok(items);
+    }
+
+    /// <summary>The types the company named itself on earlier ones, offered next to the built-in kinds.</summary>
+    [HttpGet("formations/types")]
+    public async Task<ActionResult<List<string>>> CredentialTypes(CancellationToken ct)
+    {
+        var labels = await db.EmployeeCredentials.AsNoTracking()
+            .Where(c => c.KindLabel != null)
+            .Select(c => c.KindLabel!)
+            .Distinct()
+            .ToListAsync(ct);
+        return Ok(labels.OrderBy(l => l, StringComparer.Create(new System.Globalization.CultureInfo("fr-CA"), true)).ToList());
     }
 
     [HttpPost("formations")]
@@ -312,6 +329,7 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
             TenantId = tenantId,
             EmployeeId = request.EmployeeId,
             Kind = request.Kind,
+            KindLabel = Clean(request.KindLabel),
             Name = request.Name.Trim(),
             Issuer = Clean(request.Issuer),
             Reference = Clean(request.Reference),
@@ -337,6 +355,7 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
 
         credential.EmployeeId = request.EmployeeId;
         credential.Kind = request.Kind;
+        credential.KindLabel = Clean(request.KindLabel);
         credential.Name = request.Name.Trim();
         credential.Issuer = Clean(request.Issuer);
         credential.Reference = Clean(request.Reference);
@@ -514,17 +533,32 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
     {
         if (!await db.Employees.AnyAsync(e => e.Id == employeeId, ct)) return NotFound();
 
+        var monday = MondayOf(BusinessDay.Today);
+        var sunday = monday.AddDays(6);
+
+        // One CV per person: the badge says whether there is one, not how many lines it has.
+        var holder = await db.Employees.AsNoTracking().Where(e => e.Id == employeeId)
+            .Select(e => new { e.UserId, HasKept = e.CvJson != null }).FirstAsync(ct);
+        var hasCv = holder.HasKept
+            || await db.EmployeeCvEntries.AnyAsync(c => c.EmployeeId == employeeId, ct)
+            || (holder.UserId is { } holderUser
+                && await db.PersonalProfiles.IgnoreQueryFilters().AnyAsync(p => p.UserId == holderUser, ct));
+
         return Ok(new EmployeeFileCountsDto(
             await db.EmergencyContacts.CountAsync(c => c.EmployeeId == employeeId, ct),
             await db.EmployeeAddresses.CountAsync(a => a.EmployeeId == employeeId, ct),
-            await db.EmployeeCvEntries.CountAsync(c => c.EmployeeId == employeeId, ct),
+            hasCv ? 1 : 0,
             await db.EmployeeWages.CountAsync(w => w.EmployeeId == employeeId, ct),
             await db.EmployeeCredentials.CountAsync(c => c.EmployeeId == employeeId, ct),
             // Only what is still waiting: a count that only ever grows is a count people stop
             // reading, and an answered request is history the moment it is answered.
             await db.LeaveRequests.CountAsync(l => l.EmployeeId == employeeId && l.Status == LeaveStatus.EnAttente, ct),
             await db.HourBankEntries.CountAsync(h => h.EmployeeId == employeeId, ct),
-            await db.HrDocuments.CountAsync(d => d.EmployeeId == employeeId, ct)));
+            await db.HrDocuments.CountAsync(d => d.EmployeeId == employeeId, ct),
+            await db.ScheduleShifts.CountAsync(s => s.EmployeeId == employeeId && s.Date >= monday && s.Date <= sunday, ct),
+            await db.TimesheetEntries.CountAsync(
+                x => x.EmployeeId == employeeId && x.StartDate <= sunday && x.EndDate >= monday, ct),
+            await db.ProjectExpenses.CountAsync(x => x.EmployeeId == employeeId, ct)));
     }
 
 
@@ -615,7 +649,8 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
                 FileName = c.MediaAsset != null ? c.MediaAsset.FileName : null,
                 c.Note,
                 c.MoreMediaAssetIds,
-                c.PersonalCredentialId
+                c.PersonalCredentialId,
+                c.KindLabel
             })
             .FirstAsync(ct);
 
@@ -623,7 +658,7 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
             row.Id, row.EmployeeId, row.EmployeeName, row.Kind, row.Name, row.Issuer, row.Reference,
             row.IssuedOn, row.ExpiresOn, row.MediaAssetId, row.FileName, row.Note,
             row.ExpiresOn is { } on ? on.DayNumber - today.DayNumber : null,
-            row.MoreMediaAssetIds, row.PersonalCredentialId != null);
+            row.MoreMediaAssetIds, row.PersonalCredentialId != null, row.KindLabel);
     }
 
     private static System.Linq.Expressions.Expression<Func<EmergencyContact, EmergencyContactDto>> ContactProjection() =>
@@ -637,7 +672,15 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
             c.AltPhone,
             c.Email,
             c.IsPrimary,
-            c.Note);
+            c.Note,
+            c.FirstName,
+            c.LastName);
+
+    /// <summary>The whole name: the two parts when sent, the single field otherwise.</summary>
+    private static string FullName(SaveEmergencyContactRequest r) =>
+        string.IsNullOrWhiteSpace(r.FirstName)
+            ? (r.Name ?? "").Trim()
+            : $"{r.FirstName.Trim()} {r.LastName?.Trim()}".Trim();
 
     private static EmployeeCvEntryDto ToCvDto(EmployeeCvEntry c) =>
         new(c.Id, c.Kind, c.Title, c.Organization, c.StartOn, c.EndOn, c.Description, c.SortOrder);
@@ -654,7 +697,7 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
     private static string? ValidateContact(SaveEmergencyContactRequest r)
     {
         if (r.EmployeeId == Guid.Empty) return "Choisissez l'employé à qui ce contact appartient.";
-        if (string.IsNullOrWhiteSpace(r.Name)) return "Le nom du contact est obligatoire.";
+        if (string.IsNullOrWhiteSpace(r.Name) && string.IsNullOrWhiteSpace(r.FirstName)) return "Le prénom du contact est obligatoire.";
         if (string.IsNullOrWhiteSpace(r.Phone)) return "Un contact d'urgence sans numéro ne sert à rien.";
         return null;
     }
@@ -662,6 +705,7 @@ public class EmployeeFileController(VextaDbContext db, ICurrentUserService curre
     private async Task<string?> ValidateCredentialAsync(SaveEmployeeCredentialRequest r, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(r.Name)) return "Le nom de la formation ou du permis est obligatoire.";
+        if (r.KindLabel is { } label && label.Trim().Length > 60) return "Le type ne peut pas dépasser 60 caractères.";
         if (r.IssuedOn is { } from && r.ExpiresOn is { } to && to < from)
         {
             return "L'expiration ne peut pas précéder l'émission.";

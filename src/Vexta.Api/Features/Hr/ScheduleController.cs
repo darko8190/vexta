@@ -153,7 +153,7 @@ public class ScheduleController(VextaDbContext db, ICurrentUserService currentUs
             .Where(l => l.StartDate <= end && l.EndDate >= start)
             .Where(l => l.Status == LeaveStatus.EnAttente || l.Status == LeaveStatus.Approuve)
             .OrderBy(l => l.StartDate)
-            .Select(l => new PlanningLeaveDto(l.Id, l.EmployeeId, l.Kind, l.StartDate, l.EndDate, l.Hours, l.Status, l.Note))
+            .Select(l => new PlanningLeaveDto(l.Id, l.EmployeeId, l.Kind, l.StartDate, l.EndDate, l.Hours, l.Status, l.Note, l.KindLabel))
             .ToListAsync(ct);
 
         // Every open job, with what the period plans on it — counted over the whole crew rather

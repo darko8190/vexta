@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarRange, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, List, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import {
   Sheet,
   SheetClose,
@@ -21,6 +22,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
 import { ProjectPicker } from "@/components/invoices/project-picker";
+import { PlanningCalendar } from "@/components/schedule/planning-calendar";
 import { EmployeePicker } from "@/components/team/employee-picker";
 import { useDeleteShift, useSaveShift, useScheduleQuery } from "@/hooks/use-employee-file";
 import { ApiError } from "@/lib/api";
@@ -131,19 +133,28 @@ export function ShiftSheet({
           <FieldGroup>
             {!employeeId && (
               <Field>
-                <FieldLabel htmlFor="shift-employee">Employé</FieldLabel>
+                <FieldLabel htmlFor="shift-employee">
+                  Employé
+                  <RequiredMark />
+                </FieldLabel>
                 <EmployeePicker id="shift-employee" value={owner} onChange={setOwner} />
               </Field>
             )}
 
             <Field>
-              <FieldLabel htmlFor="shift-date">Date</FieldLabel>
+              <FieldLabel htmlFor="shift-date">
+                Date
+                <RequiredMark />
+              </FieldLabel>
               <Input id="shift-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
             </Field>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="shift-start">Début</FieldLabel>
+                <FieldLabel htmlFor="shift-start">
+                  Début
+                  <RequiredMark />
+                </FieldLabel>
                 <Input
                   id="shift-start"
                   type="time"
@@ -152,7 +163,10 @@ export function ShiftSheet({
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="shift-end">Fin</FieldLabel>
+                <FieldLabel htmlFor="shift-end">
+                  Fin
+                  <RequiredMark />
+                </FieldLabel>
                 <Input
                   id="shift-end"
                   type="time"
@@ -370,6 +384,62 @@ export function ScheduleSection({ employeeId, canEdit }: { employeeId?: string; 
         open={sheetOpen}
         onOpenChange={setSheetOpen}
       />
+    </div>
+  );
+}
+
+/**
+ * One employee's schedule on their file: the calendar of Tâches et horaire narrowed to them —
+ * drag a shift, stretch it, copy and paste it, and see their approved leave on it — or the plain
+ * week list.
+ */
+export function EmployeeScheduleSection({ employeeId, canEdit }: { employeeId: string; canEdit: boolean }) {
+  const [mode, setMode] = useState<"calendrier" | "liste">("calendrier");
+
+  const toggle = (
+    <div className="inline-flex rounded-lg border border-border p-0.5" role="group" aria-label="Affichage de l'horaire">
+      <Button
+        size="sm"
+        variant={mode === "calendrier" ? "secondary" : "ghost"}
+        aria-pressed={mode === "calendrier"}
+        onClick={() => setMode("calendrier")}
+      >
+        <CalendarDays />
+        Calendrier
+      </Button>
+      <Button
+        size="sm"
+        variant={mode === "liste" ? "secondary" : "ghost"}
+        aria-pressed={mode === "liste"}
+        onClick={() => setMode("liste")}
+      >
+        <List />
+        Liste
+      </Button>
+    </div>
+  );
+
+  if (mode === "liste") {
+    return (
+      <div className="space-y-3">
+        <div className="flex justify-end">{toggle}</div>
+        <ScheduleSection employeeId={employeeId} canEdit={canEdit} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-foreground">Horaire</h2>
+          <p className="text-sm text-muted-foreground">
+            Glissez un quart pour le déplacer, étirez-le pour changer ses heures. Les congés approuvés y paraissent.
+          </p>
+        </div>
+        {toggle}
+      </div>
+      <PlanningCalendar employeeId={employeeId} canEdit={canEdit} />
     </div>
   );
 }

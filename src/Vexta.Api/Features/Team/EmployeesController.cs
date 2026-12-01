@@ -92,6 +92,7 @@ public class EmployeesController(
             Email = email,
             JobTitle = Clean(request.JobTitle),
             Phone = Clean(request.Phone),
+            BirthDate = request.BirthDate,
             Role = role,
             IsActive = request.IsActive ?? true
         };
@@ -157,6 +158,7 @@ public class EmployeesController(
         employee.IsActive = request.IsActive ?? employee.IsActive;
         employee.JobTitle = Clean(request.JobTitle);
         employee.Phone = Clean(request.Phone);
+        employee.BirthDate = request.BirthDate;
         employee.Role = resolved.Role;
         employee.TenantRoleId = resolved.TenantRoleId;
         employee.UpdatedAt = DateTimeOffset.UtcNow;
@@ -323,7 +325,8 @@ public class EmployeesController(
             e.UserId is { } ownerId && owners.Contains(ownerId),
             e.CreatedAt,
             e.IsActive,
-            e.TenantRoleId);
+            e.TenantRoleId,
+            e.BirthDate);
     }
 
     /// <summary>The role to sign the person in with: the company role's base when one is chosen.</summary>
@@ -353,6 +356,8 @@ public class EmployeesController(
         if (!r.Email.Contains('@') || !r.Email.Contains('.')) return "Entrez un courriel valide.";
         if (r.JobTitle is { Length: > 100 }) return "Le titre ne peut pas dépasser 100 caractères.";
         if (r.Phone is { Length: > 40 }) return "Le téléphone ne peut pas dépasser 40 caractères.";
+        if (r.BirthDate is { } born && (born.Year < 1900 || born > BusinessDay.Today))
+            return "La date de naissance n'est pas valide.";
 
         // SuperAdmin and Client both exist in the enum and neither is a company's to hand out:
         // one is the platform's, the other is granted by giving a customer their own files.

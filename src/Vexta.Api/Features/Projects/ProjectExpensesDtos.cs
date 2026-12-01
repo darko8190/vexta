@@ -55,7 +55,8 @@ public record ExpensePhotoDto(
 /// </summary>
 public record ProjectExpenseDto(
     Guid Id,
-    Guid ProjectId,
+    /// <summary>Null for an employee's own expense that belongs to no project.</summary>
+    Guid? ProjectId,
     string Name,
     string? Description,
     Guid ExpenseTypeId,
@@ -75,7 +76,10 @@ public record ProjectExpenseDto(
     ExpenseStatus Status = ExpenseStatus.AApprouver,
     int ProjectNumber = 0,
     string? ClientName = null,
-    bool IsBillable = true);
+    bool IsBillable = true,
+    /// <summary>Who is to be paid back for it, when somebody paid it themselves.</summary>
+    Guid? EmployeeId = null,
+    string? EmployeeName = null);
 
 public record SetExpenseStatusRequest(ExpenseStatus Status);
 
@@ -97,4 +101,14 @@ public record SaveProjectExpenseRequest(
     /// <summary>Optional: the task this expense was incurred for.</summary>
     Guid? ProjectTaskId = null,
     /// <summary>Charged to the project. Null keeps what it was (true for a new one).</summary>
-    bool? IsBillable = null);
+    bool? IsBillable = null,
+    /// <summary>
+    /// Only from an employee's file: the project, which may be none. Ignored on a project's
+    /// own tab, where the project is the one in the address.
+    /// </summary>
+    Guid? ProjectId = null,
+    /// <summary>
+    /// Only from the company-wide list: who paid it and is to be paid back, or nobody. On an
+    /// employee's file the employee is the one in the address.
+    /// </summary>
+    Guid? EmployeeId = null);

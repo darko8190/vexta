@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -178,7 +179,10 @@ export function BillingSettingsCard() {
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="billing-gst-rate">Taux de TPS (%)</FieldLabel>
+                    <FieldLabel htmlFor="billing-gst-rate">
+                      Taux de TPS (%)
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="billing-gst-rate" type="number" step="0.001" min="0" max="100" aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -189,7 +193,10 @@ export function BillingSettingsCard() {
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="billing-qst-rate">Taux de TVQ (%)</FieldLabel>
+                    <FieldLabel htmlFor="billing-qst-rate">
+                      Taux de TVQ (%)
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="billing-qst-rate" type="number" step="0.001" min="0" max="100" aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -203,7 +210,10 @@ export function BillingSettingsCard() {
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="billing-prefix">Préfixe</FieldLabel>
+                    <FieldLabel htmlFor="billing-prefix">
+                      Préfixe
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="billing-prefix" placeholder={ex("F")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -214,7 +224,10 @@ export function BillingSettingsCard() {
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="billing-next">Prochain numéro</FieldLabel>
+                    <FieldLabel htmlFor="billing-next">
+                      Prochain numéro
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="billing-next" type="number" min="1" step="1" aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -225,7 +238,10 @@ export function BillingSettingsCard() {
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="billing-terms-days">Délai (jours)</FieldLabel>
+                    <FieldLabel htmlFor="billing-terms-days">
+                      Délai (jours)
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input {...field} id="billing-terms-days" type="number" min="0" max="365" step="1" aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -238,7 +254,10 @@ export function BillingSettingsCard() {
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="billing-currency">Devise</FieldLabel>
+                    <FieldLabel htmlFor="billing-currency">
+                      Devise
+                      <RequiredMark />
+                    </FieldLabel>
                     <Input
                       {...field}
                       id="billing-currency"

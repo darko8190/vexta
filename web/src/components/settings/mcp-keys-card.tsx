@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
@@ -174,7 +175,10 @@ export function McpKeysCard() {
           ) : (
             <div className="space-y-4">
               <Field>
-                <FieldLabel htmlFor="mcp-key-name">Nom</FieldLabel>
+                <FieldLabel htmlFor="mcp-key-name">
+                  Nom
+                  <RequiredMark />
+                </FieldLabel>
                 <Input
                   id="mcp-key-name"
                   value={name}

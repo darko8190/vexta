@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyRound, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -8,10 +8,10 @@ import { Input } from "@/components/ui/input";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { AssetKindFields, EMPTY_ASSET_DRAFT, assetDraftPayload, type AssetDraft } from "@/components/assets/asset-kind-fields";
 import { AnswerField } from "@/components/forms/fill-form-sheet";
 import type { usePublicFormFill } from "@/components/public/use-public-form";
 import { useAuth } from "@/lib/auth-context";
-import { ex } from "@/lib/placeholders";
 import { visibleFields } from "@/lib/request-subject";
 import type { FormField } from "@/lib/types";
 
@@ -55,44 +55,11 @@ export function PublicFormQuestions({ fill }: { fill: Fill }) {
   );
 }
 
-/** What somebody types to describe an asset that is not in a list. Sent as JSON in the answer. */
-interface Described {
-  label: string;
-  make: string;
-  model: string;
-  year: string;
-  serialNumber: string;
-}
-
 const NONE = "__aucun__";
 const DESCRIBE = "__nouveau__";
-const BLANK: Described = { label: "", make: "", model: "", year: "", serialNumber: "" };
 
-function readDescribed(value: string): Described | null {
-  if (!value.trimStart().startsWith("{")) return null;
-  try {
-    const parsed = JSON.parse(value) as Partial<Record<keyof Described, string | number | null>>;
-    return {
-      label: String(parsed.label ?? ""),
-      make: String(parsed.make ?? ""),
-      model: String(parsed.model ?? ""),
-      year: parsed.year == null ? "" : String(parsed.year),
-      serialNumber: String(parsed.serialNumber ?? ""),
-    };
-  } catch {
-    return { ...BLANK };
-  }
-}
-
-function writeDescribed(described: Described): string {
-  const year = Number.parseInt(described.year, 10);
-  return JSON.stringify({
-    label: described.label,
-    make: described.make || null,
-    model: described.model || null,
-    year: Number.isFinite(year) ? year : null,
-    serialNumber: described.serialNumber || null,
-  });
+function isDescribed(value: string) {
+  return value.trimStart().startsWith("{");
 }
 
 /**
@@ -116,6 +83,8 @@ function PublicAssetQuestion({
   email: string;
 }) {
   const { user } = useAuth();
+  const [draft, setDraft] = useState<AssetDraft>(EMPTY_ASSET_DRAFT);
+  const [known, setKnown] = useState<{ email: string; value: boolean } | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -123,8 +92,27 @@ function PublicAssetQuestion({
 
   const id = `answer-${field.id}`;
   const assets = fill.assets ?? [];
-  const described = readDescribed(value);
-  const canFind = !user && !fill.assetsByCode && assets.length === 0;
+  const described = isDescribed(value);
+  const looking = !user && !fill.assetsByCode && assets.length === 0;
+  const { lookupAssets } = fill;
+
+  // Whether the address typed has anything on file: a code is offered only when there is
+  // something to find. Waits for a pause in the typing.
+  useEffect(() => {
+    if (!looking || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void lookupAssets(email).then((result) => {
+        if (!cancelled) setKnown({ email, value: result });
+      });
+    }, 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [email, looking, lookupAssets]);
+
+  const canFind = looking && known?.email === email && known.value;
 
   async function sendCode() {
     setBusy(true);
@@ -147,13 +135,18 @@ function PublicAssetQuestion({
     }
   }
 
-  function describe(change: Partial<Described>) {
-    onChange(writeDescribed({ ...(described ?? BLANK), ...change }));
+  function describe(next: AssetDraft) {
+    setDraft(next);
+    onChange(JSON.stringify(assetDraftPayload(next)));
+  }
+
+  function startDescribing() {
+    describe(EMPTY_ASSET_DRAFT);
   }
 
   return (
     <Field>
-      <FieldLabel htmlFor={described ? `${id}-label` : id}>
+      <FieldLabel htmlFor={described ? `${id}-kind` : id}>
         {field.label}
         {field.isRequired && <RequiredMark />}
       </FieldLabel>
@@ -167,52 +160,13 @@ function PublicAssetQuestion({
               Annuler
             </Button>
           </div>
-          <Field>
-            <FieldLabel htmlFor={`${id}-label`}>
-              Nom de l&apos;actif
-              <RequiredMark />
-            </FieldLabel>
-            <Input
-              id={`${id}-label`}
-              value={described.label}
-              onChange={(event) => describe({ label: event.target.value })}
-              placeholder={ex("Camionnette, chalet, thermopompe")}
-            />
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor={`${id}-make`}>Marque</FieldLabel>
-              <Input id={`${id}-make`} value={described.make} onChange={(event) => describe({ make: event.target.value })} />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-model`}>Modèle</FieldLabel>
-              <Input id={`${id}-model`} value={described.model} onChange={(event) => describe({ model: event.target.value })} />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-year`}>Année</FieldLabel>
-              <Input
-                id={`${id}-year`}
-                type="number"
-                inputMode="numeric"
-                value={described.year}
-                onChange={(event) => describe({ year: event.target.value })}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-serial`}>Numéro de série</FieldLabel>
-              <Input
-                id={`${id}-serial`}
-                value={described.serialNumber}
-                onChange={(event) => describe({ serialNumber: event.target.value })}
-              />
-            </Field>
-          </div>
+          <AssetKindFields value={draft} onChange={describe} idPrefix={id} />
         </div>
       ) : assets.length > 0 ? (
         <Select
           value={value || NONE}
           onValueChange={(next) =>
-            onChange(next === DESCRIBE ? writeDescribed(BLANK) : !next || next === NONE ? "" : next)
+            next === DESCRIBE ? startDescribing() : onChange(!next || next === NONE ? "" : next)
           }
         >
           <SelectTrigger id={id} className="w-full">
@@ -241,7 +195,7 @@ function PublicAssetQuestion({
           {canFind && (
             <div className="space-y-2 rounded-lg border border-border p-3">
               <p className="text-sm text-muted-foreground">
-                L&apos;entreprise a peut-être déjà vos actifs à votre courriel. Recevez un code pour les retrouver.
+                L&apos;entreprise a déjà des actifs à votre courriel. Recevez un code pour les retrouver.
               </p>
               {fill.codeSent ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -269,13 +223,12 @@ function PublicAssetQuestion({
                   Recevoir un code par courriel
                 </Button>
               )}
-              {!email && <FieldDescription>Inscrivez d&apos;abord votre courriel plus haut.</FieldDescription>}
               {notice && <FieldDescription>{notice}</FieldDescription>}
               {problem && <p className="text-sm text-destructive">{problem}</p>}
             </div>
           )}
 
-          <Button type="button" variant="outline" onClick={() => onChange(writeDescribed(BLANK))}>
+          <Button type="button" variant="outline" onClick={startDescribing}>
             <Plus />
             Décrire un actif
           </Button>

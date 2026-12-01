@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import {
   Sheet,
   SheetClose,
@@ -91,12 +92,18 @@ function MovementSheet({
         <div className="flex-1 overflow-y-auto px-4">
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="bank-date">Date</FieldLabel>
+              <FieldLabel htmlFor="bank-date">
+                Date
+                <RequiredMark />
+              </FieldLabel>
               <Input id="bank-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="bank-hours">Heures</FieldLabel>
+              <FieldLabel htmlFor="bank-hours">
+                Heures
+                <RequiredMark />
+              </FieldLabel>
               <Input
                 id="bank-hours"
                 inputMode="decimal"
@@ -110,7 +117,10 @@ function MovementSheet({
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="bank-reason">Raison</FieldLabel>
+              <FieldLabel htmlFor="bank-reason">
+                Raison
+                <RequiredMark />
+              </FieldLabel>
               <Input
                 id="bank-reason"
                 value={reason}

@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
@@ -173,7 +174,10 @@ function RoleDialog({
         </DialogHeader>
         <div className="-mx-4 flex-1 space-y-5 overflow-y-auto px-4">
           <Field>
-            <FieldLabel htmlFor="role-name">Nom</FieldLabel>
+            <FieldLabel htmlFor="role-name">
+              Nom
+              <RequiredMark />
+            </FieldLabel>
             <Input id="role-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={ex("Contremaître")} maxLength={80} />
           </Field>
 

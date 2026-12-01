@@ -8,6 +8,7 @@ import { BookOpen, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -165,7 +166,10 @@ export function CatalogPriceList({
           )}
           {way !== "Ramassage" && (
             <Field>
-              <FieldLabel htmlFor="catalog-address">Adresse de livraison</FieldLabel>
+              <FieldLabel htmlFor="catalog-address">
+                Adresse de livraison
+                <RequiredMark />
+              </FieldLabel>
               <Textarea id="catalog-address" rows={2} value={address} onChange={(event) => setAddress(event.target.value)} />
             </Field>
           )}

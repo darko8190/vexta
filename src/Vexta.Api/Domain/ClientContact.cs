@@ -22,6 +22,13 @@ public class ClientContact : IInvitable
     public string? Phone { get; set; }
     public string? Notes { get; set; }
 
+    /// <summary>
+    /// The contact is itself one of the company's clients: the person or business on file. The
+    /// link runs both ways — that client's own Contacts show the one that lists them.
+    /// </summary>
+    public Guid? LinkedClientId { get; set; }
+    public Client? LinkedClient { get; set; }
+
     /// <summary>The sign-in account of this contact, or null when they are only on file.</summary>
     public Guid? UserId { get; set; }
     public ApplicationUser? User { get; set; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { LeaveSheet } from "@/components/hr/employee/leaves-section";
 import { matchesSearch } from "@/lib/search-text";
 
 import { useEffect, useMemo, useState } from "react";
@@ -229,6 +230,7 @@ export function PlanningCalendar({
     { shift?: ScheduleShift; employeeId?: string; projectId?: string; date: string } | null
   >(null);
   const [leaveOpen, setLeaveOpen] = useState<PlanningLeave | null>(null);
+  const [leaveEditing, setLeaveEditing] = useState<PlanningLeave | null>(null);
   const [resizing, setResizing] = useState<{ id: string; end: number } | null>(null);
 
   const [start, end] = boundsOf(period, anchor);
@@ -286,7 +288,7 @@ export function PlanningCalendar({
       if (leave) {
         problems.set(
           shift.id,
-          `${leave.status === "Approuve" ? "En congé" : "Congé demandé"} ce jour-là (${leaveKindLabels[leave.kind]}).`,
+          `${leave.status === "Approuve" ? "En congé" : "Congé demandé"} ce jour-là (${(leave.kindLabel ?? leaveKindLabels[leave.kind])}).`,
         );
       }
     }
@@ -455,7 +457,7 @@ export function PlanningCalendar({
       if (element && (element.closest("input, textarea, select, [contenteditable=true]") || element.closest("[role=dialog]"))) {
         return;
       }
-      if (sheet || leaveOpen) return;
+      if (sheet || leaveOpen || leaveEditing) return;
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       if (mod && key === "c") {
@@ -667,9 +669,9 @@ export function PlanningCalendar({
             ? "border-dashed border-amber-500/60 bg-[repeating-linear-gradient(135deg,transparent,transparent_4px,rgb(245_158_11/0.12)_4px,rgb(245_158_11/0.12)_8px)] text-amber-800 dark:text-amber-300"
             : "border-border bg-muted text-muted-foreground",
         )}
-        title={`${leaveKindLabels[leave.kind]}${pending ? " · en attente" : " · approuvé"}${leave.hours != null ? ` · ${hoursFormat(leave.hours)}` : ""}`}
+        title={`${(leave.kindLabel ?? leaveKindLabels[leave.kind])}${pending ? " · en attente" : " · approuvé"}${leave.hours != null ? ` · ${hoursFormat(leave.hours)}` : ""}`}
       >
-        {leaveKindLabels[leave.kind]}
+        {(leave.kindLabel ?? leaveKindLabels[leave.kind])}
         {pending && " (demande)"}
       </button>
     );
@@ -1101,6 +1103,8 @@ export function PlanningCalendar({
       {/* Filters and the actions on many shifts at once. */}
       {canEdit && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
+          {/* One person's calendar (an employee's file) has no crew to narrow. */}
+          {!employeeId && (
           <Select value={teamId || "toutes"} onValueChange={(value) => setTeamId(!value || value === "toutes" ? "" : String(value))}>
             <SelectTrigger className="w-48" aria-label="Équipe">
               <SelectValue>
@@ -1116,7 +1120,8 @@ export function PlanningCalendar({
               ))}
             </SelectContent>
           </Select>
-          <EmployeeMultiSelect value={employeeIds} onChange={setEmployeeIds} />
+          )}
+          {!employeeId && <EmployeeMultiSelect value={employeeIds} onChange={setEmployeeIds} />}
           <Select
             value={projectFilter || "tous"}
             onValueChange={(value) => setProjectFilter(!value || value === "tous" ? "" : String(value))}
@@ -1218,10 +1223,27 @@ export function PlanningCalendar({
         />
       )}
 
+      {leaveEditing && (
+        <LeaveSheet
+          key={leaveEditing.id}
+          asDialog
+          open
+          onOpenChange={(open) => !open && setLeaveEditing(null)}
+          leave={{
+            ...leaveEditing,
+            employeeName: employees.find((employee) => employee.id === leaveEditing.employeeId)?.name ?? "",
+            decidedAt: null,
+            decisionNote: null,
+            days: 0,
+            createdAt: "",
+          }}
+        />
+      )}
+
       <Dialog open={Boolean(leaveOpen)} onOpenChange={(open) => !open && setLeaveOpen(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{leaveOpen ? leaveKindLabels[leaveOpen.kind] : ""}</DialogTitle>
+            <DialogTitle>{leaveOpen ? (leaveOpen.kindLabel ?? leaveKindLabels[leaveOpen.kind]) : ""}</DialogTitle>
             <DialogDescription>
               {leaveOpen &&
                 `${employees.find((employee) => employee.id === leaveOpen.employeeId)?.name ?? ""} · du ${formatDateOnly(leaveOpen.startDate)} au ${formatDateOnly(leaveOpen.endDate)}${leaveOpen.hours != null ? ` · ${hoursFormat(leaveOpen.hours)}` : ""}`}
@@ -1237,6 +1259,17 @@ export function PlanningCalendar({
             <Button variant="outline" onClick={() => setLeaveOpen(null)}>
               Fermer
             </Button>
+            {canEdit && leaveOpen && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setLeaveEditing(leaveOpen);
+                  setLeaveOpen(null);
+                }}
+              >
+                Modifier
+              </Button>
+            )}
             {canEdit && leaveOpen?.status === "EnAttente" && (
               <>
                 <Button

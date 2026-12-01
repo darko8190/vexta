@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, ClipboardPen, MessageSquare, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -198,12 +199,14 @@ function QuoteAnswer() {
               <Field>
                 <FieldLabel htmlFor="answer-name">
                   {answer === "approuver" ? "Votre nom complet (signature)" : "Votre nom"}
+                  {answer === "approuver" && <RequiredMark />}
                 </FieldLabel>
                 <Input id="answer-name" value={name} maxLength={200} onChange={(event) => setName(event.target.value)} />
               </Field>
               <Field>
                 <FieldLabel htmlFor="answer-note">
                   {answer === "modifier" ? "Ce que vous aimeriez changer" : "Un message (facultatif)"}
+                  {answer === "modifier" && <RequiredMark />}
                 </FieldLabel>
                 <Textarea id="answer-note" rows={3} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />
               </Field>

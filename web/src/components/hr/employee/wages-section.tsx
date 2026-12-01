@@ -7,7 +7,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RequiredMark } from "@/components/ui/required-mark";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Sheet,
   SheetClose,
@@ -50,10 +59,8 @@ function WageSheet({
   const [note, setNote] = useState("");
   // A classement: the company's scales from Paramètres, one step chosen.
   const { data: classifications } = useWageClassificationsQuery(open);
-  const [classificationId, setClassificationId] = useState<string | null>(null);
   const [stepId, setStepId] = useState<string | null>(null);
-  const classification = classifications?.find((item) => item.id === classificationId);
-  const step = classification?.steps.find((item) => item.id === stepId);
+  const step = classifications?.flatMap((item) => item.steps).find((item) => item.id === stepId);
 
   async function onSubmit() {
     const value = amount.trim() ? Number(amount.replace(",", ".")) : 0;
@@ -101,7 +108,10 @@ function WageSheet({
         <div className="flex-1 overflow-y-auto px-4">
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="wage-effective">En vigueur le</FieldLabel>
+              <FieldLabel htmlFor="wage-effective">
+                En vigueur le
+                <RequiredMark />
+              </FieldLabel>
               <Input
                 id="wage-effective"
                 type="date"
@@ -130,61 +140,45 @@ function WageSheet({
             </Field>
 
             {kind === "Classement" && (
-              <>
-                <Field>
-                  <FieldLabel htmlFor="wage-classification">Classement</FieldLabel>
-                  <Select
-                    value={classificationId}
-                    onValueChange={(value) => {
-                      setClassificationId(value as string | null);
-                      setStepId(null);
-                    }}
-                  >
-                    <SelectTrigger id="wage-classification" className="w-full">
-                      <SelectValue placeholder="Choisir un classement">
-                        {(value: string | null) =>
-                          classifications?.find((item) => item.id === value)?.name ?? "Choisir un classement"
-                        }
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(classifications ?? []).map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          {item.name}
-                        </SelectItem>
+              <Field>
+                <FieldLabel htmlFor="wage-step">
+                  Échelon
+                  <RequiredMark />
+                </FieldLabel>
+                <Select value={stepId} onValueChange={(value) => setStepId(value as string | null)}>
+                  <SelectTrigger id="wage-step" className="w-full">
+                    <SelectValue placeholder="Choisir un échelon">
+                      {(value: string | null) => {
+                        const owner = classifications?.find((item) => item.steps.some((candidate) => candidate.id === value));
+                        const found = owner?.steps.find((item) => item.id === value);
+                        return found
+                          ? `${owner!.name} · ${found.name}${found.wage != null ? ` — ${formatAmount(found.wage)} / h` : ""}`
+                          : "Choisir un échelon";
+                      }}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(classifications ?? [])
+                      .filter((item) => item.steps.length > 0)
+                      .map((item) => (
+                        <SelectGroup key={item.id}>
+                          <SelectLabel>{item.name}</SelectLabel>
+                          {item.steps.map((candidate) => (
+                            <SelectItem key={candidate.id} value={candidate.id}>
+                              {candidate.name}
+                              {candidate.wage != null ? ` — ${formatAmount(candidate.wage)} / h` : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
                       ))}
-                    </SelectContent>
-                  </Select>
-                  {classifications && classifications.length === 0 && (
-                    <FieldDescription>
-                      Aucun classement : créez-en dans Paramètres › Taux › Classements.
-                    </FieldDescription>
-                  )}
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="wage-step">Échelon</FieldLabel>
-                  <Select value={stepId} onValueChange={(value) => setStepId(value as string | null)} disabled={!classification}>
-                    <SelectTrigger id="wage-step" className="w-full">
-                      <SelectValue placeholder="Choisir un échelon">
-                        {(value: string | null) => {
-                          const found = classification?.steps.find((item) => item.id === value);
-                          return found
-                            ? `${found.name}${found.wage != null ? ` — ${formatAmount(found.wage)} / h` : ""}`
-                            : "Choisir un échelon";
-                        }}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(classification?.steps ?? []).map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          {item.name}
-                          {item.wage != null ? ` — ${formatAmount(item.wage)} / h` : ""}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              </>
+                  </SelectContent>
+                </Select>
+                {classifications && classifications.every((item) => item.steps.length === 0) && (
+                  <FieldDescription>
+                    Aucun échelon : créez vos classements dans Paramètres › Taux › Classements.
+                  </FieldDescription>
+                )}
+              </Field>
             )}
 
             <Field>
@@ -194,6 +188,7 @@ function WageSheet({
                   : kind === "Classement"
                     ? "Montant par heure (optionnel)"
                     : "Montant par heure"}
+                {kind !== "Classement" && <RequiredMark />}
               </FieldLabel>
               <Input
                 id="wage-amount"

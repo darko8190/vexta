@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
@@ -17,6 +18,15 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,33 +37,65 @@ import {
   useCancelLeave,
   useCreateLeave,
   useDecideLeave,
+  useLeaveReasonsQuery,
   useLeavesQuery,
+  useUpdateLeave,
 } from "@/hooks/use-employee-file";
 import { ApiError } from "@/lib/api";
 import { formatDateOnly, todayIso } from "@/lib/dates";
 import { leaveKindLabels, leaveStatusBadgeVariant, leaveStatusLabels } from "@/lib/labels";
 import { ex } from "@/lib/placeholders";
-import type { LeaveKind } from "@/lib/types";
+import type { LeaveKind, LeaveRequest } from "@/lib/types";
 
 const kinds = Object.keys(leaveKindLabels) as LeaveKind[];
+
+/** The motif select's value: a built-in kind, or « motif:<name> » for one the company named. */
+const OWN = "motif:";
 
 export function LeaveSheet({
   employeeId,
   open,
   onOpenChange,
+  leave,
+  asDialog = false,
 }: {
   employeeId?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** An existing request, opened to read and change it. */
+  leave?: LeaveRequest;
+  /** A window over the page rather than a side sheet: opened from a schedule. */
+  asDialog?: boolean;
 }) {
   const create = useCreateLeave();
+  const update = useUpdateLeave();
+  const { data: ownReasons } = useLeaveReasonsQuery(open);
 
-  const [owner, setOwner] = useState(employeeId ?? "");
-  const [kind, setKind] = useState<LeaveKind>("Vacances");
-  const [startDate, setStartDate] = useState(todayIso());
-  const [endDate, setEndDate] = useState(todayIso());
-  const [hoursText, setHoursText] = useState("");
-  const [note, setNote] = useState("");
+  const [owner, setOwner] = useState(leave?.employeeId ?? employeeId ?? "");
+  const [motif, setMotif] = useState<string>(leave?.kindLabel ? `${OWN}${leave.kindLabel}` : (leave?.kind ?? "Vacances"));
+  const [adding, setAdding] = useState(false);
+  const [newReason, setNewReason] = useState("");
+  const [startDate, setStartDate] = useState(leave?.startDate ?? todayIso());
+  const [endDate, setEndDate] = useState(leave?.endDate ?? todayIso());
+  const [hoursText, setHoursText] = useState(leave?.hours != null ? String(leave.hours).replace(".", ",") : "");
+  const [note, setNote] = useState(leave?.note ?? "");
+
+  const kind: LeaveKind = motif.startsWith(OWN) ? "Autre" : (motif as LeaveKind);
+  const kindLabel = motif.startsWith(OWN) ? motif.slice(OWN.length) : null;
+  const reasons = Array.from(new Set([...(ownReasons ?? []), ...(kindLabel ? [kindLabel] : [])]));
+  const pending = create.isPending || update.isPending;
+
+  function addReason() {
+    const name = newReason.trim();
+    if (!name) return;
+    if (name.length > 60) {
+      toast.error("Le motif ne peut pas dépasser 60 caractères.");
+      return;
+    }
+    setMotif(`${OWN}${name}`);
+    setNewReason("");
+    setAdding(false);
+  }
 
   async function onSubmit() {
     if (!employeeId && !owner) {
@@ -71,55 +113,119 @@ export function LeaveSheet({
       return;
     }
 
+    const values = {
+      employeeId: leave?.employeeId ?? employeeId ?? owner,
+      kind,
+      kindLabel,
+      startDate,
+      endDate,
+      hours: parsed,
+      note: note.trim() || null,
+    };
     try {
-      await create.mutateAsync({
-        employeeId: employeeId ?? owner,
-        kind,
-        startDate,
-        endDate,
-        hours: parsed,
-        note: note.trim() || null,
-      });
-      toast.success("Demande déposée.");
+      if (leave) {
+        await update.mutateAsync({ id: leave.id, values });
+        toast.success("Demande enregistrée.");
+      } else {
+        await create.mutateAsync(values);
+        toast.success("Demande déposée.");
+      }
       onOpenChange(false);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Impossible de déposer cette demande.");
+      toast.error(error instanceof ApiError ? error.message : "Impossible d'enregistrer cette demande.");
     }
   }
 
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle>Nouvelle demande de congé</SheetTitle>
-          <SheetDescription>
-            Elle part en attente. Quelqu&apos;un de l&apos;entreprise l&apos;approuve ou la refuse.
-          </SheetDescription>
-        </SheetHeader>
+  const Root = asDialog ? Dialog : Sheet;
+  const Content = asDialog ? DialogContent : SheetContent;
+  const Header = asDialog ? DialogHeader : SheetHeader;
+  const Title = asDialog ? DialogTitle : SheetTitle;
+  const Description = asDialog ? DialogDescription : SheetDescription;
+  const Footer = asDialog ? DialogFooter : SheetFooter;
+  const Close = asDialog ? DialogClose : SheetClose;
 
-        <div className="flex-1 overflow-y-auto px-4">
+  return (
+    <Root open={open} onOpenChange={onOpenChange}>
+      <Content className={asDialog ? "max-h-[90vh] overflow-y-auto sm:max-w-lg" : "sm:max-w-md"}>
+        <Header>
+          <Title>{leave ? `Congé de ${leave.employeeName}` : "Nouvelle demande de congé"}</Title>
+          <Description>
+            {leave
+              ? `${leaveStatusLabels[leave.status]}${leave.decisionNote ? ` — ${leave.decisionNote}` : ""}. Les changements s'appliquent tels quels.`
+              : "Elle part en attente. Quelqu'un de l'entreprise l'approuve ou la refuse."}
+          </Description>
+        </Header>
+
+        <div className={asDialog ? "" : "flex-1 overflow-y-auto px-4"}>
           <FieldGroup>
-            {!employeeId && (
+            {!employeeId && !leave && (
               <Field>
-                <FieldLabel htmlFor="leave-employee">Employé</FieldLabel>
+                <FieldLabel htmlFor="leave-employee">
+                  Employé
+                  <RequiredMark />
+                </FieldLabel>
                 <EmployeePicker id="leave-employee" value={owner} onChange={setOwner} />
               </Field>
             )}
 
             <Field>
-              <FieldLabel htmlFor="leave-kind">Motif</FieldLabel>
-              <Select value={kind} onValueChange={(value) => setKind((value ?? "Vacances") as LeaveKind)}>
-                <SelectTrigger id="leave-kind" className="w-full">
-                  <SelectValue>{(value: LeaveKind) => leaveKindLabels[value]}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {kinds.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {leaveKindLabels[value]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <FieldLabel htmlFor="leave-kind">
+                Motif
+                <RequiredMark />
+              </FieldLabel>
+              <div className="flex gap-2">
+                <Select value={motif} onValueChange={(value) => setMotif(value ?? "Vacances")}>
+                  <SelectTrigger id="leave-kind" className="w-full">
+                    <SelectValue>
+                      {(value: string) =>
+                        value.startsWith(OWN) ? value.slice(OWN.length) : leaveKindLabels[value as LeaveKind]
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {kinds.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {leaveKindLabels[value]}
+                      </SelectItem>
+                    ))}
+                    {reasons.map((reason) => (
+                      <SelectItem key={reason} value={`${OWN}${reason}`}>
+                        {reason}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Ajouter un motif"
+                  title="Ajouter un motif"
+                  onClick={() => setAdding((current) => !current)}
+                >
+                  <Plus />
+                </Button>
+              </div>
+              {adding && (
+                <div className="flex gap-2">
+                  <Input
+                    aria-label="Nouveau motif"
+                    value={newReason}
+                    onChange={(event) => setNewReason(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        addReason();
+                      }
+                    }}
+                    placeholder={ex("Deuil")}
+                    autoFocus
+                  />
+                  <Button type="button" onClick={addReason} disabled={!newReason.trim()}>
+                    Ajouter
+                  </Button>
+                </div>
+              )}
               {kind === "BanqueHeures" && (
                 <FieldDescription>
                   Une fois approuvé, les heures sortent automatiquement de la banque.
@@ -129,7 +235,10 @@ export function LeaveSheet({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="leave-start">Du</FieldLabel>
+                <FieldLabel htmlFor="leave-start">
+                  Du
+                  <RequiredMark />
+                </FieldLabel>
                 <Input
                   id="leave-start"
                   type="date"
@@ -143,7 +252,10 @@ export function LeaveSheet({
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="leave-end">Au</FieldLabel>
+                <FieldLabel htmlFor="leave-end">
+                  Au
+                  <RequiredMark />
+                </FieldLabel>
                 <Input
                   id="leave-end"
                   type="date"
@@ -180,15 +292,15 @@ export function LeaveSheet({
           </FieldGroup>
         </div>
 
-        <SheetFooter>
-          <Button type="button" onClick={onSubmit} disabled={create.isPending}>
-            {create.isPending && <Spinner />}
-            Déposer la demande
+        <Footer>
+          <Button type="button" onClick={onSubmit} disabled={pending}>
+            {pending && <Spinner />}
+            {leave ? "Enregistrer" : "Déposer la demande"}
           </Button>
-          <SheetClose render={<Button type="button" variant="outline" />}>Annuler</SheetClose>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+          <Close render={<Button type="button" variant="outline" />}>Annuler</Close>
+        </Footer>
+      </Content>
+    </Root>
   );
 }
 
@@ -285,7 +397,7 @@ export function LeavesSection({
                     {!employeeId && (
                       <span className="font-medium text-foreground">{leave.employeeName}</span>
                     )}
-                    <Badge variant="secondary">{leaveKindLabels[leave.kind]}</Badge>
+                    <Badge variant="secondary">{(leave.kindLabel ?? leaveKindLabels[leave.kind])}</Badge>
                     <Badge variant={leaveStatusBadgeVariant[leave.status]}>
                       {leaveStatusLabels[leave.status]}
                     </Badge>

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -285,7 +286,10 @@ function SendStatementDialog({
         </DialogHeader>
         <div className="space-y-4 px-4">
           <Field>
-            <FieldLabel htmlFor="statement-email">Courriel</FieldLabel>
+            <FieldLabel htmlFor="statement-email">
+              Courriel
+              <RequiredMark />
+            </FieldLabel>
             <Input id="statement-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
           </Field>
           <Field>

@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -285,7 +286,10 @@ export default function MediaLibraryPage() {
             </DialogDescription>
           </DialogHeader>
           <Field>
-            <FieldLabel htmlFor="media-rename">Nom du fichier</FieldLabel>
+            <FieldLabel htmlFor="media-rename">
+              Nom du fichier
+              <RequiredMark />
+            </FieldLabel>
             <Input
               id="media-rename"
               value={renameValue}

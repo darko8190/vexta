@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -112,7 +113,10 @@ export function SendFormDialog({
           <FieldGroup className="px-4 py-4">
             {!formId && (
               <Field>
-                <FieldLabel htmlFor="send-form-pick">Formulaire</FieldLabel>
+                <FieldLabel htmlFor="send-form-pick">
+                  Formulaire
+                  <RequiredMark />
+                </FieldLabel>
                 <Select value={picked} onValueChange={(value) => setPicked(value as string | null)}>
                   <SelectTrigger id="send-form-pick" className="w-full">
                     <SelectValue placeholder="Choisir un formulaire">
@@ -136,7 +140,10 @@ export function SendFormDialog({
             ) : (
               <>
                 <Field data-invalid={showEmailError || undefined}>
-                  <FieldLabel htmlFor="send-form-email">Courriel</FieldLabel>
+                  <FieldLabel htmlFor="send-form-email">
+                    Courriel
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     id="send-form-email"
                     type="email"

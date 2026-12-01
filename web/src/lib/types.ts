@@ -290,6 +290,11 @@ export interface ClientContact {
   notes: string | null;
   access: ClientAccess;
   createdAt: string;
+  /** The client this contact is, when it is one of the company's clients. */
+  linkedClientId?: string | null;
+  linkedClientName?: string | null;
+  /** Another client that lists this one as its contact: shown so the link reads both ways. */
+  isReverse?: boolean;
 }
 
 /** C-0001. Padded so the column sorts and scans cleanly. */
@@ -779,6 +784,8 @@ export interface Employee {
   isActive: boolean;
   /** A role the company made, when theirs is one. `role` is then its base. */
   tenantRoleId?: string | null;
+  /** yyyy-MM-dd. */
+  birthDate?: string | null;
 }
 
 /** One employee's own page: the record, plus the teams they are on. */
@@ -1246,7 +1253,8 @@ export type ExpenseStatus = "AApprouver" | "Approuvee" | "Remboursee" | "Refusee
 
 export interface ProjectExpense {
   id: string;
-  projectId: string;
+  /** Null for an employee's own expense that belongs to no project. */
+  projectId: string | null;
   name: string;
   description: string | null;
   expenseTypeId: string;
@@ -1266,6 +1274,9 @@ export interface ProjectExpense {
   clientName: string | null;
   /** Charged to the project: goes onto the invoice generated from it. */
   isBillable: boolean;
+  /** Who is to be paid back for it, when somebody paid it themselves. */
+  employeeId?: string | null;
+  employeeName?: string | null;
 }
 
 export interface ProjectExpenseDetail {
@@ -2459,7 +2470,8 @@ export interface MyProjectAssignment {
 
 export interface ExpenseListItem {
   id: string;
-  projectId: string;
+  /** Null for an employee's own expense with no project. */
+  projectId: string | null;
   projectNumber: number;
   clientName: string;
   name: string;
@@ -2761,11 +2773,15 @@ export interface EmergencyContact {
   email: string | null;
   isPrimary: boolean;
   note: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
 }
 
 export interface SaveEmergencyContactValues {
   employeeId: string;
   name: string;
+  firstName?: string | null;
+  lastName?: string | null;
   relationship: string | null;
   phone: string;
   altPhone: string | null;
@@ -2833,6 +2849,8 @@ export interface LeaveRequest {
   /** Both ends included, so a single-day leave reads 1. */
   days: number;
   createdAt: string;
+  /** The company's own reason, when the kind is Autre. */
+  kindLabel?: string | null;
 }
 
 export interface SaveLeaveValues {
@@ -2842,6 +2860,8 @@ export interface SaveLeaveValues {
   endDate: string;
   hours: number | null;
   note: string | null;
+  /** A reason the company names itself; the kind is then Autre. */
+  kindLabel?: string | null;
 }
 
 export interface ScheduleShift {
@@ -2889,6 +2909,8 @@ export interface PlanningLeave {
   hours: number | null;
   status: LeaveStatus;
   note: string | null;
+  /** The company's own reason, when the kind is Autre. */
+  kindLabel?: string | null;
 }
 
 /** An open project and what the period plans on it. Assigned: at least one shift in the period. */
@@ -2948,6 +2970,8 @@ export interface EmployeeCredential {
   moreMediaAssetIds?: string[] | null;
   /** Copied from the employee's own CV, and kept up to date from there. */
   fromCv?: boolean;
+  /** A type the company named itself, shown in place of the kind. */
+  kindLabel?: string | null;
 }
 
 export interface SaveEmployeeCredentialValues {
@@ -2960,6 +2984,8 @@ export interface SaveEmployeeCredentialValues {
   expiresOn: string | null;
   mediaAssetId: string | null;
   note: string | null;
+  /** A type the company names itself, shown in place of the kind. */
+  kindLabel?: string | null;
 }
 
 export interface EmployeeCvEntry {
@@ -3061,6 +3087,8 @@ export interface Supplier {
   orderCount: number;
   /** Placed but not fully received. What somebody is chasing. */
   openOrderCount: number;
+  contactFirstName?: string | null;
+  contactLastName?: string | null;
 }
 
 export interface SaveSupplierValues {
@@ -3077,6 +3105,8 @@ export interface SaveSupplierValues {
   country: string | null;
   notes: string | null;
   isActive: boolean;
+  contactFirstName?: string | null;
+  contactLastName?: string | null;
 }
 
 /**
@@ -3128,6 +3158,21 @@ export interface PurchaseOrder {
   lineCount: number;
   receiptCount: number;
   createdAt: string;
+  desiredOn?: string | null;
+  clientId?: string | null;
+  clientName?: string | null;
+  responsibleEmployeeId?: string | null;
+  responsibleName?: string | null;
+  deliveryPlace?: DeliveryPlace;
+  deliveryWarehouseId?: string | null;
+  deliveryLine1?: string | null;
+  deliveryCity?: string | null;
+  deliveryProvince?: string | null;
+  deliveryPostalCode?: string | null;
+  deliveryCountry?: string | null;
+  deliveryNote?: string | null;
+  expectedSubtotal?: number | null;
+  invoiceCount?: number;
 }
 
 export interface PurchaseOrderDetail {
@@ -3152,6 +3197,18 @@ export interface SavePurchaseOrderValues {
   reference: string | null;
   note: string | null;
   lines: SavePurchaseOrderLineValues[] | null;
+  desiredOn?: string | null;
+  clientId?: string | null;
+  responsibleEmployeeId?: string | null;
+  deliveryPlace?: DeliveryPlace;
+  deliveryWarehouseId?: string | null;
+  deliveryLine1?: string | null;
+  deliveryCity?: string | null;
+  deliveryProvince?: string | null;
+  deliveryPostalCode?: string | null;
+  deliveryCountry?: string | null;
+  deliveryNote?: string | null;
+  expectedSubtotal?: number | null;
 }
 
 export interface GoodsReceiptLine {
@@ -3393,6 +3450,12 @@ export interface EmployeeFileCounts {
   pendingLeaves: number;
   hourBankEntries: number;
   documents: number;
+  /** Shifts this week, the week the Horaire tab opens on. */
+  shiftsThisWeek: number;
+  /** Time entries this week, the week the Feuilles de temps tab opens on. */
+  timesheetEntriesThisWeek: number;
+  /** Expenses this person paid themselves. */
+  expenses: number;
 }
 
 /**
@@ -3791,4 +3854,79 @@ export interface QuoteStats {
   acceptanceRate: number | null;
   sentAmount: number;
   acceptedAmount: number;
+}
+
+/** One product line still awaited on an order placed with a supplier. */
+export interface PendingReceiptLine {
+  id: string;
+  purchaseOrderId: string;
+  orderNumber: number;
+  supplierName: string;
+  status: PurchaseOrderStatus;
+  orderedOn: string;
+  expectedOn: string | null;
+  projectId: string | null;
+  projectNumber: number | null;
+  description: string;
+  unit: string | null;
+  quantity: number;
+  received: number;
+  remaining: number;
+}
+
+/** Where a purchase order is to be delivered. */
+export type DeliveryPlace = "SiegeSocial" | "Entrepot" | "Projet" | "Autre";
+
+/** The address a delivery place stands for. */
+export interface DeliveryAddress {
+  line1: string | null;
+  city: string | null;
+  province: string | null;
+  postalCode: string | null;
+  country: string | null;
+}
+
+/** A bill received from a supplier. */
+export interface SupplierInvoice {
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  purchaseOrderId: string | null;
+  orderNumber: number | null;
+  number: string;
+  invoicedOn: string;
+  dueOn: string | null;
+  subtotal: number;
+  taxes: number;
+  total: number;
+  paidOn: string | null;
+  mediaAssetId: string | null;
+  fileName: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface SaveSupplierInvoiceValues {
+  supplierId: string;
+  purchaseOrderId: string | null;
+  number: string;
+  invoicedOn: string | null;
+  dueOn: string | null;
+  subtotal: number;
+  taxes: number;
+  paidOn: string | null;
+  mediaAssetId: string | null;
+  note: string | null;
+}
+
+/** One of the company's products as a supplier sells it. */
+export interface SupplierProduct {
+  productId: string;
+  title: string;
+  code: string | null;
+  unit: string | null;
+  supplierCode: string | null;
+  cost: number | null;
+  leadTimeDays: number | null;
+  isPreferred: boolean;
 }

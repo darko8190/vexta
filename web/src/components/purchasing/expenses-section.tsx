@@ -8,19 +8,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "@/components/layout/empty-state";
 import { ClickableRow } from "@/components/layout/clickable-row";
 import { StatusPills, useStatusCountsQuery } from "@/components/layout/status-pills";
@@ -30,7 +21,6 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { LoadErrorState } from "@/components/layout/load-error-state";
 import { PaginationBar } from "@/components/layout/pagination-bar";
 import { SearchInput } from "@/components/layout/search-input";
-import { ProjectPicker } from "@/components/invoices/project-picker";
 import { ExpenseFormSheet } from "@/components/projects/detail/expense-form-sheet";
 import { useCanCreate } from "@/hooks/use-can-create";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -66,13 +56,7 @@ export function ExpensesSection() {
 
   const canCreate = useCanCreate();
 
-  // An expense belongs to a job — that is what makes it chargeable — so filing one from the
-  // company-wide list has to ask which one first. Two steps rather than a project field buried
-  // in the expense form: the question is not optional, and a form that opens without it would
-  // be a form whose first field decides what the rest of it means.
-  const [pickOpen, setPickOpen] = useState(false);
-  const [pickedProject, setPickedProject] = useState("");
-  const [formProject, setFormProject] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
 
   const { data: types } = useExpenseTypesQuery();
   const [status, setStatus] = useState<ExpenseStatus | "">("");
@@ -104,7 +88,7 @@ export function ExpensesSection() {
     label,
     icon,
     applies: (expense) => expense.status !== next,
-    run: (expense) => api.patch(`projects/${expense.projectId}/expenses/${expense.id}/statut`, { status: next }),
+    run: (expense) => api.patch(`depenses/${expense.id}/statut`, { status: next }),
     done: (count) => `${count} dépense(s) : ${expenseStatusLabels[next].toLowerCase()}.`,
     finish: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: ["depenses"] }),
@@ -125,10 +109,7 @@ export function ExpensesSection() {
 
   const createButton = canCreate ? (
     <Button
-      onClick={() => {
-        setPickedProject("");
-        setPickOpen(true);
-      }}
+      onClick={() => setFormOpen(true)}
     >
       <Plus />
       Nouvelle dépense
@@ -294,7 +275,7 @@ export function ExpensesSection() {
                   <ClickableRow
                     key={expense.id}
                     label={`Ouvrir la dépense ${expense.name}`}
-                    onOpen={() => router.push(`/achats/depenses/${expense.id}?projet=${expense.projectId}`)}
+                    onOpen={() => router.push(`/achats/depenses/${expense.id}${expense.projectId ? `?projet=${expense.projectId}` : ""}`)}
                   >
                     {selectable && <SelectRowCell selection={selection} row={expense} label={`la dépense ${expense.name}`} />}
                     <TableCell>
@@ -315,12 +296,16 @@ export function ExpensesSection() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      <Link
-                        href={`/projets/${expense.projectId}`}
-                        className="font-medium text-foreground underline-offset-4 hover:underline"
-                      >
-                        P-{String(expense.projectNumber).padStart(4, "0")}
-                      </Link>
+                      {expense.projectId ? (
+                        <Link
+                          href={`/projets/${expense.projectId}`}
+                          className="font-medium text-foreground underline-offset-4 hover:underline"
+                        >
+                          P-{String(expense.projectNumber).padStart(4, "0")}
+                        </Link>
+                      ) : (
+                        <span className="text-muted-foreground">Sans projet</span>
+                      )}
                       <div className="truncate text-xs text-muted-foreground">
                         {expense.clientName}
                       </div>
@@ -350,41 +335,10 @@ export function ExpensesSection() {
         </>
       )}
 
-      <Dialog open={pickOpen} onOpenChange={setPickOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Sur quel projet ?</DialogTitle>
-            <DialogDescription>
-              Une dépense se facture au client du projet, alors il faut savoir lequel.
-            </DialogDescription>
-          </DialogHeader>
-
-          <ProjectPicker id="expense-project" value={pickedProject} onChange={setPickedProject} />
-
-          <DialogFooter>
-            <Button
-              disabled={!pickedProject}
-              onClick={() => {
-                setFormProject(pickedProject);
-                setPickOpen(false);
-              }}
-            >
-              Continuer
-            </Button>
-            <DialogClose render={<Button type="button" variant="outline" />}>Annuler</DialogClose>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Mounted only once a project is known, and dropped when it closes, so the next expense
-          starts from an empty form rather than the last one abandoned. */}
-      {formProject && (
-        <ExpenseFormSheet
-          open
-          onOpenChange={(next) => !next && setFormProject(null)}
-          projectId={formProject}
-        />
-      )}
+      {/* Mounted while open and dropped when it closes, so the next expense starts from an
+          empty form rather than the last one abandoned. The project is a field of the form,
+          and optional: an expense with no job is billed to nobody. */}
+      {formOpen && <ExpenseFormSheet open onOpenChange={(next) => !next && setFormOpen(false)} />}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { Images, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -258,7 +259,10 @@ function GalleryDialog({
 
         <div className="space-y-4 px-4">
           <Field data-invalid={invalid}>
-            <FieldLabel htmlFor="gallery-name">Nom</FieldLabel>
+            <FieldLabel htmlFor="gallery-name">
+              Nom
+              <RequiredMark />
+            </FieldLabel>
             <Input
               id="gallery-name"
               value={name}

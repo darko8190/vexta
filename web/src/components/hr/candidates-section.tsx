@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
@@ -158,7 +159,10 @@ function CandidateFormSheet({
           <FieldGroup>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="candidate-first">Prénom</FieldLabel>
+                <FieldLabel htmlFor="candidate-first">
+                  Prénom
+                  <RequiredMark />
+                </FieldLabel>
                 <Input
                   id="candidate-first"
                   value={firstName}
@@ -167,7 +171,10 @@ function CandidateFormSheet({
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="candidate-last">Nom</FieldLabel>
+                <FieldLabel htmlFor="candidate-last">
+                  Nom
+                  <RequiredMark />
+                </FieldLabel>
                 <Input
                   id="candidate-last"
                   value={lastName}
@@ -384,7 +391,10 @@ function HireDialog({
 
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="hire-email">Courriel</FieldLabel>
+            <FieldLabel htmlFor="hire-email">
+              Courriel
+              <RequiredMark />
+            </FieldLabel>
             <Input
               id="hire-email"
               type="email"

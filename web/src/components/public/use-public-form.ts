@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { visibleFields } from "@/lib/request-subject";
 import type { FormField, PublicForm } from "@/lib/types";
 
@@ -137,7 +137,7 @@ export function usePublicFormFill<T>(
   async function loadAssets(formId: string) {
     try {
       const query = invitation ? `?jeton=${encodeURIComponent(invitation)}` : "";
-      const response = await fetch(`/api/proxy/public/formulaires/${encodeURIComponent(formId)}/actifs${query}`, {
+      const response = await fetch(`/api/public/formulaire/${encodeURIComponent(formId)}/actifs${query}`, {
         cache: "no-store",
       });
       if (!response.ok) return;
@@ -155,7 +155,7 @@ export function usePublicFormFill<T>(
   async function requestCode(email: string): Promise<string | null> {
     if (!formId) return "Le formulaire n'est pas encore chargé.";
     try {
-      const response = await fetch(`/api/proxy/public/formulaires/${encodeURIComponent(formId)}/actifs/code`, {
+      const response = await fetch(`/api/public/formulaire/${encodeURIComponent(formId)}/actifs/code`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
@@ -169,11 +169,34 @@ export function usePublicFormFill<T>(
     }
   }
 
+  /**
+   * Whether the address typed has assets on file at the company, so a code is offered only when
+   * there is something to find. False when it cannot be told.
+   */
+  const lookupAssets = useCallback(
+    async (email: string): Promise<boolean> => {
+      if (!formId) return false;
+      try {
+        const response = await fetch(`/api/public/formulaire/${encodeURIComponent(formId)}/actifs/connus`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        if (!response.ok) return false;
+        const result = (await response.json().catch(() => null)) as { known?: boolean } | null;
+        return result?.known === true;
+      } catch {
+        return false;
+      }
+    },
+    [formId],
+  );
+
   /** The code typed back: the assets on that address's file open. */
   async function verifyCode(code: string): Promise<string | null> {
     if (!formId || !challenge) return "Demandez d'abord un code.";
     try {
-      const response = await fetch(`/api/proxy/public/formulaires/${encodeURIComponent(formId)}/actifs/verifier`, {
+      const response = await fetch(`/api/public/formulaire/${encodeURIComponent(formId)}/actifs/verifier`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ challenge, code }),
@@ -224,6 +247,7 @@ export function usePublicFormFill<T>(
     /** Whether the asset list was opened by a code, rather than by an account or a link. */
     assetsByCode: assetProof !== null,
     codeSent: challenge !== null,
+    lookupAssets,
     requestCode,
     verifyCode,
     loading,

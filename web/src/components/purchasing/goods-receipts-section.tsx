@@ -29,7 +29,8 @@ import type { GoodsReceipt, PurchaseOrder } from "@/lib/types";
  * are known. This is the list of everything that has come in — read by whoever reconciles the
  * supplier's invoice at the end of the month.
  */
-export function GoodsReceiptsSection() {
+/** Deliveries noted. On a supplier's or an order's file, only theirs. */
+export function GoodsReceiptsSection({ supplierId, orderId }: { supplierId?: string; orderId?: string } = {}) {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const debounced = useDebouncedValue(search);
@@ -37,6 +38,7 @@ export function GoodsReceiptsSection() {
   const { data, isLoading, isError, error, refetch, isPlaceholderData } = useGoodsReceiptsQuery(
     page,
     debounced,
+    { supplierId, orderId },
   );
   const remove = useDeleteGoodsReceipt();
   const isOwner = useIsOwner();

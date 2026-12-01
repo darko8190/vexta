@@ -215,24 +215,7 @@ public class MyAssetsController(VextaDbContext db, ICurrentUserService currentUs
     /// <summary>The company's copy, with its own type of the same name, made when missing.</summary>
     private async Task<ClientAsset> CopyAsync(ClientAsset source, string? typeName, Guid tenantId, Guid clientId, CancellationToken ct)
     {
-        Guid? typeId = null;
-        if (typeName is not null)
-        {
-            var lower = typeName.ToLower();
-            typeId = await db.ClientAssetTypes.IgnoreQueryFilters()
-                .Where(t => t.TenantId == tenantId && t.Name.ToLower() == lower)
-                .Select(t => (Guid?)t.Id)
-                .FirstOrDefaultAsync(ct);
-            typeId ??= db.ChangeTracker.Entries<ClientAssetType>()
-                .Select(e => e.Entity)
-                .FirstOrDefault(t => t.TenantId == tenantId && t.Name.ToLower() == lower)?.Id;
-            if (typeId is null)
-            {
-                var type = new ClientAssetType { TenantId = tenantId, Name = typeName };
-                db.ClientAssetTypes.Add(type);
-                typeId = type.Id;
-            }
-        }
+        var typeId = await Vexta.Api.Features.Clients.ClientFiles.AssetTypeAsync(db, tenantId, typeName, ct);
 
         return new ClientAsset
         {
@@ -269,11 +252,19 @@ public class MyAssetsController(VextaDbContext db, ICurrentUserService currentUs
             .Select(c => new { c.Id, c.TenantId })
             .ToListAsync(ct);
 
+        // A company that deleted its copy does not get another one.
+        var keys = owned.Select(a => a.OwnerKey!.Value).Distinct().ToList();
+        var removed = (await db.ClientAssetRemovals.IgnoreQueryFilters().AsNoTracking()
+                .Where(r => keys.Contains(r.OwnerKey))
+                .Select(r => new { r.OwnerKey, r.TenantId })
+                .ToListAsync(ct))
+            .ToLookup(r => r.OwnerKey, r => r.TenantId);
+
         var added = false;
         foreach (var group in owned.GroupBy(a => a.OwnerKey!.Value))
         {
             var source = group.OrderBy(a => a.CreatedAt).First();
-            var has = group.Select(a => a.TenantId).ToHashSet();
+            var has = group.Select(a => a.TenantId).Concat(removed[group.Key]).ToHashSet();
             foreach (var client in clients.DistinctBy(c => c.TenantId).Where(c => !has.Contains(c.TenantId)))
             {
                 db.ClientAssets.Add(await CopyAsync(source, source.AssetType?.Name, client.TenantId, client.Id, ct));

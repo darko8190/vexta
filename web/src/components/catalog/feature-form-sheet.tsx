@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -151,7 +152,10 @@ export function FeatureFormSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="feature-name">Nom</FieldLabel>
+                  <FieldLabel htmlFor="feature-name">
+                    Nom
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     {...field}
                     id="feature-name"
@@ -168,7 +172,10 @@ export function FeatureFormSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="feature-description">Description</FieldLabel>
+                  <FieldLabel htmlFor="feature-description">
+                    Description
+                    <RequiredMark />
+                  </FieldLabel>
                   <Textarea
                     {...field}
                     id="feature-description"
@@ -186,7 +193,10 @@ export function FeatureFormSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="feature-key">Clé</FieldLabel>
+                  <FieldLabel htmlFor="feature-key">
+                    Clé
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     {...field}
                     id="feature-key"

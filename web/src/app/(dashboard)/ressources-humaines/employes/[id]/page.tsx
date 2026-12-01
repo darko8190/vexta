@@ -38,9 +38,10 @@ import { CvSection } from "@/components/hr/employee/cv-section";
 import { EmployeeDetailsSection } from "@/components/hr/employee/employee-details-section";
 import { TeamsSection } from "@/components/hr/employee/teams-section";
 import { EmployeeTimesheetsSection } from "@/components/hr/employee/employee-timesheets-section";
+import { EmployeeExpensesSection } from "@/components/hr/employee/employee-expenses-section";
 import { HourBankSection } from "@/components/hr/employee/hour-bank-section";
 import { LeavesSection } from "@/components/hr/employee/leaves-section";
-import { ScheduleSection } from "@/components/hr/employee/schedule-section";
+import { EmployeeScheduleSection } from "@/components/hr/employee/schedule-section";
 import { WagesSection } from "@/components/hr/employee/wages-section";
 import { InvitationLinkDialog } from "@/components/team/invitation-link-dialog";
 import { ClockPinCard } from "@/components/hr/clock-pin-card";
@@ -122,11 +123,11 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
     { key: "adresses", label: "Adresses", count: counts?.addresses, icon: Home },
     { key: "cv", label: "CV", count: counts?.cvEntries, icon: FileUser },
     { key: "salaires", label: "Salaires", count: counts?.wages, icon: BadgeDollarSign },
-    { key: "depenses", label: "Dépenses", count: 0, icon: Receipt },
+    { key: "depenses", label: "Dépenses", count: counts?.expenses, icon: Receipt },
     { key: "formations", label: "Formations/Permis", count: counts?.credentials, icon: GraduationCap },
-    { key: "horaire", label: "Horaire", icon: CalendarRange },
+    { key: "horaire", label: "Horaire", count: counts?.shiftsThisWeek, icon: CalendarRange },
     { key: "conges", label: "Demandes de congés", count: counts?.pendingLeaves, icon: Palmtree },
-    { key: "feuilles-de-temps", label: "Feuilles de temps", icon: CalendarClock },
+    { key: "feuilles-de-temps", label: "Feuilles de temps", count: counts?.timesheetEntriesThisWeek, icon: CalendarClock },
     { key: "banque-heures", label: "Banque d'heures", count: counts?.hourBankEntries, icon: Hourglass },
     { key: "avantages", label: "Avantages et allocations", count: 0, icon: Gift },
     { key: "documents", label: "Documents/Notes", count: counts?.documents, icon: FileText },
@@ -257,7 +258,7 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
             </>
           )}
 
-          {section === "equipes" && <TeamsSection teams={teams} />}
+          {section === "equipes" && <TeamsSection employeeId={employee.id} teams={teams} />}
 
           {section === "contacts" && <EmergencyContactsSection employeeId={employee.id} />}
           {section === "adresses" && <EmployeeAddressesSection employeeId={employee.id} />}
@@ -276,18 +277,12 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
               />
             ))}
 
-          {section === "depenses" && (
-            <SectionPlaceholder
-              icon={Receipt}
-              title="Dépenses"
-              description="Les dépenses remboursées à cette personne. Aujourd'hui, une dépense appartient au projet sur lequel elle a été faite."
-            />
-          )}
+          {section === "depenses" && <EmployeeExpensesSection employeeId={employee.id} canDecide={isOwner} />}
 
           {section === "formations" && <CredentialsSection employeeId={employee.id} />}
-          {section === "horaire" && <ScheduleSection employeeId={employee.id} canEdit={isOwner} />}
+          {section === "horaire" && <EmployeeScheduleSection employeeId={employee.id} canEdit={isOwner} />}
           {section === "conges" && <LeavesSection employeeId={employee.id} canDecide={isOwner} />}
-          {section === "feuilles-de-temps" && <EmployeeTimesheetsSection employeeId={employee.id} />}
+          {section === "feuilles-de-temps" && <EmployeeTimesheetsSection employeeId={employee.id} canEdit={isOwner} />}
 
           {section === "banque-heures" &&
             (isOwner ? (

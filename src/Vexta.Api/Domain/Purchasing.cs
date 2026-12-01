@@ -20,6 +20,10 @@ public class Supplier : ISoftDeletable
     /// <summary>The person answering the phone there.</summary>
     public string? ContactName { get; set; }
 
+    /// <summary>The contact's name in two. <see cref="ContactName"/> stays the whole name.</summary>
+    public string? ContactFirstName { get; set; }
+    public string? ContactLastName { get; set; }
+
     public string? Email { get; set; }
     public string? Phone { get; set; }
     public string? Website { get; set; }
@@ -137,12 +141,99 @@ public class PurchaseOrder
 
     public string? Note { get; set; }
 
+    /// <summary>When the company would like it delivered.</summary>
+    public DateOnly? DesiredOn { get; set; }
+
+    /// <summary>
+    /// The customer it is for, when it is for one — a part ordered for somebody's car, a
+    /// fixture for somebody's kitchen. Independent of the project: plenty is ordered for a
+    /// customer before there is a job.
+    /// </summary>
+    public Guid? ClientId { get; set; }
+    public Client? Client { get; set; }
+
+    /// <summary>Who follows the order through: the employee the supplier calls back.</summary>
+    public Guid? ResponsibleEmployeeId { get; set; }
+    public Employee? ResponsibleEmployee { get; set; }
+
+    /// <summary>
+    /// Where it is to be delivered. The kind says where the address came from; the address
+    /// itself is copied onto the order, so moving a warehouse does not rewrite where an order
+    /// already went.
+    /// </summary>
+    public DeliveryPlace DeliveryPlace { get; set; } = DeliveryPlace.SiegeSocial;
+    public Guid? DeliveryWarehouseId { get; set; }
+    public Warehouse? DeliveryWarehouse { get; set; }
+    public string? DeliveryLine1 { get; set; }
+    public string? DeliveryCity { get; set; }
+    public string? DeliveryProvince { get; set; }
+    public string? DeliveryPostalCode { get; set; }
+    public string? DeliveryCountry { get; set; }
+
+    /// <summary>For the driver: the gate code, the door at the back.</summary>
+    public string? DeliveryNote { get; set; }
+
+    /// <summary>
+    /// What the order should come to before taxes, as the supplier quoted it — known before the
+    /// lines are, and checked against the invoice when it comes.
+    /// </summary>
+    public decimal? ExpectedSubtotal { get; set; }
+
     public Guid? CreatedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public List<PurchaseOrderLine> Lines { get; set; } = [];
     public List<GoodsReceipt> Receipts { get; set; } = [];
+    public List<SupplierInvoice> Invoices { get; set; } = [];
+}
+
+/// <summary>Where a purchase order is to be delivered.</summary>
+public enum DeliveryPlace
+{
+    /// <summary>The company's main address.</summary>
+    SiegeSocial = 0,
+    /// <summary>One of the company's warehouses.</summary>
+    Entrepot = 1,
+    /// <summary>The job site of the order's project.</summary>
+    Projet = 2,
+    /// <summary>Anywhere else, typed in.</summary>
+    Autre = 3
+}
+
+/// <summary>
+/// A bill received from a supplier, kept with the order it is for when there is one: what the
+/// company owes, and whether it has been paid. The PDF goes in the library.
+/// </summary>
+public class SupplierInvoice
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+
+    public Guid SupplierId { get; set; }
+    public Supplier? Supplier { get; set; }
+
+    /// <summary>The order it bills, when it bills one.</summary>
+    public Guid? PurchaseOrderId { get; set; }
+    public PurchaseOrder? PurchaseOrder { get; set; }
+
+    /// <summary>The supplier's own invoice number.</summary>
+    public required string Number { get; set; }
+    public DateOnly InvoicedOn { get; set; }
+    public DateOnly? DueOn { get; set; }
+
+    public decimal Subtotal { get; set; }
+    public decimal Taxes { get; set; }
+
+    public DateOnly? PaidOn { get; set; }
+
+    public Guid? MediaAssetId { get; set; }
+    public MediaAsset? MediaAsset { get; set; }
+
+    public string? Note { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 /// <summary>

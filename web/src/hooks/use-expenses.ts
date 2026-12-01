@@ -15,6 +15,10 @@ export interface ExpenseFormValues {
   projectTaskId: string | null;
   /** Charged to the project: goes onto the invoice generated from it. */
   isBillable: boolean;
+  /** Only where the project is a field (employee's file, company-wide list): the project, or none. */
+  projectId?: string | null;
+  /** Only from the company-wide list: who paid it and is to be paid back, or nobody. */
+  employeeId?: string | null;
 }
 
 /**
@@ -94,5 +98,62 @@ export function useSetExpenseStatus(projectId: string) {
       queryClient.invalidateQueries({ queryKey: ["projects", projectId, "expenses"] });
       queryClient.invalidateQueries({ queryKey: ["depenses"] });
     },
+  });
+}
+
+// ---- An employee's own expenses ----
+
+function invalidateEmployee(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ["rh"] });
+  queryClient.invalidateQueries({ queryKey: ["projects"] });
+  queryClient.invalidateQueries({ queryKey: ["depenses"] });
+  queryClient.invalidateQueries({ queryKey: ["expense-types"] });
+}
+
+/** What this employee paid themselves, on a project or on none. */
+export function useEmployeeExpensesQuery(employeeId: string) {
+  return useQuery({
+    queryKey: ["rh", "depenses", employeeId],
+    queryFn: () => api.get<ProjectExpense[]>(`rh/employes/${employeeId}/depenses`),
+  });
+}
+
+/** One expense by itself, whatever project it is on — or none. */
+export function useExpenseByIdQuery(id: string | undefined) {
+  return useQuery({
+    queryKey: ["depenses", "une", id],
+    queryFn: () => api.get<ProjectExpenseDetail>(`depenses/${id}`),
+    enabled: Boolean(id),
+  });
+}
+
+/** An expense whose project is a field: from an employee's file, or from the company-wide list. */
+export function useSaveEmployeeExpense(employeeId?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, values }: { id?: string; values: ExpenseFormValues }) =>
+      id
+        ? api.put<ProjectExpenseDetail>(`depenses/${id}`, values)
+        : employeeId
+          ? api.post<ProjectExpenseDetail>(`rh/employes/${employeeId}/depenses`, values)
+          : api.post<ProjectExpenseDetail>("depenses", values),
+    onSuccess: () => invalidateEmployee(queryClient),
+  });
+}
+
+export function useDeleteExpenseById() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`depenses/${id}`),
+    onSuccess: () => invalidateEmployee(queryClient),
+  });
+}
+
+export function useSetExpenseStatusById() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: ExpenseStatus }) =>
+      api.patch<ProjectExpenseDetail>(`depenses/${id}/statut`, { status }),
+    onSuccess: () => invalidateEmployee(queryClient),
   });
 }

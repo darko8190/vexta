@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
@@ -380,7 +381,10 @@ function AccountEntrySheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="entry-amount">Montant ($)</FieldLabel>
+                  <FieldLabel htmlFor="entry-amount">
+                    Montant ($)
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     {...field}
                     id="entry-amount"
@@ -421,7 +425,10 @@ function AccountEntrySheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="entry-description">Description</FieldLabel>
+                  <FieldLabel htmlFor="entry-description">
+                    Description
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     {...field}
                     id="entry-description"
@@ -438,7 +445,10 @@ function AccountEntrySheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="entry-date">Date</FieldLabel>
+                  <FieldLabel htmlFor="entry-date">
+                    Date
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input {...field} id="entry-date" type="date" aria-invalid={fieldState.invalid} />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>

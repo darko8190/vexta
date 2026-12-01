@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
@@ -384,7 +385,10 @@ function RefundSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={Boolean(fieldState.error)}>
-                  <FieldLabel htmlFor="refund-amount">Montant</FieldLabel>
+                  <FieldLabel htmlFor="refund-amount">
+                    Montant
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     id="refund-amount"
                     inputMode="decimal"
@@ -439,7 +443,10 @@ function RefundSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={Boolean(fieldState.error)}>
-                  <FieldLabel htmlFor="refund-date">Date</FieldLabel>
+                  <FieldLabel htmlFor="refund-date">
+                    Date
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input id="refund-date" type="date" aria-invalid={Boolean(fieldState.error)} {...field} />
                   {fieldState.error && <FieldError errors={[fieldState.error]} />}
                 </Field>

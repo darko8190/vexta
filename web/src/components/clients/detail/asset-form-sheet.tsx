@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import * as z from "zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RequiredMark } from "@/components/ui/required-mark";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Sheet,
   SheetClose,
@@ -22,15 +31,16 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { AddressPicker } from "@/components/addresses/address-picker";
-import { AssetTypeField } from "@/components/assets/asset-type-field";
 import { useCreateClientAsset, useUpdateClientAsset } from "@/hooks/use-client-assets";
+import { useClientAssetTypesQuery, useCreateClientAssetType } from "@/hooks/use-client-asset-types";
 import { ApiError } from "@/lib/api";
+import { assetKindGroups, assetKinds, type AssetKind } from "@/lib/asset-kinds";
 import type { ClientAsset, SaveClientAssetValues } from "@/lib/types";
 import { ex } from "@/lib/placeholders";
 
 const formSchema = z.object({
   label: z.string().trim().min(1, "Le nom est obligatoire.").max(200, "200 caractères maximum."),
-  assetTypeId: z.string(),
+  typeName: z.string(),
   make: z.string().trim().max(80, "80 caractères maximum."),
   model: z.string().trim().max(80, "80 caractères maximum."),
   year: z.string().trim(),
@@ -38,6 +48,7 @@ const formSchema = z.object({
   reference: z.string().trim().max(60, "60 caractères maximum."),
   usage: z.string().trim(),
   usageUnit: z.string().trim().max(20, "20 caractères maximum."),
+  details: z.record(z.string(), z.string()),
   addressId: z.string(),
   notes: z.string().trim().max(2000, "2000 caractères maximum."),
   isActive: z.boolean(),
@@ -45,30 +56,65 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
+/** The kind of the list a person picks from in their own space, when the name is one of them. */
+function kindOf(typeName: string): AssetKind | null {
+  const lower = typeName.trim().toLowerCase();
+  return lower ? (assetKinds.find((kind) => kind.name.toLowerCase() === lower) ?? null) : null;
+}
+
+/**
+ * The questions only this kind asks, as the company's form shows them. « Adresse » is left out:
+ * the address picker below is the real one.
+ */
+function detailsOf(kind: AssetKind | null) {
+  return (kind?.details ?? []).filter((detail) => detail.label !== "Adresse");
+}
+
+/**
+ * The kind's own answers are kept in the notes, one « Logements : 6 » line each — where a
+ * person's own additions put them too. Reading them back splits them out of the notes again.
+ */
+function splitNotes(notes: string, kind: AssetKind | null) {
+  const details: Record<string, string> = {};
+  const rest: string[] = [];
+  for (const line of notes.split("\n")) {
+    const detail = detailsOf(kind).find((candidate) => line.startsWith(`${candidate.label} : `));
+    if (detail && !(detail.label in details)) details[detail.label] = line.slice(detail.label.length + 3);
+    else rest.push(line);
+  }
+  return { details, notes: rest.join("\n").trim() };
+}
+
 function toFormValues(asset?: ClientAsset): FormValues {
+  const typeName = asset?.assetTypeName ?? "";
+  const split = splitNotes(asset?.notes ?? "", kindOf(typeName));
   return {
     label: asset?.label ?? "",
-    assetTypeId: asset?.assetTypeId ?? "",
+    typeName,
     make: asset?.make ?? "",
     model: asset?.model ?? "",
     year: asset?.year != null ? String(asset.year) : "",
     serialNumber: asset?.serialNumber ?? "",
     reference: asset?.reference ?? "",
     usage: asset?.usage != null ? String(asset.usage) : "",
-    // Kilometres is what most shops count, and it is one keystroke to change.
     usageUnit: asset?.usageUnit ?? "",
+    details: split.details,
     addressId: asset?.addressId ?? "",
-    notes: asset?.notes ?? "",
+    notes: split.notes,
     isActive: asset?.isActive ?? true,
   };
 }
 
+/** Base UI needs a value for every item, and "" is not one. */
+const NONE = "__aucun__";
+
 /**
  * One of a client's assets.
  *
- * The placeholders are a garage's, because that is the trade that asked for this and a blank
- * field teaches nobody what goes in it. The labels are not: "Numéro de série" covers a VIN and
- * a compressor's plate, and a field called NIV would be wrong for everyone but the garage.
+ * The kinds and the questions are those a person sees when they add an asset from their own
+ * space — a car asks for its plate and mileage, a building for its year of construction — so an
+ * asset reads the same whoever added it. A kind of the company's own that is not on that list
+ * keeps every field.
  */
 export function AssetFormSheet({
   open,
@@ -90,6 +136,8 @@ export function AssetFormSheet({
   const isEditing = Boolean(asset);
   const create = useCreateClientAsset(clientId);
   const update = useUpdateClientAsset(clientId);
+  const { data: types } = useClientAssetTypesQuery();
+  const createType = useCreateClientAssetType();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -100,25 +148,50 @@ export function AssetFormSheet({
     if (open) form.reset(toFormValues(asset));
   }, [open, asset, form]);
 
-  const pending = create.isPending || update.isPending;
+  const typeName = useWatch({ control: form.control, name: "typeName" });
+  const kind = kindOf(typeName);
+  /** No kind, or one of the company's own: every field, as before there was a list. */
+  const shows = (flag: unknown) => (kind ? Boolean(flag) : true);
+  const ownTypes = (types ?? []).filter((type) => !kindOf(type.name));
+
+  const pending = create.isPending || update.isPending || createType.isPending;
+
+  /** The company's type of that name, added to its list the first time it is used. */
+  async function typeIdFor(name: string): Promise<string | null> {
+    const trimmed = name.trim();
+    if (!trimmed) return null;
+    const known = (types ?? []).find((type) => type.name.toLowerCase() === trimmed.toLowerCase());
+    if (known) return known.id;
+    const created = await createType.mutateAsync({ name: trimmed, icon: null });
+    return created.id;
+  }
 
   async function onSubmit(values: FormValues) {
-    const payload: SaveClientAssetValues = {
-      label: values.label,
-      assetTypeId: values.assetTypeId || null,
-      make: values.make || null,
-      model: values.model || null,
-      year: values.year ? Number(values.year) : null,
-      serialNumber: values.serialNumber || null,
-      reference: values.reference || null,
-      usage: values.usage ? Number(values.usage) : null,
-      usageUnit: values.usageUnit || null,
-      addressId: values.addressId || null,
-      notes: values.notes || null,
-      isActive: values.isActive,
-    };
-
     try {
+      const chosen = kindOf(values.typeName);
+      const detailLines = detailsOf(chosen)
+        .map((detail) => ({ label: detail.label, value: (values.details[detail.label] ?? "").trim() }))
+        .filter((detail) => detail.value)
+        .map((detail) => `${detail.label} : ${detail.value}`);
+      const notes = [...detailLines, ...(values.notes ? [values.notes] : [])].join("\n");
+      const usageUnit = chosen ? (chosen.usageUnit ?? null) : values.usageUnit || null;
+      const keep = (flag: unknown, value: string) => (chosen && !flag ? null : value || null);
+
+      const payload: SaveClientAssetValues = {
+        label: values.label,
+        assetTypeId: await typeIdFor(values.typeName),
+        make: keep(chosen?.make, values.make),
+        model: keep(chosen?.model, values.model),
+        year: chosen && !chosen.year ? null : values.year ? Number(values.year) : null,
+        serialNumber: keep(chosen?.serial, values.serialNumber),
+        reference: keep(chosen?.reference, values.reference),
+        usage: (chosen && !chosen.usageUnit) || !values.usage ? null : Number(values.usage.replace(",", ".")),
+        usageUnit: values.usage ? usageUnit : null,
+        addressId: values.addressId || null,
+        notes: notes || null,
+        isActive: values.isActive,
+      };
+
       if (asset) {
         await update.mutateAsync({ id: asset.id, values: payload });
         toast.success("Actif enregistré.");
@@ -151,6 +224,52 @@ export function AssetFormSheet({
         >
           <FieldGroup>
             <Controller
+              name="typeName"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="asset-type">Type</FieldLabel>
+                  <Select
+                    value={field.value || NONE}
+                    onValueChange={(next) => field.onChange(!next || next === NONE ? "" : next)}
+                  >
+                    <SelectTrigger id="asset-type" className="w-full">
+                      <SelectValue>{(current: string) => (current === NONE ? "Choisir le type" : current)}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE}>Aucun type</SelectItem>
+                      {assetKindGroups.map((group) => (
+                        <SelectGroup key={group}>
+                          <SelectLabel>{group}</SelectLabel>
+                          {assetKinds
+                            .filter((item) => item.group === group)
+                            .map((item) => (
+                              <SelectItem key={item.name} value={item.name}>
+                                {item.name}
+                              </SelectItem>
+                            ))}
+                        </SelectGroup>
+                      ))}
+                      {ownTypes.length > 0 && (
+                        <SelectGroup>
+                          <SelectLabel>Vos types</SelectLabel>
+                          {ownTypes.map((type) => (
+                            <SelectItem key={type.id} value={type.name}>
+                              {type.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      )}
+                    </SelectContent>
+                  </Select>
+                  <FieldDescription>
+                    La même liste que vos clients quand ils ajoutent un actif : les questions suivent le type.
+                  </FieldDescription>
+                </Field>
+              )}
+            />
+
+            <Controller
               name="label"
               control={form.control}
               render={({ field, fieldState }) => (
@@ -162,7 +281,7 @@ export function AssetFormSheet({
                   <Input
                     {...field}
                     id="asset-label"
-                    placeholder={ex("Corolla bleue de Monsieur Roy")}
+                    placeholder={kind?.example ?? ex("Corolla bleue de Monsieur Roy")}
                     aria-invalid={fieldState.invalid}
                   />
                   {fieldState.invalid ? (
@@ -174,137 +293,161 @@ export function AssetFormSheet({
               )}
             />
 
-            <Controller
-              name="assetTypeId"
-              control={form.control}
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor="asset-type">Type</FieldLabel>
-                  <AssetTypeField id="asset-type" value={field.value} onChange={field.onChange} />
-                  <FieldDescription>
-                    Véhicule, maison, bloc appartements, machinerie — votre liste, que vous
-                    complétez au fur et à mesure.
-                  </FieldDescription>
-                </Field>
-              )}
-            />
+            {(shows(kind?.make) || shows(kind?.model)) && (
+              <div className="grid grid-cols-2 gap-3">
+                {shows(kind?.make) && (
+                  <Controller
+                    name="make"
+                    control={form.control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel htmlFor="asset-make">Marque</FieldLabel>
+                        <Input {...field} id="asset-make" aria-invalid={fieldState.invalid} />
+                        {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                      </Field>
+                    )}
+                  />
+                )}
+                {shows(kind?.model) && (
+                  <Controller
+                    name="model"
+                    control={form.control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel htmlFor="asset-model">Modèle</FieldLabel>
+                        <Input {...field} id="asset-model" aria-invalid={fieldState.invalid} />
+                        {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                      </Field>
+                    )}
+                  />
+                )}
+              </div>
+            )}
 
-            <div className="grid grid-cols-2 gap-3">
+            {(shows(kind?.year) || shows(kind?.usageUnit)) && (
+              <div className="grid grid-cols-2 gap-3">
+                {shows(kind?.year) && (
+                  <Controller
+                    name="year"
+                    control={form.control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel htmlFor="asset-year">{kind?.year ?? "Année"}</FieldLabel>
+                        <Input
+                          {...field}
+                          id="asset-year"
+                          type="number"
+                          inputMode="numeric"
+                          min="1900"
+                          aria-invalid={fieldState.invalid}
+                        />
+                        {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                      </Field>
+                    )}
+                  />
+                )}
+                {shows(kind?.usageUnit) && (
+                  <Controller
+                    name="usage"
+                    control={form.control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel htmlFor="asset-usage">
+                          {kind?.usageUnit === "km"
+                            ? "Kilométrage"
+                            : kind?.usageUnit === "heures"
+                              ? "Heures d'utilisation"
+                              : "Usage"}
+                        </FieldLabel>
+                        <Input
+                          {...field}
+                          id="asset-usage"
+                          inputMode="decimal"
+                          placeholder={kind?.usageUnit ?? ex("142000")}
+                          aria-invalid={fieldState.invalid}
+                        />
+                        {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                      </Field>
+                    )}
+                  />
+                )}
+              </div>
+            )}
+
+            {!kind && (
               <Controller
-                name="make"
+                name="usageUnit"
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="asset-make">Marque</FieldLabel>
-                    <Input {...field} id="asset-make" placeholder={ex("Toyota")} aria-invalid={fieldState.invalid} />
+                    <FieldLabel htmlFor="asset-usage-unit">Unité de l&apos;usage</FieldLabel>
+                    <Input {...field} id="asset-usage-unit" placeholder={ex("km")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
                 )}
               />
+            )}
+
+            {shows(kind?.serial) && (
               <Controller
-                name="model"
+                name="serialNumber"
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="asset-model">Modèle</FieldLabel>
-                    <Input {...field} id="asset-model" placeholder={ex("Corolla")} aria-invalid={fieldState.invalid} />
-                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-                  </Field>
-                )}
-              />
-            </div>
-
-            <Controller
-              name="year"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="asset-year">Année</FieldLabel>
-                  <Input
-                    {...field}
-                    id="asset-year"
-                    type="number"
-                    min="1900"
-                    placeholder={ex("2018")}
-                    aria-invalid={fieldState.invalid}
-                  />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-                </Field>
-              )}
-            />
-
-            <Controller
-              name="serialNumber"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="asset-serial">Numéro de série</FieldLabel>
-                  <Input
-                    {...field}
-                    id="asset-serial"
-                    placeholder={ex("NIV, numéro de série")}
-                    aria-invalid={fieldState.invalid}
-                  />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-                </Field>
-              )}
-            />
-
-            <Controller
-              name="reference"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="asset-reference">Référence</FieldLabel>
-                  <Input
-                    {...field}
-                    id="asset-reference"
-                    placeholder={ex("Plaque, numéro d'unité")}
-                    aria-invalid={fieldState.invalid}
-                  />
-                  {fieldState.invalid ? (
-                    <FieldError errors={[fieldState.error]} />
-                  ) : (
-                    <FieldDescription>
-                      L&apos;autre numéro par lequel vous le cherchez.
-                    </FieldDescription>
-                  )}
-                </Field>
-              )}
-            />
-
-            <div className="grid grid-cols-2 gap-3">
-              <Controller
-                name="usage"
-                control={form.control}
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="asset-usage">Usage</FieldLabel>
+                    <FieldLabel htmlFor="asset-serial">{kind?.serial ?? "Numéro de série"}</FieldLabel>
                     <Input
                       {...field}
-                      id="asset-usage"
-                      type="number"
-                      step="1"
-                      min="0"
-                      placeholder={ex("142000")}
+                      id="asset-serial"
+                      placeholder={kind ? undefined : ex("NIV, numéro de série")}
                       aria-invalid={fieldState.invalid}
                     />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
                 )}
               />
+            )}
+
+            {shows(kind?.reference) && (
               <Controller
-                name="usageUnit"
+                name="reference"
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="asset-usage-unit">Unité</FieldLabel>
-                    <Input {...field} id="asset-usage-unit" placeholder={ex("km")} aria-invalid={fieldState.invalid} />
-                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    <FieldLabel htmlFor="asset-reference">{kind?.reference ?? "Référence"}</FieldLabel>
+                    <Input
+                      {...field}
+                      id="asset-reference"
+                      placeholder={kind ? undefined : ex("Plaque, numéro d'unité")}
+                      aria-invalid={fieldState.invalid}
+                    />
+                    {fieldState.invalid ? (
+                      <FieldError errors={[fieldState.error]} />
+                    ) : (
+                      !kind && <FieldDescription>L&apos;autre numéro par lequel vous le cherchez.</FieldDescription>
+                    )}
                   </Field>
                 )}
               />
-            </div>
+            )}
+
+            {detailsOf(kind).map((detail, index) => (
+              <Controller
+                key={detail.label}
+                name="details"
+                control={form.control}
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel htmlFor={`asset-detail-${index}`}>{detail.label}</FieldLabel>
+                    <Input
+                      id={`asset-detail-${index}`}
+                      value={field.value[detail.label] ?? ""}
+                      placeholder={detail.placeholder}
+                      onChange={(event) => field.onChange({ ...field.value, [detail.label]: event.target.value })}
+                    />
+                  </Field>
+                )}
+              />
+            ))}
 
             <Controller
               name="addressId"

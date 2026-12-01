@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -277,7 +278,10 @@ function AnswerDialog({ quote, answer, onClose }: { quote: QuoteRecord; answer: 
           )}
           {accepting && (
             <Field>
-              <FieldLabel htmlFor="quote-answer-signature">Votre nom complet</FieldLabel>
+              <FieldLabel htmlFor="quote-answer-signature">
+                Votre nom complet
+                <RequiredMark />
+              </FieldLabel>
               <Input
                 id="quote-answer-signature"
                 autoComplete="name"
@@ -290,7 +294,10 @@ function AnswerDialog({ quote, answer, onClose }: { quote: QuoteRecord; answer: 
           )}
           {accepting && (
             <Field>
-              <FieldLabel>Votre signature</FieldLabel>
+              <FieldLabel>
+                Votre signature
+                <RequiredMark />
+              </FieldLabel>
               <SignaturePad onChange={setDrawn} />
               <FieldDescription>
                 En signant, vous acceptez la soumission. Votre signature, votre nom, la date et

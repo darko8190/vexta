@@ -19,9 +19,14 @@ import { useTeamQuery } from "@/hooks/use-team";
 export function EmployeeMultiSelect({
   value,
   onChange,
+  id,
+  emptyLabel = "Tous les employés",
 }: {
   value: string[];
   onChange: (value: string[]) => void;
+  id?: string;
+  /** What nobody picked means. A filter: everybody. A form: nobody yet. */
+  emptyLabel?: string;
 }) {
   const { data: team } = useTeamQuery();
   const employees = [...(team?.employees ?? [])].sort((a, b) =>
@@ -30,7 +35,7 @@ export function EmployeeMultiSelect({
 
   const label =
     value.length === 0
-      ? "Tous les employés"
+      ? emptyLabel
       : value.length === 1
         ? (() => {
             const one = employees.find((employee) => employee.id === value[0]);
@@ -44,7 +49,7 @@ export function EmployeeMultiSelect({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" className="justify-between gap-2" />}>
+      <DropdownMenuTrigger render={<Button id={id} variant="outline" className="justify-between gap-2" />}>
         <Users />
         <span className="truncate">{label}</span>
         <ChevronDown className="opacity-60" />
@@ -52,7 +57,7 @@ export function EmployeeMultiSelect({
       <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
         {value.length > 0 && (
           <>
-            <DropdownMenuItem onClick={() => onChange([])}>Tous les employés</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onChange([])}>{emptyLabel === "Tous les employés" ? emptyLabel : "Tout décocher"}</DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
         )}

@@ -9,6 +9,7 @@ import { PASSWORD_HINT, passwordSchema } from "@/lib/password";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Spinner } from "@/components/ui/spinner";
 import { PasswordInput } from "@/components/auth/password-input";
 import { useAuth } from "@/lib/auth-context";
@@ -73,7 +74,10 @@ export function AcceptInvitationForm({ token, email }: { token: string; email: s
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="invite-password">Mot de passe</FieldLabel>
+              <FieldLabel htmlFor="invite-password">
+                Mot de passe
+                <RequiredMark />
+              </FieldLabel>
               <PasswordInput
                 {...field}
                 id="invite-password"
@@ -95,7 +99,10 @@ export function AcceptInvitationForm({ token, email }: { token: string; email: s
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="invite-confirmation">Confirmer le mot de passe</FieldLabel>
+              <FieldLabel htmlFor="invite-confirmation">
+                Confirmer le mot de passe
+                <RequiredMark />
+              </FieldLabel>
               <PasswordInput
                 {...field}
                 id="invite-confirmation"

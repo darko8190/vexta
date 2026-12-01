@@ -5,6 +5,7 @@ import { Languages, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { languageLevelLabels } from "@/lib/labels";
@@ -84,7 +85,10 @@ export function CvLanguages<T extends LanguagesFormShape>({ control }: { control
               control={typed}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={`cv-lang-name-${index}`}>Langue</FieldLabel>
+                  <FieldLabel htmlFor={`cv-lang-name-${index}`}>
+                    Langue
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input
                     {...field}
                     id={`cv-lang-name-${index}`}

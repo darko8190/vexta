@@ -104,6 +104,7 @@ export function TimesheetFormSheet({
   projectId,
   entry,
   defaultTaskId,
+  defaultEmployeeId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -111,6 +112,8 @@ export function TimesheetFormSheet({
   entry?: TimesheetEntry;
   /** Opened from a task's page: a new row is filed against that task until somebody says otherwise. */
   defaultTaskId?: string;
+  /** Opened from an employee's file: a new row is theirs until somebody says otherwise. */
+  defaultEmployeeId?: string;
 }) {
   const isEditing = Boolean(entry);
   const save = useSaveTimesheet(projectId);
@@ -142,7 +145,7 @@ export function TimesheetFormSheet({
     const start = entry?.startDate ?? today();
 
     form.reset({
-      employeeId: entry?.employeeId ?? "",
+      employeeId: entry?.employeeId ?? defaultEmployeeId ?? "",
       startDate: start,
       endDate: entry?.endDate ?? start,
       startTime: entry?.startTime ?? "",
@@ -154,7 +157,7 @@ export function TimesheetFormSheet({
     // An entry whose two dates already differ was set by hand once, so moving the start date
     // must not quietly pull the end date back onto it.
     endDateEdited.current = entry !== undefined && entry.startDate !== entry.endDate;
-  }, [open, entry, form, defaultTaskId]);
+  }, [open, entry, form, defaultTaskId, defaultEmployeeId]);
 
   const [startDate, startTime, endDate, endTime] = useWatch({
     control: form.control,

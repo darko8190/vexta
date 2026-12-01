@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError, api } from "@/lib/api";
@@ -88,11 +89,17 @@ export function PayPalCard() {
               identifiant client et son secret.
             </FieldDescription>
             <Field>
-              <FieldLabel htmlFor="paypal-client">Identifiant client (Client ID)</FieldLabel>
+              <FieldLabel htmlFor="paypal-client">
+                Identifiant client (Client ID)
+                <RequiredMark />
+              </FieldLabel>
               <Input id="paypal-client" value={clientId} onChange={(event) => setClientId(event.target.value)} autoComplete="off" />
             </Field>
             <Field>
-              <FieldLabel htmlFor="paypal-secret">Secret</FieldLabel>
+              <FieldLabel htmlFor="paypal-secret">
+                Secret
+                <RequiredMark />
+              </FieldLabel>
               <Input
                 id="paypal-secret"
                 type="password"

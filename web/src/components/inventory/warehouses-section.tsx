@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkbookMenu } from "@/components/import-export/workbook-menu";
 import { useState } from "react";
 import { MoreHorizontal, Pencil, Plus, Trash2, Warehouse as WarehouseIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -89,7 +90,10 @@ export function WarehousesSection() {
             Où les choses sont rangées, et combien il en reste à chaque endroit.
           </p>
         </div>
-        {addButton}
+        <div className="flex flex-wrap items-center gap-2">
+          <WorkbookMenu entity="entrepots" label="entrepôts" />
+          {addButton}
+        </div>
       </div>
 
       {isLoading ? (

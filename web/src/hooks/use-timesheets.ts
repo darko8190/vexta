@@ -10,6 +10,8 @@ import type { SaveTimesheetValues, TimesheetEntry } from "@/lib/types";
 function invalidate(queryClient: ReturnType<typeof useQueryClient>, projectId: string) {
   queryClient.invalidateQueries({ queryKey: ["projects", projectId, "timesheets"] });
   queryClient.invalidateQueries({ queryKey: ["projects", projectId, "summary"] });
+  // The same hours, read from the employee's file.
+  queryClient.invalidateQueries({ queryKey: ["rh"] });
 }
 
 export function useTimesheetsQuery(projectId: string | undefined, enabled = true) {

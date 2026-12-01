@@ -117,7 +117,15 @@ public record ClientContactDto(
     string? Phone,
     string? Notes,
     ClientAccessDto Access,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    /// <summary>The client this contact is, when it is one of the company's clients.</summary>
+    Guid? LinkedClientId = null,
+    string? LinkedClientName = null,
+    /// <summary>
+    /// Not a contact typed on this client, but another client that lists this one as its contact:
+    /// shown here so the link reads both ways. Changed from that client's file.
+    /// </summary>
+    bool IsReverse = false);
 
 public record UpsertClientContactRequest(
     string FirstName,
@@ -125,4 +133,6 @@ public record UpsertClientContactRequest(
     string? Role,
     string? Email,
     string? Phone,
-    string? Notes);
+    string? Notes,
+    /// <summary>The client this contact is. Null: none, or found by the e-mail when it matches one.</summary>
+    Guid? LinkedClientId = null);

@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
@@ -52,23 +53,27 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
-function toFormValues(team?: TeamRecord): FormValues {
+function toFormValues(team?: TeamRecord, startWith: string[] = []): FormValues {
   return {
     name: team?.name ?? "",
     description: team?.description ?? "",
     leadEmployeeId: team?.leadEmployeeId ?? NO_LEAD,
-    memberIds: team?.members.map((m) => m.id) ?? [],
+    memberIds: team?.members.map((m) => m.id) ?? startWith,
   };
 }
 
-function TeamFormSheet({
+/** One team, new or existing. Also opened from an employee's file, with them already ticked. */
+export function TeamFormSheet({
   open,
   onOpenChange,
   team,
+  startWith,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   team?: TeamRecord;
+  /** The members a new team starts with: the employee whose file opened it. */
+  startWith?: string[];
 }) {
   const isEditing = Boolean(team);
   const save = useSaveTeam();
@@ -77,12 +82,13 @@ function TeamFormSheet({
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: toFormValues(team),
+    defaultValues: toFormValues(team, startWith),
   });
 
+  const startKey = (startWith ?? []).join(",");
   useEffect(() => {
-    if (open) form.reset(toFormValues(team));
-  }, [open, team, form]);
+    if (open) form.reset(toFormValues(team, startKey ? startKey.split(",") : []));
+  }, [open, team, form, startKey]);
 
   // useWatch, not form.watch: the React Compiler lint rejects the latter inside render, and the
   // lead list has to follow the membership as it is ticked.
@@ -128,7 +134,10 @@ function TeamFormSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="team-name">Nom</FieldLabel>
+                  <FieldLabel htmlFor="team-name">
+                    Nom
+                    <RequiredMark />
+                  </FieldLabel>
                   <Input {...field} id="team-name" placeholder={ex("Toiture")} aria-invalid={fieldState.invalid} />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
@@ -152,7 +161,10 @@ function TeamFormSheet({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel>Membres</FieldLabel>
+                  <FieldLabel>
+                    Membres
+                    <RequiredMark />
+                  </FieldLabel>
                   {employees.length === 0 ? (
                     <FieldDescription>
                       Aucun employé n&apos;existe encore. Ajoutez-en dans Employés pour composer une équipe.

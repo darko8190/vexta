@@ -8,6 +8,7 @@ import * as z from "zod";
 import { MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { AuthCard } from "@/components/auth/auth-card";
@@ -92,7 +93,10 @@ export default function ForgotPasswordPage() {
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="forgot-email">Courriel</FieldLabel>
+                <FieldLabel htmlFor="forgot-email">
+                  Courriel
+                  <RequiredMark />
+                </FieldLabel>
                 <Input
                   {...field}
                   id="forgot-email"

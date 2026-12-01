@@ -215,7 +215,7 @@ function AddAssignmentDialog({ projectId, taken, onClose }: { projectId: string;
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 px-4">
-          <EmployeeSelect id="assignment-employee" label="Employé" value={employeeId} onChange={setEmployeeId} emptyLabel="Choisir…" />
+          <EmployeeSelect id="assignment-employee" label="Employé" value={employeeId} onChange={setEmployeeId} emptyLabel="Choisir…" required />
           <Field>
             <FieldLabel htmlFor="assignment-role">Rôle sur le projet</FieldLabel>
             <Input

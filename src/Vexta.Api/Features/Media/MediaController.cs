@@ -19,6 +19,7 @@ public partial class MediaController(
     VextaDbContext db,
     ICurrentUserService currentUser,
     IR2StorageService storage,
+    MediaImportService importer,
     ILogger<MediaController> logger) : ControllerBase
 {
     private const long MaxBytes = 50L * 1024 * 1024;
@@ -229,6 +230,20 @@ public partial class MediaController(
         await db.SaveChangesAsync();
 
         return Ok(ToDto(asset));
+    }
+
+    /// <summary>
+    /// A file by its address or as base64, fetched and stored here in one call: the way in for an
+    /// assistant (ChatGPT, Claude) that cannot send bytes to the signed upload URL.
+    /// </summary>
+    [HttpPost("importer")]
+    [RequireBusinessTenant]
+    public async Task<ActionResult<MediaAssetDto>> Import(ImportMediaRequest request, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+
+        var (asset, error) = await importer.ImportAsync(tenantId, currentUser.UserId, request.Url, request.Base64, request.Nom, ct);
+        return asset is null ? BadRequest(new { message = error }) : Ok(ToDto(asset));
     }
 
     [HttpGet("{id:guid}/link")]

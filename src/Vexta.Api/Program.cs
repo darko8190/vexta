@@ -39,14 +39,14 @@ builder.Services.AddHttpClient();
 // What an MCP assistant asks Vexta to fetch (a product picture by its address). Redirects are
 // followed by hand so each hop is checked, and the address actually connected to must be public:
 // checked here, at connect time, so a name that resolves to an inside address cannot slip by.
-builder.Services.AddHttpClient(Vexta.Api.Services.AssistantUploadTool.DownloadClient, client =>
+builder.Services.AddHttpClient(Vexta.Api.Services.MediaImportService.DownloadClient, client =>
     {
         client.Timeout = TimeSpan.FromSeconds(30);
     })
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
     {
         AllowAutoRedirect = false,
-        ConnectCallback = Vexta.Api.Services.AssistantUploadTool.ConnectPublicOnlyAsync,
+        ConnectCallback = Vexta.Api.Services.MediaImportService.ConnectPublicOnlyAsync,
     });
 
 // Behind Traefik the API only ever sees a plain HTTP request from the proxy. Without this it
@@ -84,6 +84,7 @@ builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(k
 builder.AddNpgsqlDbContext<VextaDbContext>("vextadb");
 
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddScoped<MediaImportService>();
 builder.Services.AddScoped<ISecretProtector, SecretProtector>();
 builder.Services.AddScoped<IPlatformSettingsService, PlatformSettingsService>();
 builder.Services.AddScoped<IMailgunService, MailgunService>();

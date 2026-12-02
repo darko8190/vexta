@@ -120,9 +120,9 @@ public class McpController(
                         + "employés, produits). Les routes sont en français et ne se devinent pas : appelez d'abord "
                         + "lister_routes pour les connaître, puis appeler_api. Avant de créer quelque chose, lisez un "
                         + "enregistrement existant du même genre pour voir la forme du JSON. Les réponses sont le JSON "
-                        + "de l'application. Une image ou un PDF (image d'un produit, document) s'ajoute avec "
-                        + "televerser_fichier, à partir de son adresse ou de son contenu base64, puis se relie avec "
-                        + "appeler_api."
+                        + "de l'application. L'image d'un produit s'ajoute depuis son adresse https avec POST "
+                        + "api/products/{id}/images/importer ({\"url\":\"https://…\",\"isPrimary\":true}) ; tout autre "
+                        + "fichier avec POST api/media/importer ({\"url\"} ou {\"base64\",\"nom\"}), qui répond l'id à relier."
                         + (key.CanWrite ? "" : " Cette clé ne permet que la lecture (GET)."),
                 });
 
@@ -199,8 +199,7 @@ public class McpController(
 
         if (upload)
         {
-            var uploader = new AssistantUploadTool(
-                http, httpClientFactory.CreateClient(AssistantUploadTool.DownloadClient), baseAddress, authorization, key.CanWrite);
+            var uploader = new AssistantUploadTool(http, baseAddress, authorization, key.CanWrite);
             return await uploader.ExecuteAsync(arguments, ct);
         }
 

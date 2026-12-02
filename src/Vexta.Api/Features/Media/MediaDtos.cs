@@ -40,3 +40,9 @@ public record ConfirmUploadRequest(
 public record MediaLinkDto(string Url);
 
 public record RenameMediaRequest(string FileName);
+
+/// <summary>
+/// A file brought in by address or as base64, for an assistant that cannot do the browser's
+/// signed upload. <paramref name="Nom"/> is the file name; optional with an address.
+/// </summary>
+public record ImportMediaRequest(string? Url, string? Base64, string? Nom);

@@ -25,7 +25,8 @@ namespace Vexta.Api.Features.Products;
 public class ProductsController(
     VextaDbContext db,
     ICurrentUserService currentUser,
-    IR2StorageService storage) : ControllerBase
+    IR2StorageService storage,
+    MediaImportService importer) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedResult<ProductDto>>> List(
@@ -519,6 +520,50 @@ public class ProductsController(
             SortOrder = index
         }));
 
+        product.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+
+        return Ok(await ImagesAsync(id, ct));
+    }
+
+    /// <summary>
+    /// One picture, from its address or as base64, added to the product's images — beside the ones
+    /// it already has, never in their place. The way an assistant adds a product's photo in one
+    /// call, since it cannot send bytes to the browser's signed upload.
+    /// </summary>
+    [Authorize(Roles = Roles.Managers)]
+    [HttpPost("{id:guid}/images/importer")]
+    [RequireBusinessTenant]
+    public async Task<ActionResult<List<ProductImageDto>>> ImportImage(
+        Guid id, ImportProductImageRequest request, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return Forbid();
+        if (!await db.Products.AnyAsync(p => p.Id == id, ct)) return NotFound(new { message = "Ce produit n'existe pas." });
+
+        var (asset, error) = await importer.ImportAsync(
+            tenantId, currentUser.UserId, request.Url, request.Base64, request.Nom ?? request.Name, ct);
+        if (asset is null) return BadRequest(new { message = error });
+
+        var existing = await db.ProductImages.Where(i => i.ProductId == id).ToListAsync(ct);
+        // The first picture a product gets is its main one, whatever was asked.
+        var primary = request.IsPrimary || existing.Count == 0;
+        if (primary)
+        {
+            foreach (var image in existing) image.IsPrimary = false;
+        }
+
+        db.ProductImages.Add(new ProductImage
+        {
+            TenantId = tenantId,
+            ProductId = id,
+            MediaAssetId = asset.Id,
+            Name = Clean(request.Name),
+            IsPrimary = primary,
+            // A main picture goes first, as SaveImages puts it; any other goes last.
+            SortOrder = primary ? existing.Select(i => i.SortOrder).DefaultIfEmpty(0).Min() - 1 : existing.Select(i => i.SortOrder).DefaultIfEmpty(-1).Max() + 1,
+        });
+
+        var product = await db.Products.FirstAsync(p => p.Id == id, ct);
         product.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
 

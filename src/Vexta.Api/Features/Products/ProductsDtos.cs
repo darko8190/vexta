@@ -209,3 +209,9 @@ public record ProductBrowseDto(
     Guid Id, int Number, string? Code, string Title, string? Unit, Guid? CategoryId, string? CategoryName,
     string? SubCategoryName, decimal? PurchasePrice, decimal? MarginPercent, decimal? SellingPrice,
     bool TracksInventory, decimal QuantityOnHand, string? ImageUrl);
+
+/// <summary>
+/// One picture fetched from its address (or given as base64) and added to the product's own —
+/// added, never replacing the ones it has. <paramref name="IsPrimary"/> makes it the main one.
+/// </summary>
+public record ImportProductImageRequest(string? Url, string? Base64, string? Nom, string? Name, bool IsPrimary = false);

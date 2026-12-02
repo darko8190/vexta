@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
+  InlineSheet,
   Sheet,
   SheetClose,
   SheetContent,
@@ -137,10 +138,13 @@ function JobFormSheet({
   open,
   onOpenChange,
   job,
+  withDocuments = true,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   job?: JobPosting;
+  /** Off in the posting's Détails tab, where the files have their own tab beside it. */
+  withDocuments?: boolean;
 }) {
   const isEditing = Boolean(job);
   const save = useSaveJobPosting();
@@ -539,7 +543,7 @@ function JobFormSheet({
 
             {/* On a saved posting the files save themselves; on a new one they are hung on it
                 right after it is created. */}
-            {job ? (
+            {!withDocuments ? null : job ? (
               <JobDocumentsField job={job} />
             ) : (
               <JobDocumentsField pending={pendingDocs} onPendingChange={setPendingDocs} />
@@ -640,19 +644,19 @@ export function JobPostingsSection({
               </div>
             )}
           </div>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setEditing(opened);
-              setFormOpen(true);
-            }}
-          >
-            <Pencil />
-            Modifier
-          </Button>
         </div>
         <SettingsTabs
           tabs={[
+            {
+              value: "details",
+              label: "Détails",
+              // The posting itself, edited in place: what was only reachable behind « Modifier ».
+              content: (
+                <InlineSheet>
+                  <JobFormSheet key={opened.id} open onOpenChange={() => {}} job={opened} withDocuments={false} />
+                </InlineSheet>
+              ),
+            },
             {
               value: "candidatures",
               label: "Candidatures",
@@ -676,7 +680,6 @@ export function JobPostingsSection({
             },
           ]}
         />
-        <JobFormSheet open={formOpen} onOpenChange={setFormOpen} job={editing} />
       </div>
     );
   }

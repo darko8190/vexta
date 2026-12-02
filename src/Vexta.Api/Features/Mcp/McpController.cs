@@ -120,7 +120,9 @@ public class McpController(
                         + "employés, produits). Les routes sont en français et ne se devinent pas : appelez d'abord "
                         + "lister_routes pour les connaître, puis appeler_api. Avant de créer quelque chose, lisez un "
                         + "enregistrement existant du même genre pour voir la forme du JSON. Les réponses sont le JSON "
-                        + "de l'application."
+                        + "de l'application. Une image ou un PDF (image d'un produit, document) s'ajoute avec "
+                        + "televerser_fichier, à partir de son adresse ou de son contenu base64, puis se relie avec "
+                        + "appeler_api."
                         + (key.CanWrite ? "" : " Cette clé ne permet que la lecture (GET)."),
                 });
 
@@ -148,16 +150,25 @@ public class McpController(
                                 + (key.CanWrite ? "" : " Cette clé est en lecture seule : seul GET est permis."),
                             ["inputSchema"] = JsonNode.Parse(AssistantApiTool.Schema().GetRawText()),
                         },
+                        new JsonObject
+                        {
+                            ["name"] = AssistantUploadTool.Name,
+                            ["description"] = AssistantUploadTool.Description
+                                + (key.CanWrite ? "" : " Cette clé est en lecture seule : le téléversement sera refusé."),
+                            ["inputSchema"] = JsonNode.Parse(AssistantUploadTool.Schema().GetRawText()),
+                        },
                     },
                 });
 
             case "tools/call":
                 var name = parameters?["name"]?.GetValue<string>();
-                if (name != AssistantApiTool.Name && name != RoutesTool) return Error(id, -32602, $"Outil inconnu : {name}.");
+                if (name != AssistantApiTool.Name && name != RoutesTool && name != AssistantUploadTool.Name)
+                    return Error(id, -32602, $"Outil inconnu : {name}.");
 
+                var arguments = parameters?["arguments"]?.ToJsonString() ?? "{}";
                 var text = name == RoutesTool
                     ? AssistantApiTool.RouteCatalogue(endpoints)
-                    : await CallAsync(key, parameters?["arguments"]?.ToJsonString() ?? "{}", ct);
+                    : await CallAsync(key, arguments, upload: name == AssistantUploadTool.Name, ct);
                 return Result(id, new JsonObject
                 {
                     ["content"] = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = text } },
@@ -170,7 +181,7 @@ public class McpController(
     }
 
     /// <summary>One API call, as the key's owner in the key's company.</summary>
-    private async Task<string> CallAsync(McpKey key, string arguments, CancellationToken ct)
+    private async Task<string> CallAsync(McpKey key, string arguments, bool upload, CancellationToken ct)
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == key.UserId, ct);
         var membership = await db.TenantMemberships.IgnoreQueryFilters().AsNoTracking()
@@ -183,13 +194,17 @@ public class McpController(
         var http = httpClientFactory.CreateClient("assistant-api");
         http.Timeout = TimeSpan.FromSeconds(60);
 
-        var tool = new AssistantApiTool(
-            http,
-            AssistantApiTool.SelfBaseAddress(server, Request),
-            $"Bearer {tokens.CreateAccessToken(user, membership)}",
-            key.CanWrite,
-            logger);
+        var baseAddress = AssistantApiTool.SelfBaseAddress(server, Request);
+        var authorization = $"Bearer {tokens.CreateAccessToken(user, membership)}";
 
+        if (upload)
+        {
+            var uploader = new AssistantUploadTool(
+                http, httpClientFactory.CreateClient(AssistantUploadTool.DownloadClient), baseAddress, authorization, key.CanWrite);
+            return await uploader.ExecuteAsync(arguments, ct);
+        }
+
+        var tool = new AssistantApiTool(http, baseAddress, authorization, key.CanWrite, logger);
         return await tool.ExecuteAsync(arguments, ct);
     }
 

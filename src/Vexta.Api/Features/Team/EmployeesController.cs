@@ -98,6 +98,15 @@ public class EmployeesController(
         };
 
         db.Employees.Add(employee);
+
+        if (request.Wage is { } startingWage)
+        {
+            var (wage, wageError) = await Vexta.Api.Features.Hr.EmployeePayController.BuildWageAsync(
+                db, tenantId, employee.Id, startingWage, currentUser.UserId, ct);
+            if (wageError is not null) return BadRequest(new { message = wageError });
+            db.EmployeeWages.Add(wage!);
+        }
+
         await db.SaveChangesAsync(ct);
 
         return Ok(ToDto(employee, EmptySet, EmptySet, DateTimeOffset.UtcNow));

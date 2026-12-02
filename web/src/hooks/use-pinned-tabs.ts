@@ -13,6 +13,18 @@ export interface PinnedTab {
   /** The section's key on that screen. */
   section: string;
   label: string;
+  /** The sub-tab's own Lucide icon, by name (user-search). Pins saved before it fall back to the tab's. */
+  icon?: string;
+}
+
+/** A Lucide icon's name as its dynamic import knows it: UserSearch → user-search, Building2 → building-2. */
+export function lucideIconName(icon: { displayName?: string } | undefined) {
+  const name = icon?.displayName;
+  if (!name) return undefined;
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replace(/([a-zA-Z])(\d)/g, "$1-$2")
+    .toLowerCase();
 }
 
 const KEY = "vexta.menu-pins";
@@ -82,7 +94,12 @@ export function usePinnedTabs() {
         ? pins.filter((item) => !(item.path === pin.path && item.section === pin.section))
         : [...pins, pin],
     );
-  return { pins, isPinned, toggle };
+  /** Gives a pin its sub-tab's icon when it has none yet, or when the screen changed it. */
+  const setIcon = (path: string, section: string, icon: string | undefined) => {
+    if (!icon || !pins.some((pin) => pin.path === path && pin.section === section && pin.icon !== icon)) return;
+    write(pins.map((pin) => (pin.path === path && pin.section === section ? { ...pin, icon } : pin)));
+  };
+  return { pins, isPinned, toggle, setIcon };
 }
 
 /** The link a pinned sub-tab opens. */

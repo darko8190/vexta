@@ -5,6 +5,7 @@ import type {
   AssignableRole,
   Employee,
   EmployeeDetail,
+  SaveEmployeeWageValues,
   TeamList,
 } from "@/lib/types";
 
@@ -24,6 +25,8 @@ export interface SaveEmployeeValues {
   tenantRoleId?: string | null;
   /** yyyy-MM-dd, or null for none. */
   birthDate?: string | null;
+  /** The starting rate, on creation: saved with the employee and listed in their Salaires. */
+  wage?: SaveEmployeeWageValues;
 }
 
 export function useTeamQuery() {

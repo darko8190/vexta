@@ -215,6 +215,12 @@ public class AssistantApiTool(
                 method, path, (int)response.StatusCode, stopwatch.ElapsedMilliseconds);
 
             var header = $"HTTP {(int)response.StatusCode} {response.StatusCode}";
+            // A 404 with nothing in it is a route that does not exist, not a record that is gone.
+            if (response.StatusCode == HttpStatusCode.NotFound && string.IsNullOrWhiteSpace(text))
+            {
+                text = "Cette route n'existe pas. Les routes sont en français : consulte la liste des routes "
+                    + "(outil lister_routes, ou celle de tes instructions) au lieu de deviner.";
+            }
             return truncated
                 ? $"{header}\n{text}\n\n[Réponse tronquée. Demande une page plus petite ou filtre la recherche.]"
                 : $"{header}\n{text}";

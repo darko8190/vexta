@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2, UserRound } from "lucide-react";
@@ -237,7 +237,14 @@ export function ProjectFormSheet({
   defaultClientId,
   defaultClientAssetId,
   defaultTemplateId,
+  paired = false,
 }: {
+  /**
+   * The project's Détails tab: the sections one under the other, and inside each the fields that
+   * belong together side by side, two by two. Four columns suit the wide creation sheet, not a
+   * tab that shares the page with the amounts.
+   */
+  paired?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   project?: ProjectRecord;
@@ -249,6 +256,13 @@ export function ProjectFormSheet({
 }) {
   const isEditing = Boolean(project);
   const router = useRouter();
+  // In the Détails tab each section is one block, its heading shown, its fields in pairs. In the
+  // sheet the pair wrappers vanish (contents) and the four columns stay as they were.
+  const group = paired ? "" : "xl:px-6 xl:first:pl-0 xl:last:pr-0";
+  const heading = paired
+    ? "border-b border-border pb-2 text-sm font-semibold text-foreground"
+    : "text-sm font-semibold text-foreground lg:sr-only";
+  const pair = paired ? "grid items-start gap-5 sm:grid-cols-2 sm:gap-4" : "contents";
   const createProject = useCreateProject();
   const updateProject = useUpdateProject();
 
@@ -518,6 +532,46 @@ export function ProjectFormSheet({
     }
   }, [open, clientAssetId, clientAssets, form]);
 
+  // One copy, placed by the layout: beside the classification in pairs, after the tax box otherwise.
+  const policyField = (
+            <fieldset disabled={billed} className="contents">
+            <Controller
+              name="pricePolicyId"
+              control={form.control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="project-policy">Politique de prix</FieldLabel>
+                  <Select
+                    value={field.value || null}
+                    onValueChange={(value) => field.onChange(value === NO_POLICY ? "" : (value ?? ""))}
+                  >
+                    <SelectTrigger id="project-policy" className="w-full">
+                      <SelectValue>
+                        {(value: string) =>
+                          !value
+                            ? "Politique par défaut"
+                            : (policies?.find((policy) => policy.id === value)?.name ?? "Chargement…")
+                        }
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_POLICY}>Politique par défaut</SelectItem>
+                      {(policies ?? []).map((policy) => (
+                        <SelectItem key={policy.id} value={policy.id}>
+                          {policy.name} — {policy.kind === "Produit" ? "prix du produit" : `${policy.marginPercent} %`}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldDescription>
+                    La marge appliquée aux matériaux et aux équipements de ce projet.
+                  </FieldDescription>
+                </Field>
+              )}
+            />
+            </fieldset>
+  );
+
   return (
     <Sheet
       open={open}
@@ -568,9 +622,10 @@ export function ProjectFormSheet({
           onSubmit={form.handleSubmit(onSubmit)}
           noValidate
         >
-          <div className="grid gap-8 lg:grid-cols-2 lg:gap-6 xl:grid-cols-4 xl:gap-0 xl:divide-x xl:divide-border">
-            <FieldGroup className="xl:px-6 xl:first:pl-0 xl:last:pr-0">
-              <h3 className="text-sm font-semibold text-foreground lg:sr-only">Client et lieu</h3>
+          <div className={paired ? "space-y-8" : "grid gap-8 lg:grid-cols-2 lg:gap-6 xl:grid-cols-4 xl:gap-0 xl:divide-x xl:divide-border"}>
+            <FieldGroup className={group}>
+              <h3 className={heading}>Client et lieu</h3>
+            <div className={pair}>
             <fieldset disabled={billed} className="contents">
             <Controller
               name="clientId"
@@ -625,6 +680,8 @@ export function ProjectFormSheet({
                 </Field>
               )}
             />
+            </div>
+            <div className={pair}>
             <Controller
               name="billingContactId"
               control={form.control}
@@ -660,6 +717,8 @@ export function ProjectFormSheet({
                 </Field>
               )}
             />
+            </div>
+            <div className={pair}>
             <Controller
               name="clientAddressId"
               control={form.control}
@@ -680,7 +739,7 @@ export function ProjectFormSheet({
               name="sameAddressAsClient"
               control={form.control}
               render={({ field }) => (
-                <Field orientation="horizontal">
+                <Field orientation="horizontal" className={paired ? "sm:pt-8" : undefined}>
                   <Checkbox
                     id="project-same-address"
                     checked={field.value}
@@ -692,9 +751,11 @@ export function ProjectFormSheet({
                 </Field>
               )}
             />
+            </div>
             {/* Only asked for when it differs. Showing it always would invite the same address
                 to be entered twice, and a copy goes stale the moment the client moves. */}
             {!sameAddress && (
+              <div className={pair}>
               <Controller
                 name="siteAddressId"
                 control={form.control}
@@ -720,10 +781,12 @@ export function ProjectFormSheet({
                   </Field>
                 )}
               />
+              </div>
             )}
             </FieldGroup>
-            <FieldGroup className="xl:px-6 xl:first:pl-0 xl:last:pr-0">
-              <h3 className="text-sm font-semibold text-foreground lg:sr-only">Projet</h3>
+            <FieldGroup className={group}>
+              <h3 className={heading}>Projet</h3>
+            <div className={pair}>
             <Controller
               name="poNumber"
               control={form.control}
@@ -739,7 +802,8 @@ export function ProjectFormSheet({
                 </Field>
               )}
             />
-            <div className="grid grid-cols-2 gap-3">
+            </div>
+            <div className={paired ? "grid grid-cols-2 gap-4" : "grid grid-cols-2 gap-3"}>
               <Controller
                 name="startDate"
                 control={form.control}
@@ -807,6 +871,7 @@ export function ProjectFormSheet({
               onCategoryChange={(id) => form.setValue("categoryId", id, { shouldDirty: true })}
               onSubCategoryChange={(id) => form.setValue("subCategoryId", id, { shouldDirty: true })}
             />
+            <div className={pair}>
             <Controller
               name="status"
               control={form.control}
@@ -863,9 +928,11 @@ export function ProjectFormSheet({
                 </Field>
               )}
             />
+            </div>
             </FieldGroup>
-            <FieldGroup className="xl:px-6 xl:first:pl-0 xl:last:pr-0">
-              <h3 className="text-sm font-semibold text-foreground lg:sr-only">Coûts et réglages</h3>
+            <FieldGroup className={group}>
+              <h3 className={heading}>Coûts et réglages</h3>
+            <div className={pair}>
             <Controller
               name="estimate"
               control={form.control}
@@ -924,6 +991,8 @@ export function ProjectFormSheet({
               )}
             />
             </fieldset>
+            </div>
+            <div className={pair}>
             <Controller
               name="wageClassificationId"
               control={form.control}
@@ -970,6 +1039,9 @@ export function ProjectFormSheet({
                 </Field>
               )}
             />
+            {/* Beside the classification in the Détails tab; after the tax box in the sheet. */}
+            {paired && policyField}
+            </div>
             <fieldset disabled={billed} className="contents">
             <Controller
               name="isTaxExempt"
@@ -998,42 +1070,7 @@ export function ProjectFormSheet({
               )}
             />
             </fieldset>
-            <fieldset disabled={billed} className="contents">
-            <Controller
-              name="pricePolicyId"
-              control={form.control}
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor="project-policy">Politique de prix</FieldLabel>
-                  <Select
-                    value={field.value || null}
-                    onValueChange={(value) => field.onChange(value === NO_POLICY ? "" : (value ?? ""))}
-                  >
-                    <SelectTrigger id="project-policy" className="w-full">
-                      <SelectValue>
-                        {(value: string) =>
-                          !value
-                            ? "Politique par défaut"
-                            : (policies?.find((policy) => policy.id === value)?.name ?? "Chargement…")
-                        }
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_POLICY}>Politique par défaut</SelectItem>
-                      {(policies ?? []).map((policy) => (
-                        <SelectItem key={policy.id} value={policy.id}>
-                          {policy.name} — {policy.kind === "Produit" ? "prix du produit" : `${policy.marginPercent} %`}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FieldDescription>
-                    La marge appliquée aux matériaux et aux équipements de ce projet.
-                  </FieldDescription>
-                </Field>
-              )}
-            />
-            </fieldset>
+            {!paired && policyField}
             <div className="space-y-3 rounded-lg border border-border p-3">
               <Controller
                 name="recurring"
@@ -1118,8 +1155,9 @@ export function ProjectFormSheet({
               )}
             </div>
             </FieldGroup>
-            <FieldGroup className="xl:px-6 xl:first:pl-0 xl:last:pr-0">
-              <h3 className="text-sm font-semibold text-foreground lg:sr-only">Travail</h3>
+            <FieldGroup className={group}>
+              <h3 className={heading}>Travail</h3>
+            <div className={pair}>
             <Controller
               name="responsibleEmployeeId"
               control={form.control}
@@ -1133,6 +1171,7 @@ export function ProjectFormSheet({
                 />
               )}
             />
+            </div>
             {!isEditing && <TaskLines lines={tasks} onChange={changeTasks} />}
             <Controller
               name="description"

@@ -28,6 +28,7 @@ import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 import { useViewMode } from "@/lib/view-mode";
 import { NavGrid, NavLinks } from "@/components/layout/nav-links";
 import { pinnedHref, usePinnedTabs } from "@/hooks/use-pinned-tabs";
+import { pinnedTabIcon } from "@/components/layout/pinned-tab-icon";
 import { FeedbackButton } from "@/components/layout/feedback-button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { TrialBanner } from "@/components/layout/trial-banner";
@@ -182,7 +183,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     item,
     ...pins
       .filter((pin) => !item.depth && !item.href.includes("?") && pin.path === item.href)
-      .map((pin) => ({ href: pinnedHref(pin), label: pin.label, icon: item.icon, depth: 1 })),
+      .map((pin) => ({ href: pinnedHref(pin), label: pin.label, icon: pinnedTabIcon(pin.icon, item.icon), depth: 1 })),
   ]);
 
   // The bars above the page (super admin, free trial), measured into a CSS variable so a form

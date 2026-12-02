@@ -38,9 +38,199 @@ import { formatDateOnly, todayIso } from "@/lib/dates";
 import { wageKindLabels } from "@/lib/labels";
 import { formatAmount } from "@/lib/money";
 import { ex } from "@/lib/placeholders";
-import type { EmployeeWage, WageKind } from "@/lib/types";
+import type { EmployeeWage, SaveEmployeeWageValues, WageKind } from "@/lib/types";
 
 const kinds = Object.keys(wageKindLabels) as WageKind[];
+
+export interface WageDraft {
+  effectiveOn: string;
+  setEffectiveOn: (value: string) => void;
+  kind: WageKind;
+  setKind: (value: WageKind) => void;
+  amount: string;
+  setAmount: (value: string) => void;
+  note: string;
+  setNote: (value: string) => void;
+  stepId: string | null;
+  setStepId: (value: string | null) => void;
+  classifications: ReturnType<typeof useWageClassificationsQuery>["data"];
+  /** The values to send, or the message to show when something is missing. */
+  check: () => { values: SaveEmployeeWageValues } | { error: string };
+}
+
+/** The fields of one rate, held together: the wage sheet and the new employee form both use them. */
+export function useWageDraft(enabled: boolean): WageDraft {
+  const [effectiveOn, setEffectiveOn] = useState(todayIso());
+  const [kind, setKind] = useState<WageKind>("Horaire");
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  // A classement: the company's scales from Paramètres, one step chosen.
+  const { data: classifications } = useWageClassificationsQuery(enabled);
+  const [stepId, setStepId] = useState<string | null>(null);
+
+  function check(): { values: SaveEmployeeWageValues } | { error: string } {
+    const step = classifications?.flatMap((item) => item.steps).find((item) => item.id === stepId);
+    const value = amount.trim() ? Number(amount.replace(",", ".").replace(/\s/g, "")) : 0;
+
+    if (!effectiveOn) return { error: "Indiquez la date à laquelle le taux entre en vigueur." };
+    if (kind === "Classement") {
+      if (!step) return { error: "Choisissez un classement et son échelon." };
+      if (!Number.isFinite(value) || value < 0 || (value === 0 && !step.wage)) {
+        return { error: "Cet échelon n'a pas de salaire : indiquez le taux horaire." };
+      }
+    } else if (!Number.isFinite(value) || value <= 0) {
+      return { error: "Entrez un montant de salaire supérieur à zéro." };
+    }
+
+    return {
+      values: {
+        effectiveOn,
+        kind,
+        amount: value,
+        note: note.trim() || null,
+        classificationStepId: kind === "Classement" ? (step?.id ?? null) : null,
+      },
+    };
+  }
+
+  return {
+    effectiveOn,
+    setEffectiveOn,
+    kind,
+    setKind,
+    amount,
+    setAmount,
+    note,
+    setNote,
+    stepId,
+    setStepId,
+    classifications,
+    check,
+  };
+}
+
+/** The fields of one rate. `idPrefix` keeps the ids apart when two forms are on the page. */
+export function WageFields({ draft, idPrefix = "wage", showNote = true }: { draft: WageDraft; idPrefix?: string; showNote?: boolean }) {
+  const { effectiveOn, setEffectiveOn, kind, setKind, amount, setAmount, note, setNote, stepId, setStepId, classifications } = draft;
+  const step = classifications?.flatMap((item) => item.steps).find((item) => item.id === stepId);
+
+  return (
+    <>
+      <Field>
+        <FieldLabel htmlFor={`${idPrefix}-effective`}>
+          En vigueur le
+          <RequiredMark />
+        </FieldLabel>
+        <Input
+          id={`${idPrefix}-effective`}
+          type="date"
+          value={effectiveOn}
+          onChange={(event) => setEffectiveOn(event.target.value)}
+        />
+        <FieldDescription>
+          Une date future est permise : le taux prend effet tout seul ce jour-là.
+        </FieldDescription>
+      </Field>
+
+      <Field>
+        <FieldLabel htmlFor={`${idPrefix}-kind`}>Type</FieldLabel>
+        <Select value={kind} onValueChange={(value) => setKind((value ?? "Horaire") as WageKind)}>
+          <SelectTrigger id={`${idPrefix}-kind`} className="w-full">
+            <SelectValue>{(value: WageKind) => wageKindLabels[value]}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {kinds.map((value) => (
+              <SelectItem key={value} value={value}>
+                {wageKindLabels[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+
+      {kind === "Classement" && (
+        <Field>
+          <FieldLabel htmlFor={`${idPrefix}-step`}>
+            Échelon
+            <RequiredMark />
+          </FieldLabel>
+          <Select value={stepId} onValueChange={(value) => setStepId(value as string | null)}>
+            <SelectTrigger id={`${idPrefix}-step`} className="w-full">
+              <SelectValue placeholder="Choisir un échelon">
+                {(value: string | null) => {
+                  const owner = classifications?.find((item) => item.steps.some((candidate) => candidate.id === value));
+                  const found = owner?.steps.find((item) => item.id === value);
+                  return found
+                    ? `${owner!.name} · ${found.name}${found.wage != null ? ` — ${formatAmount(found.wage)} / h` : ""}`
+                    : "Choisir un échelon";
+                }}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {(classifications ?? [])
+                .filter((item) => item.steps.length > 0)
+                .map((item) => (
+                  <SelectGroup key={item.id}>
+                    <SelectLabel>{item.name}</SelectLabel>
+                    {item.steps.map((candidate) => (
+                      <SelectItem key={candidate.id} value={candidate.id}>
+                        {candidate.name}
+                        {candidate.wage != null ? ` — ${formatAmount(candidate.wage)} / h` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+            </SelectContent>
+          </Select>
+          {classifications && classifications.every((item) => item.steps.length === 0) && (
+            <FieldDescription>
+              Aucun échelon : créez vos classements dans Paramètres › Taux › Classements.
+            </FieldDescription>
+          )}
+        </Field>
+      )}
+
+      <Field>
+        <FieldLabel htmlFor={`${idPrefix}-amount`}>
+          {kind === "Annuel"
+            ? "Montant par année"
+            : kind === "Classement"
+              ? "Montant par heure (optionnel)"
+              : "Montant par heure"}
+          {kind !== "Classement" && <RequiredMark />}
+        </FieldLabel>
+        <Input
+          id={`${idPrefix}-amount`}
+          inputMode="decimal"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          placeholder={
+            kind === "Annuel"
+              ? ex("68 000")
+              : kind === "Classement" && step?.wage != null
+                ? String(step.wage).replace(".", ",")
+                : ex("32,50")
+          }
+        />
+        {kind === "Classement" && (
+          <FieldDescription>Laissé vide, c&apos;est le salaire de l&apos;échelon.</FieldDescription>
+        )}
+      </Field>
+
+      {showNote && (
+      <Field>
+        <FieldLabel htmlFor={`${idPrefix}-note`}>Raison</FieldLabel>
+        <Input
+          id={`${idPrefix}-note`}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder={ex("Révision annuelle")}
+        />
+      </Field>
+      )}
+    </>
+  );
+}
 
 function WageSheet({
   employeeId,
@@ -52,41 +242,17 @@ function WageSheet({
   onOpenChange: (open: boolean) => void;
 }) {
   const add = useAddWage(employeeId);
-
-  const [effectiveOn, setEffectiveOn] = useState(todayIso());
-  const [kind, setKind] = useState<WageKind>("Horaire");
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  // A classement: the company's scales from Paramètres, one step chosen.
-  const { data: classifications } = useWageClassificationsQuery(open);
-  const [stepId, setStepId] = useState<string | null>(null);
-  const step = classifications?.flatMap((item) => item.steps).find((item) => item.id === stepId);
+  const draft = useWageDraft(open);
 
   async function onSubmit() {
-    const value = amount.trim() ? Number(amount.replace(",", ".")) : 0;
-
-    if (kind === "Classement") {
-      if (!step) {
-        toast.error("Choisissez un classement et son échelon.");
-        return;
-      }
-      if (!Number.isFinite(value) || value < 0 || (value === 0 && !step.wage)) {
-        toast.error("Cet échelon n'a pas de salaire : indiquez le taux horaire.");
-        return;
-      }
-    } else if (!Number.isFinite(value) || value <= 0) {
-      toast.error("Entrez un montant supérieur à zéro.");
+    const checked = draft.check();
+    if ("error" in checked) {
+      toast.error(checked.error);
       return;
     }
 
     try {
-      await add.mutateAsync({
-        effectiveOn,
-        kind,
-        amount: value,
-        note: note.trim() || null,
-        classificationStepId: kind === "Classement" ? (step?.id ?? null) : null,
-      });
+      await add.mutateAsync(checked.values);
       toast.success("Taux enregistré.");
       onOpenChange(false);
     } catch (error) {
@@ -107,116 +273,7 @@ function WageSheet({
 
         <div className="flex-1 overflow-y-auto px-4">
           <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="wage-effective">
-                En vigueur le
-                <RequiredMark />
-              </FieldLabel>
-              <Input
-                id="wage-effective"
-                type="date"
-                value={effectiveOn}
-                onChange={(event) => setEffectiveOn(event.target.value)}
-              />
-              <FieldDescription>
-                Une date future est permise : le taux prend effet tout seul ce jour-là.
-              </FieldDescription>
-            </Field>
-
-            <Field>
-              <FieldLabel htmlFor="wage-kind">Type</FieldLabel>
-              <Select value={kind} onValueChange={(value) => setKind((value ?? "Horaire") as WageKind)}>
-                <SelectTrigger id="wage-kind" className="w-full">
-                  <SelectValue>{(value: WageKind) => wageKindLabels[value]}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {kinds.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {wageKindLabels[value]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-
-            {kind === "Classement" && (
-              <Field>
-                <FieldLabel htmlFor="wage-step">
-                  Échelon
-                  <RequiredMark />
-                </FieldLabel>
-                <Select value={stepId} onValueChange={(value) => setStepId(value as string | null)}>
-                  <SelectTrigger id="wage-step" className="w-full">
-                    <SelectValue placeholder="Choisir un échelon">
-                      {(value: string | null) => {
-                        const owner = classifications?.find((item) => item.steps.some((candidate) => candidate.id === value));
-                        const found = owner?.steps.find((item) => item.id === value);
-                        return found
-                          ? `${owner!.name} · ${found.name}${found.wage != null ? ` — ${formatAmount(found.wage)} / h` : ""}`
-                          : "Choisir un échelon";
-                      }}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(classifications ?? [])
-                      .filter((item) => item.steps.length > 0)
-                      .map((item) => (
-                        <SelectGroup key={item.id}>
-                          <SelectLabel>{item.name}</SelectLabel>
-                          {item.steps.map((candidate) => (
-                            <SelectItem key={candidate.id} value={candidate.id}>
-                              {candidate.name}
-                              {candidate.wage != null ? ` — ${formatAmount(candidate.wage)} / h` : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      ))}
-                  </SelectContent>
-                </Select>
-                {classifications && classifications.every((item) => item.steps.length === 0) && (
-                  <FieldDescription>
-                    Aucun échelon : créez vos classements dans Paramètres › Taux › Classements.
-                  </FieldDescription>
-                )}
-              </Field>
-            )}
-
-            <Field>
-              <FieldLabel htmlFor="wage-amount">
-                {kind === "Annuel"
-                  ? "Montant par année"
-                  : kind === "Classement"
-                    ? "Montant par heure (optionnel)"
-                    : "Montant par heure"}
-                {kind !== "Classement" && <RequiredMark />}
-              </FieldLabel>
-              <Input
-                id="wage-amount"
-                inputMode="decimal"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                placeholder={
-                  kind === "Annuel"
-                    ? ex("68 000")
-                    : kind === "Classement" && step?.wage != null
-                      ? String(step.wage).replace(".", ",")
-                      : ex("32,50")
-                }
-              />
-              {kind === "Classement" && (
-                <FieldDescription>Laissé vide, c&apos;est le salaire de l&apos;échelon.</FieldDescription>
-              )}
-            </Field>
-
-            <Field>
-              <FieldLabel htmlFor="wage-note">Raison</FieldLabel>
-              <Input
-                id="wage-note"
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                placeholder={ex("Révision annuelle")}
-              />
-            </Field>
+            <WageFields draft={draft} />
           </FieldGroup>
         </div>
 

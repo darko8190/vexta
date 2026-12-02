@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowUpDown, ChevronLeft, ChevronRight, LayoutGrid, List, Pin, PinOff } from "lucide-react";
 import { toast } from "sonner";
-import { OPEN_SECTION_EVENT, usePinnedTabs } from "@/hooks/use-pinned-tabs";
+import { lucideIconName, OPEN_SECTION_EVENT, usePinnedTabs } from "@/hooks/use-pinned-tabs";
 import { Button } from "@/components/ui/button";
 import { TileGrid } from "@/components/layout/tile-grid";
 import { Badge } from "@/components/ui/badge";
@@ -167,6 +167,10 @@ export function SectionNav({
 
   const pathname = usePathname();
   const pins = usePinnedTabs();
+  // Only a screen of the main menu offers its sub-tabs to pin (/inventaire, /admin/tenants). A
+  // record's own tabs (/projets/<id>) belong to that one record, and the menu has no place for it.
+  const segments = pathname.split("/").filter(Boolean);
+  const canPin = segments.length === 1 || (segments.length === 2 && segments[0] === "admin");
 
   // A pinned sub-tab in the main menu: ?section= on arrival, or an event when the screen is
   // already open.
@@ -189,9 +193,19 @@ export function SectionNav({
     return () => window.removeEventListener(OPEN_SECTION_EVENT, onOpen);
   }, [pathname, keys]);
 
+  // Pins made before they carried an icon pick up their sub-tab's the next time its screen opens.
+  const { pins: pinList, setIcon } = pins;
+  useEffect(() => {
+    for (const section of sections) {
+      if (pinList.some((pin) => pin.path === pathname && pin.section === section.key)) {
+        setIcon(pathname, section.key, lucideIconName(section.icon));
+      }
+    }
+  });
+
   function togglePin(section: NavSection) {
     const pinned = pins.isPinned(pathname, section.key);
-    pins.toggle({ path: pathname, section: section.key, label: section.label });
+    pins.toggle({ path: pathname, section: section.key, label: section.label, icon: lucideIconName(section.icon) });
     toast.success(pinned ? `« ${section.label} » retiré du menu.` : `« ${section.label} » ajouté au menu.`);
   }
 
@@ -309,7 +323,9 @@ export function SectionNav({
                           )}
                           <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                         </button>
-                        <PinButton pinned={pins.isPinned(pathname, section.key)} label={section.label} onToggle={() => togglePin(section)} />
+                        {canPin && (
+                          <PinButton pinned={pins.isPinned(pathname, section.key)} label={section.label} onToggle={() => togglePin(section)} />
+                        )}
                       </li>
                     );
                   })}
@@ -411,7 +427,7 @@ export function SectionNav({
                 </span>
               )}
             </button>
-            <PinButton
+            {canPin && <PinButton
               pinned={pinned}
               label={section.label}
               onToggle={() => togglePin(section)}
@@ -421,7 +437,7 @@ export function SectionNav({
                 "group-hover/item:opacity-100! focus-visible:opacity-100",
                 pinned && "md:group-hover/secnav:opacity-100",
               )}
-            />
+            />}
             </div>
           );
         })}

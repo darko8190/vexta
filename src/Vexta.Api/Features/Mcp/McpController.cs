@@ -32,8 +32,16 @@ public class McpController(
     IHttpClientFactory httpClientFactory,
     IServer server,
     IFeatureService features,
+    EndpointDataSource endpoints,
     ILogger<McpController> logger) : ControllerBase
 {
+    /// <summary>
+    /// The routes, as their own tool. The assistant inside Vexta reads them in its instructions;
+    /// an outside assistant does not see those, and left alone it guesses English names
+    /// (api/job-postings) for routes that are French (api/offres-emplois) and gets 404s.
+    /// </summary>
+    private const string RoutesTool = "lister_routes";
+
     private const string LatestProtocol = "2025-06-18";
     private static readonly string[] KnownProtocols = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -109,8 +117,10 @@ public class McpController(
                     ["serverInfo"] = new JsonObject { ["name"] = "vexta", ["version"] = "1.0.0" },
                     ["instructions"] =
                         "Vexta est un logiciel de gestion pour entrepreneurs (clients, projets, soumissions, factures, "
-                        + "employés, produits). Utilisez l'outil appeler_api : commencez par GET api/clients ou "
-                        + "GET api/projects pour découvrir les données. Les réponses sont le JSON de l'application."
+                        + "employés, produits). Les routes sont en français et ne se devinent pas : appelez d'abord "
+                        + "lister_routes pour les connaître, puis appeler_api. Avant de créer quelque chose, lisez un "
+                        + "enregistrement existant du même genre pour voir la forme du JSON. Les réponses sont le JSON "
+                        + "de l'application."
                         + (key.CanWrite ? "" : " Cette clé ne permet que la lecture (GET)."),
                 });
 
@@ -124,6 +134,15 @@ public class McpController(
                     {
                         new JsonObject
                         {
+                            ["name"] = RoutesTool,
+                            ["description"] =
+                                "Donne toutes les routes de l'API de Vexta, avec leurs méthodes. À appeler en premier : "
+                                + "les routes sont en français (api/offres-emplois, api/candidats, api/factures…) et "
+                                + "ne se devinent pas. Les {valeurs} entre accolades sont à remplacer.",
+                            ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() },
+                        },
+                        new JsonObject
+                        {
                             ["name"] = AssistantApiTool.Name,
                             ["description"] = AssistantApiTool.Description
                                 + (key.CanWrite ? "" : " Cette clé est en lecture seule : seul GET est permis."),
@@ -134,9 +153,11 @@ public class McpController(
 
             case "tools/call":
                 var name = parameters?["name"]?.GetValue<string>();
-                if (name != AssistantApiTool.Name) return Error(id, -32602, $"Outil inconnu : {name}.");
+                if (name != AssistantApiTool.Name && name != RoutesTool) return Error(id, -32602, $"Outil inconnu : {name}.");
 
-                var text = await CallAsync(key, parameters?["arguments"]?.ToJsonString() ?? "{}", ct);
+                var text = name == RoutesTool
+                    ? AssistantApiTool.RouteCatalogue(endpoints)
+                    : await CallAsync(key, parameters?["arguments"]?.ToJsonString() ?? "{}", ct);
                 return Result(id, new JsonObject
                 {
                     ["content"] = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = text } },

@@ -372,7 +372,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                 </p>
               </div>
               <InlineSheet>
-                <ProjectFormSheet open onOpenChange={() => {}} project={project} />
+                <ProjectFormSheet open onOpenChange={() => {}} project={project} paired />
               </InlineSheet>
               {/* Below xl there is no third column, so the figures sit under the record. */}
               <div className="xl:hidden">

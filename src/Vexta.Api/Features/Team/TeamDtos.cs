@@ -65,7 +65,12 @@ public record SaveEmployeeRequest(
     bool? IsActive = null,
     /// <summary>A role the company made. Set, it replaces <see cref="Role"/> with its base.</summary>
     Guid? TenantRoleId = null,
-    DateOnly? BirthDate = null);
+    DateOnly? BirthDate = null,
+    /// <summary>
+    /// The starting rate, on creation only: saved with the employee, in the same transaction, so
+    /// a new employee never sits without a wage. Ignored on an update.
+    /// </summary>
+    Vexta.Api.Features.Hr.SaveEmployeeWageRequest? Wage = null);
 
 /// <summary>
 /// The link is returned even when the email went out, so the admin can hand it over directly

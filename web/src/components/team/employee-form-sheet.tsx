@@ -34,6 +34,7 @@ import { assignableRoles, type AssignableRole, type Employee } from "@/lib/types
 import { useTenantRolesQuery, type TenantRole } from "@/hooks/use-tenant-roles";
 import { ex } from "@/lib/placeholders";
 import { todayIso } from "@/lib/dates";
+import { useWageDraft, WageFields } from "@/components/hr/employee/wages-section";
 
 const formSchema = z.object({
   firstName: z.string().trim().min(1, "Le prénom est requis.").max(100, "100 caractères maximum."),
@@ -83,6 +84,9 @@ export function EmployeeFormSheet({
   const isEditing = Boolean(employee);
   const save = useSaveEmployee();
   const { data: companyRoles } = useTenantRolesQuery(open);
+  // Asked on creation only: a new employee starts with a rate, which lands in their Salaires.
+  // Afterwards a raise is a new line there, never an edit here.
+  const wageDraft = useWageDraft(open && !isEditing);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -102,6 +106,16 @@ export function EmployeeFormSheet({
   const ownerLocked = Boolean(employee?.isOwner);
 
   async function onSubmit(values: FormValues) {
+    let wage = undefined;
+    if (!isEditing) {
+      const checked = wageDraft.check();
+      if ("error" in checked) {
+        toast.error(checked.error);
+        return;
+      }
+      wage = checked.values;
+    }
+
     try {
       await save.mutateAsync({
         id: employee?.id,
@@ -114,6 +128,7 @@ export function EmployeeFormSheet({
           birthDate: values.birthDate || null,
           ...roleValues(values.role, companyRoles),
           isActive: values.isActive,
+          wage,
         },
       });
       toast.success(isEditing ? "Employé mis à jour." : "Employé ajouté.");
@@ -308,6 +323,23 @@ export function EmployeeFormSheet({
                 </Field>
               )}
             />
+
+            {!isEditing && (
+              <div className="col-span-full space-y-5 border-t border-border pt-5">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Salaire
+                    <RequiredMark />
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    Le taux de départ. Il s&apos;ajoute à ses Salaires, où les augmentations viendront par-dessus.
+                  </p>
+                </div>
+                <FieldGroup className="grid gap-5 sm:grid-cols-2">
+                  <WageFields draft={wageDraft} idPrefix="employee-wage" showNote={false} />
+                </FieldGroup>
+              </div>
+            )}
           </FieldGroup>
         </form>
 

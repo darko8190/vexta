@@ -4,32 +4,34 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
+import { cameFromApp } from "@/lib/in-app-history";
 
 /**
- * The way back to Vexta from a company's page, for somebody who came from their own space.
+ * The way back from a public page: back in history when the visitor arrived from inside Vexta,
+ * which returns them to the list they were reading (Magasiner, the directory, the company's
+ * catalogue) with its search intact; to `fallback` otherwise, when the page was opened from a link.
  *
- * The company's page is outside the app — it has no sidebar — so without this the only way back
- * is the browser's own button, which a phone in standalone mode does not even have. Back in
- * history when they arrived from inside Vexta, which returns them to the list they were reading
- * with its search intact; to the directory otherwise, when the page was opened from a link.
+ * Going back rather than to a fixed address matters: pushing the page they came from would put a
+ * new entry on top, and the browser's own back button would then return them here, in a loop.
  *
- * Only for a signed-in visitor: a stranger who landed here from a search engine has nowhere in
- * Vexta to go back to.
+ * `signedInOnly`: the company page offers it only to a signed-in visitor, since a stranger who
+ * landed there from a search engine has nowhere in Vexta to go back to.
  */
-export function PublicBackLink() {
+export function PublicBackLink({
+  fallback = "/entreprises",
+  signedInOnly = true,
+}: {
+  fallback?: string;
+  signedInOnly?: boolean;
+}) {
   const { user, loading } = useAuth();
   const router = useRouter();
 
-  if (loading || !user) return null;
+  if (signedInOnly && (loading || !user)) return null;
 
   function goBack() {
-    const fromVexta =
-      typeof document !== "undefined" &&
-      document.referrer.startsWith(window.location.origin) &&
-      window.history.length > 1;
-
-    if (fromVexta) router.back();
-    else router.push("/entreprises");
+    if (cameFromApp()) router.back();
+    else router.push(fallback);
   }
 
   return (

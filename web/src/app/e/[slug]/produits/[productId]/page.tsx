@@ -2,11 +2,11 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { BrandTheme } from "@/components/layout/brand-theme";
 import { BasketPanel } from "@/components/public/basket-panel";
 import { ProductDetail } from "@/components/public/product-detail";
 import { ProductReviews } from "@/components/public/product-reviews";
+import { PublicBackLink } from "@/components/public/public-back-link";
 import { PublicAccountBar } from "@/components/public/public-account-bar";
 import { loadCompany } from "@/lib/public-company";
 import { styleTokensFor } from "@/lib/public-page-style";
@@ -85,13 +85,17 @@ async function ProductPageContent({ params }: Pick<PageProps<"/e/[slug]/produits
 
         <div className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
           <div className={cn(s.container, "flex items-center justify-between gap-2 py-2")}>
-            <Link
-              href={`/e/${encodeURIComponent(company.slug)}?vue=produits`}
-              className="inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ArrowLeft className="size-4 shrink-0" />
-              <span className="truncate">{company.name}</span>
-            </Link>
+            <div className="flex min-w-0 items-center gap-1">
+              {/* Back in history (Magasiner, the directory, the catalogue), not a new entry: a link
+                  to the company page here made the browser's back button loop between the two. */}
+              <PublicBackLink fallback={`/e/${encodeURIComponent(company.slug)}?vue=produits`} signedInOnly={false} />
+              <Link
+                href={`/e/${encodeURIComponent(company.slug)}?vue=produits`}
+                className="min-w-0 truncate rounded-md px-2 py-1.5 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {company.name}
+              </Link>
+            </div>
             <div className="ml-auto flex items-center gap-2">
               <PublicAccountBar slug={company.slug} />
               {company.acceptsOrders && (

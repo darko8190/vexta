@@ -9,9 +9,9 @@
  * money, prices, personal information, third parties or messages sent on a company's behalf may
  * need a section here.
  */
-export const TERMS_VERSION = "2026-11-29.2";
+export const TERMS_VERSION = "2026-12-02.1";
 
-export const TERMS_UPDATED = "29 novembre 2026";
+export const TERMS_UPDATED = "2 décembre 2026";
 
 export interface TermsSection {
   title: string;
@@ -89,6 +89,7 @@ export const termsSections: TermsSection[] = [
       "Vexta n'est pas partie aux contrats, ventes, commandes, soumissions, travaux, garanties ou ententes de prix entre le Client et ses Clients finaux, ni entre entreprises utilisant le Service. Vexta n'agit pas comme vendeur, acheteur, mandataire, courtier, fiduciaire ni garant.",
       "Le Client est seul responsable des produits et des services qu'il offre, de leur prix, de leur disponibilité, de leur ramassage, livraison ou expédition (y compris les frais de transport, les délais, les pertes et les dommages en transit), de leur qualité, de ses catalogues et prix négociés, de sa page publique, de ses formulaires et du traitement des commandes, des demandes et des plaintes. Tout litige entre le Client et un Client final ou une autre entreprise se règle entre eux, sans recours contre Vexta.",
       "Les renseignements affichés au sujet d'autres entreprises (notamment répertoire, liens de fournisseurs, catalogues et prix) proviennent de ces entreprises; Vexta n'en garantit ni l'exactitude ni la disponibilité.",
+      "Les personnes qui ont un compte Vexta peuvent publier sur la page publique du Client des avis sur ses produits (une note, un commentaire et des photos), affichés avec leur prénom et l'initiale de leur nom. Ces avis expriment l'opinion de leurs auteurs, et non celle de Vexta ni du Client. Le Client ne peut ni les modifier ni les retirer lui-même; Vexta peut retirer un avis qui contrevient aux Conditions ou à la loi, notamment sur signalement.",
     ],
   },
   {

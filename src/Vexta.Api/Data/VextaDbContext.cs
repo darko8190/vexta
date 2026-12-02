@@ -130,6 +130,8 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<ClientCatalogItem> ClientCatalogItems => Set<ClientCatalogItem>();
     public DbSet<Gallery> Galleries => Set<Gallery>();
     public DbSet<GalleryImage> GalleryImages => Set<GalleryImage>();
+    public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
+    public DbSet<ProductReviewImage> ProductReviewImages => Set<ProductReviewImage>();
     public DbSet<PublicPageSection> PublicPageSections => Set<PublicPageSection>();
     public DbSet<CustomerOrder> CustomerOrders => Set<CustomerOrder>();
     public DbSet<CustomerOrderLine> CustomerOrderLines => Set<CustomerOrderLine>();
@@ -911,6 +913,39 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.HasIndex(g => new { g.TenantId, g.SortOrder });
 
             e.HasQueryFilter(g => g.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<ProductReview>(e =>
+        {
+            // Cascade: a review of a product that is gone is about nothing.
+            e.HasOne(r => r.Product).WithMany()
+                .HasForeignKey(r => r.ProductId).OnDelete(DeleteBehavior.Cascade);
+
+            // Cascade: an account that is deleted takes its words with it.
+            e.HasOne(r => r.User).WithMany()
+                .HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+
+            e.Property(r => r.Title).HasMaxLength(120);
+            e.Property(r => r.Body).HasMaxLength(4000);
+
+            // One review per person per product: a second visit edits the first.
+            e.HasIndex(r => new { r.ProductId, r.UserId }).IsUnique();
+            e.HasIndex(r => new { r.TenantId, r.CreatedAt });
+
+            e.HasQueryFilter(r => r.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<ProductReviewImage>(e =>
+        {
+            e.HasOne(i => i.Review).WithMany(r => r.Images)
+                .HasForeignKey(i => i.ReviewId).OnDelete(DeleteBehavior.Cascade);
+
+            e.Property(i => i.ObjectKey).HasMaxLength(300);
+            e.Property(i => i.FileName).HasMaxLength(200);
+            e.Property(i => i.ContentType).HasMaxLength(100);
+
+            e.HasIndex(i => new { i.ReviewId, i.SortOrder });
+            e.HasQueryFilter(i => i.TenantId == CurrentTenantId);
         });
 
         builder.Entity<GalleryImage>(e =>

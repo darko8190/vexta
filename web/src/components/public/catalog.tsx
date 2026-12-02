@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BriefcaseBusiness, ChevronLeft, ChevronRight, FileText, ImageIcon, Search } from "lucide-react";
-import { AddToBasketButton, OPEN_PRODUCT_EVENT } from "@/components/public/basket-panel";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AddToBasketButton } from "@/components/public/basket-panel";
+import { RatingLine } from "@/components/public/stars";
 import { JobApplicationDialog } from "@/components/public/job-application-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -25,7 +28,7 @@ const money = new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD
  * A variant's own part of its name: "Tuyau PVC 2 po" under "Tuyau PVC" is "2 po". The visitor
  * is already looking at the parent, and the choice reads better without it repeated.
  */
-function variantLabel(parent: string, variant: string): string {
+export function variantLabel(parent: string, variant: string): string {
   if (!variant.toLocaleLowerCase("fr").startsWith(parent.toLocaleLowerCase("fr"))) return variant;
   const rest = variant.slice(parent.length).replace(/^[\s\-–—:,]+/, "").trim();
   return rest || variant;
@@ -297,7 +300,7 @@ function Heading({ s, children, icon }: { s: PublicPageStyleTokens; children?: R
 const productCategory = (product: PublicProduct) => product.categoryName;
 const productName = (product: PublicProduct) => product.title;
 const productText = (product: PublicProduct) =>
-  [product.title, product.description, product.categoryName, product.subCategoryName].filter(Boolean).join(" ");
+  [product.title, product.code, product.description, product.categoryName, product.subCategoryName].filter(Boolean).join(" ");
 
 function Price({ product, className }: { product: PublicProduct; className?: string }) {
   if (product.sellingPrice === null) return null;
@@ -320,7 +323,6 @@ function ProductCard({
   product,
   shape,
   s,
-  onOpen,
   preview,
   showCategory,
 }: {
@@ -330,9 +332,9 @@ function ProductCard({
   showCategory: boolean;
   shape: PageItemShape;
   s: PublicPageStyleTokens;
-  onOpen: () => void;
   preview: boolean;
 }) {
+  const href = `/e/${encodeURIComponent(company.slug)}/produits/${product.id}`;
   const round = shape === "Rond";
   const square = shape === "Carre";
   const isParent = product.variants.length > 0;
@@ -373,15 +375,20 @@ function ProductCard({
         <h3 className="mt-1 font-medium text-foreground">
           {/* The whole card opens the product, through this one button stretched over it, so
               the basket button on top of it stays a button of its own. */}
-          <button
-            type="button"
-            onClick={preview ? undefined : onOpen}
-            className="text-left after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-ring"
-            style={round ? { textAlign: "center" } : undefined}
-          >
-            {product.title}
-          </button>
+          {preview ? (
+            product.title
+          ) : (
+            <Link
+              href={href}
+              className="text-left after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              style={round ? { textAlign: "center" } : undefined}
+            >
+              {product.title}
+            </Link>
+          )}
         </h3>
+        {product.code && <p className="mt-0.5 font-mono text-xs text-muted-foreground">{product.code}</p>}
+        <RatingLine rating={product.rating} count={product.reviewCount} className="mt-1" />
         {product.description && shape === "Rectangle" && (
           <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{product.description}</p>
         )}
@@ -390,9 +397,9 @@ function ProductCard({
         {company.acceptsOrders && !preview && (
           <div className="relative z-10 mt-auto">
             {isParent ? (
-              <Button type="button" variant="outline" size="sm" className="mt-3 w-full" onClick={onOpen}>
+              <Link href={href} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-3 w-full")}>
                 Choisir
-              </Button>
+              </Link>
             ) : (
               <AddToBasketButton
                 slug={company.slug}
@@ -403,141 +410,6 @@ function ProductCard({
         )}
       </div>
     </li>
-  );
-}
-
-/** A product's own window: every photograph, the whole description, and the choice of variant. */
-function ProductDialog({
-  company,
-  product,
-  onClose,
-}: {
-  company: PublicCompany;
-  product: PublicProduct | null;
-  onClose: () => void;
-}) {
-  const [shown, setShown] = useState(0);
-  const [variantId, setVariantId] = useState<string | null>(null);
-
-  const variant = product?.variants.find((candidate) => candidate.id === variantId) ?? null;
-  const image = product?.images[shown] ?? product?.images[0] ?? null;
-
-  return (
-    <Dialog
-      open={product !== null}
-      onOpenChange={(open) => {
-        if (open) return;
-        onClose();
-        setShown(0);
-        setVariantId(null);
-      }}
-    >
-      {product && (
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{product.title}</DialogTitle>
-            {product.categoryName && (
-              <DialogDescription>
-                {product.subCategoryName ? `${product.categoryName} · ${product.subCategoryName}` : product.categoryName}
-              </DialogDescription>
-            )}
-          </DialogHeader>
-
-          <div className="max-h-[70vh] space-y-4 overflow-y-auto px-4 pb-4">
-            {image && (
-              <figure>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image.url} alt={image.name ?? product.title} className="max-h-96 w-full rounded-lg object-contain bg-muted/30" />
-                {image.name && <figcaption className="mt-1 text-center text-sm text-muted-foreground">{image.name}</figcaption>}
-              </figure>
-            )}
-
-            {product.images.length > 1 && (
-              <div className="flex flex-wrap gap-2">
-                {product.images.map((candidate, index) => (
-                  <button
-                    key={candidate.url}
-                    type="button"
-                    onClick={() => setShown(index)}
-                    aria-label={candidate.name ?? `Photo ${index + 1}`}
-                    aria-pressed={index === shown}
-                    className={cn(
-                      "size-16 overflow-hidden rounded-md border-2",
-                      index === shown ? "border-primary" : "border-transparent",
-                    )}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={candidate.url} alt="" className="size-full object-cover" />
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {product.description && (
-              <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{product.description}</p>
-            )}
-
-            {product.variants.length > 0 ? (
-              <div>
-                <p className="text-sm font-medium text-foreground">Choisissez</p>
-                <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Choix">
-                  {product.variants.map((candidate) => (
-                    <Button
-                      key={candidate.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={candidate.id === variantId}
-                      variant={candidate.id === variantId ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setVariantId(candidate.id)}
-                    >
-                      {variantLabel(product.title, candidate.title)}
-                      {candidate.sellingPrice !== null && (
-                        <span className="tabular-nums opacity-80">· {money.format(candidate.sellingPrice)}</span>
-                      )}
-                    </Button>
-                  ))}
-                </div>
-
-                {variant ? (
-                  <>
-                    <p className="mt-3 text-lg font-semibold tabular-nums text-foreground">
-                      {variant.sellingPrice !== null ? money.format(variant.sellingPrice) : "Prix sur demande"}
-                      {variant.unit && <span className="text-sm font-normal text-muted-foreground"> / {variant.unit}</span>}
-                    </p>
-                    {company.acceptsOrders && (
-                      <AddToBasketButton
-                        slug={company.slug}
-                        product={{
-                          id: variant.id,
-                          title: variant.title.toLocaleLowerCase("fr").startsWith(product.title.toLocaleLowerCase("fr"))
-                            ? variant.title
-                            : `${product.title} — ${variant.title}`,
-                          unit: variant.unit,
-                          sellingPrice: variant.sellingPrice,
-                        }}
-                      />
-                    )}
-                  </>
-                ) : (
-                  <p className="mt-3 text-sm text-muted-foreground">Choisissez d&apos;abord une option pour voir son prix.</p>
-                )}
-              </div>
-            ) : (
-              <>
-                <Price product={product} className="text-lg" />
-                {company.acceptsOrders && (
-                  <AddToBasketButton
-                    slug={company.slug}
-                    product={{ id: product.id, title: product.title, unit: product.unit, sellingPrice: product.sellingPrice }}
-                  />
-                )}
-              </>
-            )}
-          </div>
-        </DialogContent>
-      )}
-    </Dialog>
   );
 }
 
@@ -566,27 +438,14 @@ export function ProductCatalog({
 }) {
   const top = useRef<HTMLElement>(null);
   const catalog = useCatalog(company.products, perRow, productCategory, productName, productText);
-  const [open, setOpen] = useState<PublicProduct | null>(null);
+  const router = useRouter();
 
-  // The basket opens a product's own window by its id (a variant opens its parent).
+  // An older link (/e/slug?produit=id) goes on to the product's own page.
   useEffect(() => {
     if (preview) return;
-    function onOpenProduct(event: Event) {
-      const id = (event as CustomEvent<string>).detail;
-      const product = company.products.find(
-        (item) => item.id === id || item.variants.some((variant) => variant.id === id),
-      );
-      if (product) setOpen(product);
-    }
-    window.addEventListener(OPEN_PRODUCT_EVENT, onOpenProduct);
-    // A link from « Mes commandes » (/e/slug?produit=id) opens straight on its product.
     const wanted = new URLSearchParams(window.location.search).get("produit");
-    const timer = wanted ? setTimeout(() => onOpenProduct(new CustomEvent(OPEN_PRODUCT_EVENT, { detail: wanted }))) : undefined;
-    return () => {
-      window.removeEventListener(OPEN_PRODUCT_EVENT, onOpenProduct);
-      if (timer) clearTimeout(timer);
-    };
-  }, [company.products, preview]);
+    if (wanted) router.replace(`/e/${encodeURIComponent(company.slug)}/produits/${encodeURIComponent(wanted)}`);
+  }, [company.slug, preview, router]);
 
   if (company.products.length === 0) return null;
 
@@ -613,7 +472,6 @@ export function ProductCatalog({
                         s={s}
                         preview={preview}
                         showCategory={groups.length === 1 && group.name === null && catalog.categories.length < 2}
-                        onOpen={() => setOpen(product)}
                       />
                     ))}
                   </ul>
@@ -643,7 +501,6 @@ export function ProductCatalog({
                       s={s}
                       preview={preview}
                       showCategory={groups.length === 1 && group.name === null && catalog.categories.length < 2}
-                      onOpen={() => setOpen(product)}
                     />
                   ))}
                 </ul>
@@ -654,7 +511,6 @@ export function ProductCatalog({
           <Pagination catalog={catalog as Catalog} onTurn={() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
         </>
       )}
-      {!preview && <ProductDialog company={company} product={open} onClose={() => setOpen(null)} />}
     </section>
   );
 }

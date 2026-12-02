@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/layout/empty-state";
+import { RatingLine } from "@/components/public/stars";
 import { LoadErrorState } from "@/components/layout/load-error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
@@ -25,8 +26,8 @@ import { formatAmount } from "@/lib/money";
  * category nobody has a public product in is a filter that returns nothing, and a filter that
  * returns nothing is a broken filter.
  *
- * There is no basket yet. A product links to the company that sells it, which is where ordering
- * will live when it exists — rather than a button here that would have nowhere to put the order.
+ * A product opens its own page on the company's site, with its details, its reviews and the
+ * company's basket.
  */
 export default function ShopPage() {
   const [search, setSearch] = useState("");
@@ -65,7 +66,7 @@ export default function ShopPage() {
               setSearch(event.target.value);
               setPage(1);
             }}
-            placeholder="Produit, catégorie, entreprise…"
+            placeholder="Produit, code, catégorie, entreprise…"
             aria-label="Rechercher un produit"
             className="pl-9"
           />
@@ -120,19 +121,21 @@ export default function ShopPage() {
             {products.map((product) => (
               <li key={product.id}>
                 <Link
-                  href={`/e/${product.companySlug}`}
+                  href={`/e/${product.companySlug}/produits/${product.id}`}
                   className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors hover:bg-muted/40"
                 >
                   {/* A fixed frame whether or not there is a photograph, so a grid of mixed
                       products does not stagger. */}
-                  <div className="flex aspect-[4/3] items-center justify-center bg-muted/40">
+                  {/* overflow-hidden and an absolute picture: a box with an aspect ratio still
+                      grows to fit a tall photograph unless nothing inside can push it. */}
+                  <div className="relative flex aspect-[4/3] shrink-0 items-center justify-center overflow-hidden bg-muted/40">
                     {product.imageUrl ? (
                       <Image
                         src={product.imageUrl}
                         alt=""
                         width={320}
                         height={240}
-                        className="size-full object-cover"
+                        className="absolute inset-0 size-full object-cover"
                         unoptimized
                       />
                     ) : (
@@ -142,7 +145,9 @@ export default function ShopPage() {
 
                   <div className="flex flex-1 flex-col p-3">
                     <p className="font-medium text-foreground">{product.title}</p>
+                    {product.code && <p className="font-mono text-xs text-muted-foreground">{product.code}</p>}
                     <p className="text-sm text-muted-foreground">{product.companyName}</p>
+                    <RatingLine rating={product.rating} count={product.reviewCount} className="mt-1" />
 
                     {product.categoryName && (
                       <p className="mt-1 text-xs text-muted-foreground">{product.categoryName}</p>

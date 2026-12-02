@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { CheckCircle2, ImageIcon, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -26,9 +27,6 @@ import { ex } from "@/lib/placeholders";
 import { orderFulfillmentLabels, type OrderFulfillment, type PublicProduct } from "@/lib/types";
 
 const money = new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" });
-
-/** Sent with a product id to open that product's window on the page (see ProductCatalog). */
-export const OPEN_PRODUCT_EVENT = "vexta:ouvrir-produit";
 
 interface DeliveryAddress {
   name: string;
@@ -174,7 +172,7 @@ export function AddToBasketButton({
 const ALL_WAYS: OrderFulfillment[] = ["Ramassage", "Livraison", "Expedition"];
 
 /** Whether a product (or the parent of a variant) lets an order go out that way. */
-function productAllows(product: PublicProduct | undefined, way: OrderFulfillment) {
+export function productAllows(product: PublicProduct | undefined, way: OrderFulfillment) {
   if (!product) return true;
   const flag =
     way === "Ramassage" ? product.allowsPickup : way === "Livraison" ? product.allowsLocalDelivery : product.allowsShipping;
@@ -195,6 +193,7 @@ export function BasketPanel({
   products?: PublicProduct[];
 }) {
   const { user } = useAuth();
+  const router = useRouter();
   const basket = useBasket(slug);
   const place = usePlaceOrder();
 
@@ -246,7 +245,7 @@ export function BasketPanel({
   }
   function openProduct(productId: string) {
     setOpen(false);
-    window.dispatchEvent(new CustomEvent(OPEN_PRODUCT_EVENT, { detail: productId }));
+    router.push(`/e/${encodeURIComponent(slug)}/produits/${encodeURIComponent(productId)}`);
   }
 
   function onOpenChange(next: boolean) {

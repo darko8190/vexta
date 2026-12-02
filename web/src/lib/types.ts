@@ -2306,6 +2306,11 @@ export interface PublicProduct {
   allowsPickup?: boolean | null;
   allowsLocalDelivery?: boolean | null;
   allowsShipping?: boolean | null;
+  /** The company's own code for it. */
+  code?: string | null;
+  /** The average of its reviews, one decimal; 0 with none. */
+  rating?: number;
+  reviewCount?: number;
 }
 
 export interface PublicProductImage {
@@ -3615,6 +3620,38 @@ export interface DirectoryProduct {
   imageUrl: string | null;
   companyName: string;
   companySlug: string;
+  code?: string | null;
+  rating?: number;
+  reviewCount?: number;
+}
+
+/** One review on a public product, as a visitor reads it. */
+export interface PublicReview {
+  id: string;
+  /** « Jean C. » */
+  authorName: string;
+  rating: number;
+  title: string | null;
+  body: string | null;
+  createdAt: string;
+  edited: boolean;
+  /** The author received this product in an order from this company. */
+  verifiedPurchase: boolean;
+  images: { id: string; url: string }[];
+}
+
+export interface PublicReviews {
+  average: number;
+  count: number;
+  /** Index 0 is one star. */
+  distribution: number[];
+  items: PublicReview[];
+}
+
+export interface MyReview {
+  canReview: boolean;
+  reason: string | null;
+  review: PublicReview | null;
 }
 
 /** What the directory holds, so a menu can leave out what is empty. */

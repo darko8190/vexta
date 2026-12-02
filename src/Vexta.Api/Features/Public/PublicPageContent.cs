@@ -213,6 +213,7 @@ public class PublicPageContent(VextaDbContext db, IR2StorageService storage)
             {
                 p.Id,
                 p.Number,
+                p.Code,
                 p.Title,
                 p.Description,
                 p.Unit,
@@ -235,6 +236,13 @@ public class PublicPageContent(VextaDbContext db, IR2StorageService storage)
                     .ToList()
             })
             .ToListAsync(ct);
+
+        // The stars on each card: one grouped read rather than one per product.
+        var ratings = await db.ProductReviews.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => r.TenantId == tenantId)
+            .GroupBy(r => r.ProductId)
+            .Select(g => new { ProductId = g.Key, Average = g.Average(r => (double)r.Rating), Count = g.Count() })
+            .ToDictionaryAsync(g => g.ProductId, ct);
 
         var products = new List<PublicProductDto>(rows.Count);
 
@@ -259,7 +267,9 @@ public class PublicPageContent(VextaDbContext db, IR2StorageService storage)
             products.Add(new PublicProductDto(
                 row.Id, row.Number, row.Title, row.Description, row.Unit, row.CategoryName,
                 price, images.FirstOrDefault()?.Url, row.SubCategoryName, images, variants,
-                row.AllowsPickup, row.AllowsLocalDelivery, row.AllowsShipping));
+                row.AllowsPickup, row.AllowsLocalDelivery, row.AllowsShipping, row.Code,
+                ratings.TryGetValue(row.Id, out var rating) ? Math.Round(rating.Average, 1) : 0,
+                rating?.Count ?? 0));
         }
 
         return products;

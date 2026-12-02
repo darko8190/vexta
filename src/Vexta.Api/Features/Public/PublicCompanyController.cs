@@ -145,7 +145,12 @@ public record PublicProductDto(
     /// <summary>This product's own say on how it reaches the customer; null follows the company.</summary>
     bool? AllowsPickup = null,
     bool? AllowsLocalDelivery = null,
-    bool? AllowsShipping = null);
+    bool? AllowsShipping = null,
+    /// <summary>The company's own code for it, the one a customer quotes on the phone.</summary>
+    string? Code = null,
+    /// <summary>The average of its reviews, one decimal; 0 with none.</summary>
+    double Rating = 0,
+    int ReviewCount = 0);
 
 public record PublicProductImageDto(string Url, string? Name);
 

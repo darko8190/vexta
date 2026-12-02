@@ -44,7 +44,10 @@ public record DirectoryProductDto(
     decimal? SellingPrice,
     string? ImageUrl,
     string CompanyName,
-    string CompanySlug);
+    string CompanySlug,
+    string? Code = null,
+    double Rating = 0,
+    int ReviewCount = 0);
 
 /// <summary>
 /// What the directory holds, so a menu can leave out what is empty.
@@ -294,6 +297,7 @@ public class PublicDirectoryController(VextaDbContext db, IR2StorageService stor
             .Select(p => new
             {
                 p.Id,
+                p.Code,
                 p.Title,
                 p.Description,
                 CategoryName = p.Category == null ? null : p.Category.Name,
@@ -315,6 +319,7 @@ public class PublicDirectoryController(VextaDbContext db, IR2StorageService stor
                 CompanyIdentity.Normalize(r.Title).Contains(needle, StringComparison.Ordinal)
                 || CompanyIdentity.Normalize(r.Description).Contains(needle, StringComparison.Ordinal)
                 || CompanyIdentity.Normalize(r.CategoryName).Contains(needle, StringComparison.Ordinal)
+                || CompanyIdentity.Normalize(r.Code).Contains(needle, StringComparison.Ordinal)
                 || CompanyIdentity.Normalize(tenants.GetValueOrDefault(r.TenantId)?.Name)
                     .Contains(needle, StringComparison.Ordinal))
                 .ToList();
@@ -322,6 +327,13 @@ public class PublicDirectoryController(VextaDbContext db, IR2StorageService stor
         var ordered = matched.OrderBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
         var size = Clamp(pageSize);
         var window = ordered.Skip(Math.Max(0, page - 1) * size).Take(size).ToList();
+
+        var windowIds = window.Select(r => r.Id).ToList();
+        var ratings = await db.ProductReviews.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => windowIds.Contains(r.ProductId))
+            .GroupBy(r => r.ProductId)
+            .Select(g => new { ProductId = g.Key, Average = g.Average(r => (double)r.Rating), Count = g.Count() })
+            .ToDictionaryAsync(g => g.ProductId, ct);
 
         var items = new List<DirectoryProductDto>(window.Count);
 
@@ -348,7 +360,9 @@ public class PublicDirectoryController(VextaDbContext db, IR2StorageService stor
 
             items.Add(new DirectoryProductDto(
                 row.Id, row.Title, row.Description, row.CategoryName, row.SellingPrice, imageUrl,
-                company?.Name ?? "", company?.Slug ?? ""));
+                company?.Name ?? "", company?.Slug ?? "", row.Code,
+                ratings.TryGetValue(row.Id, out var rating) ? Math.Round(rating.Average, 1) : 0,
+                rating?.Count ?? 0));
         }
 
         return Ok(new PagedResult<DirectoryProductDto>

@@ -264,7 +264,7 @@ function OrderRow({ order }: { order: MyOrder }) {
               // The company's page opens on the product's own window.
               const href =
                 order.companySlug && line.productId
-                  ? `/e/${order.companySlug}?produit=${line.productId}`
+                  ? `/e/${order.companySlug}/produits/${line.productId}`
                   : null;
               return (
                 <li

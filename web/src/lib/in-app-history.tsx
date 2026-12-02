@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
 // How many pages this tab has moved through inside Vexta since it was loaded. A page opened
@@ -8,8 +8,19 @@ import { usePathname } from "next/navigation";
 // the previous page is still ours to go back to; the referrer alone would not say so.
 let moves = 0;
 
-/** Counts the app's own page changes. Mounted once, at the root. */
+/**
+ * Counts the app's own page changes. Mounted once, at the root, in its own Suspense: the address
+ * is only known at request time, and outside a boundary it would stop every page prerendering.
+ */
 export function InAppHistoryTracker() {
+  return (
+    <Suspense fallback={null}>
+      <Tracker />
+    </Suspense>
+  );
+}
+
+function Tracker() {
   const pathname = usePathname();
   const first = useRef(true);
   useEffect(() => {

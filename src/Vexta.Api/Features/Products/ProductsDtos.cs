@@ -197,7 +197,13 @@ public record SaveProductRequest(
 /// The pictures with their name and which one is the main one, in order. When omitted, the
 /// bare ids in <paramref name="MediaAssetIds"/> are used and the names already given are kept.
 /// </param>
-public record SaveProductImagesRequest(IReadOnlyList<Guid>? MediaAssetIds, IReadOnlyList<ProductImageInput>? Images = null);
+/// <param name="Url">
+/// Sent instead of the list by an assistant that has only a picture's address: the picture is
+/// then imported and added, as api/products/{id}/images/importer does.
+/// </param>
+public record SaveProductImagesRequest(
+    IReadOnlyList<Guid>? MediaAssetIds, IReadOnlyList<ProductImageInput>? Images = null,
+    string? Url = null, string? ImageUrl = null, string? Base64 = null, bool IsPrimary = false);
 
 public record ProductImageInput(Guid MediaAssetId, string? Name, bool IsPrimary);
 
@@ -214,4 +220,7 @@ public record ProductBrowseDto(
 /// One picture fetched from its address (or given as base64) and added to the product's own —
 /// added, never replacing the ones it has. <paramref name="IsPrimary"/> makes it the main one.
 /// </summary>
-public record ImportProductImageRequest(string? Url, string? Base64, string? Nom, string? Name, bool IsPrimary = false);
+public record ImportProductImageRequest(
+    string? Url, string? Base64, string? Nom, string? Name, bool IsPrimary = false,
+    // The spellings an assistant reaches for, accepted rather than answered with a 400.
+    string? ImageUrl = null, string? ImageBase64 = null, string? FileName = null);

@@ -45,4 +45,6 @@ public record RenameMediaRequest(string FileName);
 /// A file brought in by address or as base64, for an assistant that cannot do the browser's
 /// signed upload. <paramref name="Nom"/> is the file name; optional with an address.
 /// </summary>
-public record ImportMediaRequest(string? Url, string? Base64, string? Nom);
+public record ImportMediaRequest(
+    string? Url, string? Base64, string? Nom,
+    string? ImageUrl = null, string? ImageBase64 = null, string? FileName = null);

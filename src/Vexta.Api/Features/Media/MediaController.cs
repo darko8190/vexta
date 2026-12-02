@@ -237,12 +237,19 @@ public partial class MediaController(
     /// assistant (ChatGPT, Claude) that cannot send bytes to the signed upload URL.
     /// </summary>
     [HttpPost("importer")]
+    [HttpPost("import")]
+    [HttpPost("from-url")]
+    [HttpPost("upload-from-url")]
+    [HttpPost("televerser")]
+    [HttpPost("~/api/medias/importer")]
     [RequireBusinessTenant]
     public async Task<ActionResult<MediaAssetDto>> Import(ImportMediaRequest request, CancellationToken ct)
     {
         if (currentUser.TenantId is not { } tenantId) return Forbid();
 
-        var (asset, error) = await importer.ImportAsync(tenantId, currentUser.UserId, request.Url, request.Base64, request.Nom, ct);
+        var (asset, error) = await importer.ImportAsync(
+            tenantId, currentUser.UserId, request.Url ?? request.ImageUrl, request.Base64 ?? request.ImageBase64,
+            request.Nom ?? request.FileName, ct);
         return asset is null ? BadRequest(new { message = error }) : Ok(ToDto(asset));
     }
 

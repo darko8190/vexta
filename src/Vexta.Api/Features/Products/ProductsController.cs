@@ -467,6 +467,12 @@ public class ProductsController(
     {
         if (currentUser.TenantId is not { } tenantId) return Forbid();
 
+        if (request.Images is null && request.MediaAssetIds is null && (request.Url ?? request.ImageUrl ?? request.Base64) is not null)
+        {
+            return await ImportImage(id, new ImportProductImageRequest(
+                request.Url ?? request.ImageUrl, request.Base64, null, null, request.IsPrimary), ct);
+        }
+
         var product = await db.Products.Include(p => p.Images).FirstOrDefaultAsync(p => p.Id == id, ct);
         if (product is null) return NotFound();
 
@@ -533,6 +539,20 @@ public class ProductsController(
     /// </summary>
     [Authorize(Roles = Roles.Managers)]
     [HttpPost("{id:guid}/images/importer")]
+    // The names an assistant tries before reading the route list: each one answering the same
+    // beats a string of 404s and a model concluding the feature does not exist.
+    [HttpPost("{id:guid}/images/import")]
+    [HttpPost("{id:guid}/images/from-url")]
+    [HttpPost("{id:guid}/images/url")]
+    [HttpPost("{id:guid}/images/upload")]
+    [HttpPost("{id:guid}/images/upload-url")]
+    [HttpPost("{id:guid}/images/televerser")]
+    [HttpPost("{id:guid}/image")]
+    [HttpPost("{id:guid}/image/import")]
+    [HttpPost("{id:guid}/image/importer")]
+    [HttpPost("~/api/produits/{id:guid}/images/importer")]
+    [HttpPost("~/api/produits/{id:guid}/images/import")]
+    [HttpPost("~/api/produits/{id:guid}/images")]
     [RequireBusinessTenant]
     public async Task<ActionResult<List<ProductImageDto>>> ImportImage(
         Guid id, ImportProductImageRequest request, CancellationToken ct)
@@ -541,7 +561,8 @@ public class ProductsController(
         if (!await db.Products.AnyAsync(p => p.Id == id, ct)) return NotFound(new { message = "Ce produit n'existe pas." });
 
         var (asset, error) = await importer.ImportAsync(
-            tenantId, currentUser.UserId, request.Url, request.Base64, request.Nom ?? request.Name, ct);
+            tenantId, currentUser.UserId, request.Url ?? request.ImageUrl, request.Base64 ?? request.ImageBase64,
+            request.Nom ?? request.FileName ?? request.Name, ct);
         if (asset is null) return BadRequest(new { message = error });
 
         var existing = await db.ProductImages.Where(i => i.ProductId == id).ToListAsync(ct);

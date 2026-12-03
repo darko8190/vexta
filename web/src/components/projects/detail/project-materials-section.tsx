@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Package, Plus } from "lucide-react";
+import { LayoutGrid, Package, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,7 +26,9 @@ import {
 import { ApiError } from "@/lib/api";
 import { matchesSearch } from "@/lib/text-match";
 import { SearchInput } from "@/components/layout/search-input";
-import type { ProjectMaterial, SaveProjectMaterialValues } from "@/lib/types";
+import { ProductCatalogSheet } from "@/components/products/product-catalog-sheet";
+import { sellingPriceFrom } from "@/lib/pricing";
+import type { ProductRecord, ProjectMaterial, SaveProjectMaterialValues } from "@/lib/types";
 
 /** The fields of a saved material, as the row edits them. */
 function toValues(material: ProjectMaterial): SaveProjectMaterialValues {
@@ -115,6 +117,7 @@ export function ProjectMaterialsSection({
   const [edits, setEdits] = useState<Record<string, SaveProjectMaterialValues>>({});
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<ProjectMaterial | undefined>(undefined);
+  const [catalogOpen, setCatalogOpen] = useState(false);
 
   /** What was last sent for each row, so leaving four fields in turn is not four PUTs. */
   const sent = useRef<Record<string, string>>({});
@@ -209,11 +212,42 @@ export function ProjectMaterialsSection({
     materials.filter((material) => !material.projectAssemblyId).reduce((sum, material) => sum + materialLineTotal(valuesOf(material)), 0) +
     drafts.reduce((sum, draft) => sum + materialLineTotal(draft.values), 0);
 
+  /**
+   * A product taken from the catalogue goes straight in as a saved line, priced the way a line
+   * picked from the description search is: the product's cost and its own margin.
+   */
+  async function addFromCatalog(product: ProductRecord, quantity: number) {
+    const margin = product.marginPercent ?? null;
+    const selling = sellingPriceFrom(product.purchasePrice, margin, marginMode) ?? product.sellingPrice ?? 0;
+    try {
+      await create.mutateAsync({
+        productId: product.id,
+        code: product.code,
+        description: product.title,
+        unit: product.unit,
+        quantity,
+        purchasePrice: product.purchasePrice,
+        marginPercent: margin,
+        unitPrice: selling,
+        projectTaskId: taskId ?? defaultTaskId ?? null,
+      });
+    } catch (error) {
+      toast.error(message(error, "Impossible d'ajouter ce matériau."));
+      throw error;
+    }
+  }
+
   const addButton = locked ? undefined : (
-    <Button onClick={addDraft}>
-      <Plus />
-      Ajouter un matériau
-    </Button>
+    <div className="flex flex-wrap gap-2">
+      <Button onClick={() => setCatalogOpen(true)}>
+        <LayoutGrid />
+        Ajouter un matériau
+      </Button>
+      <Button variant="outline" onClick={addDraft}>
+        <Plus />
+        Ligne libre
+      </Button>
+    </div>
   );
 
   const rows = materials.length + drafts.length;
@@ -336,6 +370,16 @@ export function ProjectMaterialsSection({
 
       {/* The lock is read on every render, not only when the button that opens this was drawn:
           a project can be invoiced from another tab while the dialog stands open. */}
+      {!locked && (
+        <ProductCatalogSheet
+          open={catalogOpen}
+          onOpenChange={setCatalogOpen}
+          onAdd={addFromCatalog}
+          hidePrices={crew}
+          title="Ajouter des matériaux"
+        />
+      )}
+
       <ConfirmDeleteDialog
         open={Boolean(deleteTarget) && !locked}
         onOpenChange={(open) => !open && setDeleteTarget(undefined)}

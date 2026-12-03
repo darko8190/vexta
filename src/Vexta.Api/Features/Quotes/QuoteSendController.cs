@@ -209,6 +209,32 @@ public class QuoteSendController(
         return Ok(new QuoteSentDto(to, quote.SentAt.Value, quote.Status));
     }
 
+    /// <summary>
+    /// Records that the quote went out some other way on the date given. Nothing is emailed.
+    /// </summary>
+    [Authorize(Roles = Roles.Managers)]
+    [HttpPost("marquer-envoyee")]
+    public async Task<ActionResult<QuoteSentDto>> MarkSent(Guid id, MarkSentRequest request, CancellationToken ct)
+    {
+        var quote = await db.Quotes.FirstOrDefaultAsync(q => q.Id == id, ct);
+        if (quote is null) return NotFound();
+        if (quote.Status is not (QuoteStatus.Brouillon or QuoteStatus.Envoyee or QuoteStatus.Expiree))
+            return BadRequest(new { message = "Cette soumission a déjà une réponse : elle ne peut plus être marquée envoyée." });
+        if (request.Date > BusinessDay.Today)
+            return BadRequest(new { message = "La date d'envoi ne peut pas être dans le futur." });
+
+        quote.SentAt = MarkSentRequest.ToInstant(request.Date);
+        if (quote.Status == QuoteStatus.Brouillon) quote.Status = QuoteStatus.Envoyee;
+        quote.UpdatedAt = DateTimeOffset.UtcNow;
+
+        SendHistory.Add(db, quote.TenantId, "soumission", quote.Id, "Marquée envoyée",
+            quote.SentTo ?? "—", $"Envoyée hors de Vexta le {request.Date:yyyy-MM-dd}",
+            null, currentUser.UserId, await SendHistory.NameOfAsync(db, currentUser.UserId, ct));
+
+        await db.SaveChangesAsync(ct);
+        return Ok(new QuoteSentDto(quote.SentTo ?? "", quote.SentAt.Value, quote.Status));
+    }
+
     // ---- Helpers ----
 
     private record StoredFile(string ObjectKey, string FileName, string ContentType, string? ContentEncoding);

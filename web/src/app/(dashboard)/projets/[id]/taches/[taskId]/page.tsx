@@ -21,7 +21,7 @@ import { ProjectExtraChargesSection } from "@/components/projects/detail/project
 import { ProjectMaterialsSection } from "@/components/projects/detail/project-materials-section";
 import { ProjectTimesheetsSection } from "@/components/projects/detail/project-timesheets-section";
 import { TaskFormSheet } from "@/components/projects/detail/task-form-sheet";
-import { WorkReportSection } from "@/components/projects/detail/work-report-section";
+import { WorkReportSheet } from "@/components/projects/detail/work-report-section";
 import { useProjectSettingsQuery } from "@/hooks/use-project-settings";
 import { useCanManage, useIsCrewView } from "@/hooks/use-can-create";
 import { useExpensesQuery } from "@/hooks/use-expenses";
@@ -52,6 +52,7 @@ export default function ProjectTaskPage({
   const canManage = useCanManage();
   const crew = useIsCrewView();
   const [section, setSection] = useState("details");
+  const [reporting, setReporting] = useState(false);
   const changeStatus = useChangeTaskStatus(projectId);
   const { data: projectSettings } = useProjectSettingsQuery();
 
@@ -94,15 +95,11 @@ export default function ProjectTaskPage({
   const count = (rows: { projectTaskId: string | null }[] | undefined) =>
     (rows ?? []).filter((row) => row.projectTaskId === taskId).length;
 
-  // The work form replaces the free sections for the crew when the company chose it.
+  // When the company chose the work form, the crew fills it from the button at the top; the
+  // sections stay, read only and without prices, so they see what is already on the job.
   const formMode = crew && projectSettings?.assignmentMode === "Formulaire";
-  const sections: NavSection[] = formMode
-    ? [
-        { key: "details", label: "Détails", icon: Info },
-        { key: "rapport", label: "Rapport de travail", icon: ClipboardList },
-        { key: "documents", label: "Documents et notes", icon: FolderOpen },
-      ]
-    : [
+  const readOnly = locked || formMode;
+  const sections: NavSection[] = [
     { key: "details", label: "Détails", icon: Info },
     // The hours first: on a task, what somebody opens it for is to point their time.
     { key: "feuilles-de-temps", label: "Main-d'œuvre", count: count(timesheets), icon: Clock },
@@ -146,6 +143,12 @@ export default function ProjectTaskPage({
             <Package />
             Voir l&apos;actif{project.clientAssetLabel ? ` · ${project.clientAssetLabel}` : ""}
           </Link>
+        )}
+        {formMode && task.status !== "Terminee" && (
+          <Button size="sm" className="mt-3 mr-2" onClick={() => setReporting(true)}>
+            <ClipboardList />
+            Remplir mon temps et les matériaux
+          </Button>
         )}
         {/* The crew ends its assignment here once hours are in on it; the API checks they are its own. */}
         {crew &&
@@ -201,19 +204,19 @@ export default function ProjectTaskPage({
               </div>
             ))}
           {section === "materiaux" && (
-            <ProjectMaterialsSection projectId={projectId} locked={locked} taskId={taskId} />
+            <ProjectMaterialsSection projectId={projectId} locked={readOnly} taskId={taskId} />
           )}
           {section === "frais" && (
-            <ProjectExtraChargesSection projectId={projectId} locked={locked} taskId={taskId} />
+            <ProjectExtraChargesSection projectId={projectId} locked={readOnly} taskId={taskId} />
           )}
           {section === "feuilles-de-temps" && (
-            <ProjectTimesheetsSection projectId={projectId} locked={locked} taskId={taskId} />
+            <ProjectTimesheetsSection projectId={projectId} locked={readOnly} taskId={taskId} />
           )}
           {section === "depenses" && (
-            <ProjectExpensesSection projectId={projectId} locked={locked} taskId={taskId} />
+            <ProjectExpensesSection projectId={projectId} locked={readOnly} taskId={taskId} />
           )}
           {section === "equipements" && (
-            <ProjectEquipmentSection projectId={projectId} locked={locked} taskId={taskId} />
+            <ProjectEquipmentSection projectId={projectId} locked={readOnly} taskId={taskId} />
           )}
           {section === "assemblages" && (
             <SectionPlaceholder
@@ -223,7 +226,9 @@ export default function ProjectTaskPage({
             />
           )}
           {section === "documents" && <ProjectDocumentsSection projectId={projectId} />}
-          {section === "rapport" && formMode && <WorkReportSection projectId={projectId} taskId={taskId} />}
+          {formMode && (
+            <WorkReportSheet open={reporting} onOpenChange={setReporting} projectId={projectId} taskId={taskId} />
+          )}
         </div>
       </div>
     </div>

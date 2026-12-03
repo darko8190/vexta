@@ -28,7 +28,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ProjectAssignmentsSection } from "@/components/projects/detail/project-assignments-section";
 import { useProjectAssigneesQuery } from "@/hooks/use-project-assignments";
-import { WorkReportSection } from "@/components/projects/detail/work-report-section";
+import { WorkReportSheet } from "@/components/projects/detail/work-report-section";
 import { useProjectSettingsQuery } from "@/hooks/use-project-settings";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -148,6 +148,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const formMode = crew && projectSettings?.assignmentMode === "Formulaire";
 
   const [section, setSection] = useState("details");
+  const [reporting, setReporting] = useState(false);
 
   if (isLoading) {
     return (
@@ -176,6 +177,9 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   // Billed means the invoice has gone out, so the figures behind it stop moving. Decided here,
   // once, and handed down: two places deciding the same lock eventually disagree.
   const locked = project.status === "Facture";
+  // With the work form, the crew fills everything from the button at the top: the sections
+  // stay, read only and without prices, so they see what is already on the job.
+  const readOnly = locked || formMode;
 
   const billing = addressLines(project.clientAddress);
   const site = project.sameAddressAsClient ? billing : addressLines(project.siteAddress);
@@ -192,13 +196,6 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
     ? [
         { key: "details", label: "Détails", icon: Info },
         { key: "factures", label: "Factures", count: project.invoiceCount, icon: FileText },
-      ]
-    : crew && formMode
-    ? [
-        { key: "details", label: "Détails", icon: Info },
-        { key: "taches", label: "Tâches", count: counts?.openTasks ?? 0, icon: ListChecks },
-        { key: "rapport", label: "Rapport de travail", icon: ClipboardList },
-        { key: "documents", label: "Documents et notes", count: counts?.documentsAndNotes ?? 0, icon: FolderOpen },
       ]
     : crew
     ? [
@@ -299,6 +296,12 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               )}
             </h1>
             {!isClient && <ClientContactLinks clientId={project.clientId} className="mt-1" />}
+            {formMode && project.status !== "Facture" && (
+              <Button size="sm" className="mt-3" onClick={() => setReporting(true)}>
+                <ClipboardList />
+                Remplir mon temps et les matériaux
+              </Button>
+            )}
             {project.description && (
               <p className="mt-2 max-w-prose whitespace-pre-line text-sm text-muted-foreground">
                 {project.description}
@@ -468,23 +471,23 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           {/* No `locked`: the invoice says what the client owes, not that the punch list is
               finished. A billed job can still have work to tick off. */}
           {section === "taches" && <ProjectTasksSection projectId={project.id} />}
-          {section === "rapport" && formMode && <WorkReportSection projectId={project.id} />}
+          {formMode && <WorkReportSheet open={reporting} onOpenChange={setReporting} projectId={project.id} />}
           {section === "assignations" && !crew && !isClient && <ProjectAssignmentsSection projectId={project.id} />}
 
-          {section === "materiaux" && <ProjectMaterialsSection projectId={project.id} locked={locked} defaultTaskId={defaultTaskId} />}
+          {section === "materiaux" && <ProjectMaterialsSection projectId={project.id} locked={readOnly} defaultTaskId={defaultTaskId} />}
 
-          {section === "equipements" && <ProjectEquipmentSection projectId={project.id} locked={locked} defaultTaskId={defaultTaskId} />}
+          {section === "equipements" && <ProjectEquipmentSection projectId={project.id} locked={readOnly} defaultTaskId={defaultTaskId} />}
 
-          {section === "assemblages" && <ProjectAssembliesSection projectId={project.id} locked={locked} defaultTaskId={defaultTaskId} />}
+          {section === "assemblages" && <ProjectAssembliesSection projectId={project.id} locked={readOnly} defaultTaskId={defaultTaskId} />}
 
           {section === "feuilles-de-temps" && (
-            <ProjectTimesheetsSection projectId={project.id} locked={locked} defaultTaskId={defaultTaskId} />
+            <ProjectTimesheetsSection projectId={project.id} locked={readOnly} defaultTaskId={defaultTaskId} />
           )}
 
-          {section === "depenses" && <ProjectExpensesSection projectId={project.id} locked={locked} defaultTaskId={defaultTaskId} />}
+          {section === "depenses" && <ProjectExpensesSection projectId={project.id} locked={readOnly} defaultTaskId={defaultTaskId} />}
 
           {section === "frais" && (
-            <ProjectExtraChargesSection projectId={project.id} locked={locked} defaultTaskId={defaultTaskId} />
+            <ProjectExtraChargesSection projectId={project.id} locked={readOnly} defaultTaskId={defaultTaskId} />
           )}
 
           {section === "documents" && <ProjectDocumentsSection projectId={project.id} />}

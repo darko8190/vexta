@@ -5,6 +5,7 @@ using Vexta.Api.Auth;
 using Vexta.Api.Common;
 using Vexta.Api.Data;
 using Vexta.Api.Domain;
+using Vexta.Api.Services;
 
 namespace Vexta.Api.Features.Hr;
 
@@ -21,7 +22,7 @@ namespace Vexta.Api.Features.Hr;
 [StaffOnly]
 [Authorize(Roles = Roles.Managers)]
 [RequireActiveSubscription]
-public class CandidatesController(VextaDbContext db, ICurrentUserService currentUser) : ControllerBase
+public class CandidatesController(VextaDbContext db, ICurrentUserService currentUser, IMailgunService mailgun) : ControllerBase
 {
     /// <param name="statut">Only candidates in this state.</param>
     /// <param name="recherche">Matches a name, the job they want, or where they came from.</param>
@@ -166,6 +167,96 @@ public class CandidatesController(VextaDbContext db, ICurrentUserService current
 
         await db.SaveChangesAsync(ct);
         return Ok(await DtoAsync(id, ct));
+    }
+
+    /// <summary>
+    /// After a hire: the posting the person answered is taken down as « Pourvue », off the
+    /// public page. Asked as its own step because one hire does not always fill every opening.
+    /// </summary>
+    [HttpPost("{id:guid}/retirer-offre")]
+    [Authorize(Roles = Roles.Owner)]
+    public async Task<IActionResult> CloseOffer(Guid id, CancellationToken ct)
+    {
+        var candidate = await db.Candidates.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
+        if (candidate is null) return NotFound();
+        if (candidate.JobPostingId is not { } postingId)
+            return BadRequest(new { message = "Ce candidat n'a pas postulé sur une offre." });
+
+        // Checked against the tenant by hand: JobPosting has no query filter (the public page
+        // reads it without a session).
+        var job = await db.JobPostings.FirstOrDefaultAsync(j => j.Id == postingId && j.TenantId == currentUser.TenantId, ct);
+        if (job is null) return NotFound();
+
+        job.Status = JobPostingStatus.Pourvue;
+        job.IsPublished = false;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Writes to the other people who applied to the same posting — the ones still waiting on an
+    /// answer and with an address — with the message the company reviewed, and marks them
+    /// « Refusé ». « {prénom} », « {poste} » and « {entreprise} » are filled in for each.
+    /// </summary>
+    [HttpPost("{id:guid}/aviser-autres")]
+    [Authorize(Roles = Roles.Owner)]
+    public async Task<ActionResult<NotifyOthersResult>> NotifyOthers(Guid id, NotifyOthersRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Subject) || string.IsNullOrWhiteSpace(request.Message))
+            return BadRequest(new { message = "Le sujet et le message sont obligatoires." });
+        if (request.Subject.Length > 300 || request.Message.Length > 20_000)
+            return BadRequest(new { message = "Le message est trop long." });
+
+        var candidate = await db.Candidates.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
+        if (candidate is null) return NotFound();
+        if (candidate.JobPostingId is not { } postingId)
+            return BadRequest(new { message = "Ce candidat n'a pas postulé sur une offre." });
+
+        var title = await db.JobPostings.AsNoTracking()
+            .Where(j => j.Id == postingId && j.TenantId == currentUser.TenantId)
+            .Select(j => j.Title)
+            .FirstOrDefaultAsync(ct);
+        if (title is null) return NotFound();
+
+        var company = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
+            .Where(t => t.Id == currentUser.TenantId)
+            .Select(t => t.Name)
+            .FirstOrDefaultAsync(ct) ?? "";
+
+        var others = await db.Candidates
+            .Where(c => c.JobPostingId == postingId && c.Id != id
+                && c.EmployeeId == null
+                && c.Status != CandidateStatus.Embauche && c.Status != CandidateStatus.Refuse
+                && c.Email != null && c.Email != "")
+            .ToListAsync(ct);
+
+        var sent = 0;
+        var failed = 0;
+        foreach (var other in others)
+        {
+            string Fill(string text) => text
+                .Replace("{prénom}", other.FirstName)
+                .Replace("{poste}", title)
+                .Replace("{entreprise}", company);
+            try
+            {
+                await mailgun.SendAsync(
+                    other.Email!, $"{other.FirstName} {other.LastName}".Trim(),
+                    Fill(request.Subject.Trim()), EmailText.ToHtml(Fill(request.Message)), ct, company);
+                other.Status = CandidateStatus.Refuse;
+                other.UpdatedAt = DateTimeOffset.UtcNow;
+                sent++;
+            }
+            catch (InvalidOperationException)
+            {
+                // One address the mail service refuses does not stop the others; the person
+                // stays where they were, so they can be written to by hand.
+                failed++;
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Ok(new NotifyOthersResult(sent, failed));
     }
 
     [HttpDelete("{id:guid}")]

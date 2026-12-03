@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
-import { Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -12,6 +13,7 @@ import { ReferenceSearchInput, type ReferencePick, type ReferenceSource } from "
 import { invoiceLineKindLabels } from "@/lib/labels";
 import { marginPercentFrom, policyMarginFor, sellingPriceFrom } from "@/lib/pricing";
 import type { InvoiceLineKind, MarginMode, PricePolicy } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const KINDS = Object.keys(invoiceLineKindLabels) as InvoiceLineKind[];
 
@@ -121,6 +123,20 @@ export function InvoiceLineRows({
   taxRateLabel: string;
 }) {
   const lines = (form.watch("lines") ?? []) as LineValues[];
+  // On a phone each line is a stack of eight fields, and three lines is a page of scrolling.
+  // A line can be folded down to one row that says what it is and what it comes to. From lg
+  // the lines are table rows and nothing is folded.
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const allFolded = fields.length > 0 && fields.every((line) => folded.has(line.id));
+
+  function toggleFold(id: string) {
+    setFolded((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   function setLine(index: number, patch: Partial<LineValues>) {
     // Keyed rather than spread over the whole line: setting `lines.${index}` as one object
@@ -204,6 +220,19 @@ export function InvoiceLineRows({
 
   return (
     <div className="space-y-3">
+      {fields.length > 1 && (
+        <div className="flex justify-end lg:hidden">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setFolded(allFolded ? new Set() : new Set(fields.map((line) => line.id)))}
+          >
+            {allFolded ? <ChevronsUpDown /> : <ChevronsDownUp />}
+            {allFolded ? "Tout déplier" : "Tout replier"}
+          </Button>
+        </div>
+      )}
       {/* The headings. Hidden below lg, where every field carries its own label instead —
           a nine-column table on a telephone is a horizontal scrollbar nobody uses. */}
       <div
@@ -232,11 +261,39 @@ export function InvoiceLineRows({
 
         const total = (Number(lines[index]?.quantity) || 0) * (Number(lines[index]?.unitPrice) || 0);
 
+        const isFolded = folded.has(lineField.id);
+        const description = lines[index]?.description?.trim();
+
         return (
           <div
             key={lineField.id}
-            className={`grid gap-2 rounded-lg border border-border p-3 lg:items-start lg:gap-2 ${COLUMNS}`}
+            data-folded={isFolded}
+            className={cn(
+              `grid gap-2 rounded-lg border border-border p-3 lg:items-start lg:gap-2 ${COLUMNS}`,
+              // Folded: only the summary row stays, and only below lg.
+              "max-lg:data-[folded=true]:[&>*:not([data-line-summary])]:hidden",
+            )}
           >
+            <div data-line-summary className="flex items-center gap-2 lg:hidden">
+              <button
+                type="button"
+                aria-expanded={!isFolded}
+                onClick={() => toggleFold(lineField.id)}
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <ChevronDown className={cn("size-4 shrink-0 transition-transform", isFolded && "-rotate-90")} />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-foreground">
+                    {description || `Ligne ${index + 1}`}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {invoiceLineKindLabels[kind]} · {Number(lines[index]?.quantity) || 0} ×{" "}
+                    {amountFormat.format(Number(lines[index]?.unitPrice) || 0)}
+                  </span>
+                </span>
+              </button>
+              <span className="shrink-0 text-sm font-medium tabular-nums">{amountFormat.format(total)}</span>
+            </div>
             <Controller
               name={`lines.${index}.kind`}
               control={form.control}
@@ -450,7 +507,9 @@ export function InvoiceLineRows({
         type="button"
         variant="outline"
         size="sm"
-        onClick={() =>
+        onClick={() => {
+          // The lines already written fold away, so the new one is in view on a phone.
+          setFolded(new Set(fields.map((line) => line.id)));
           append({
             kind: "Materiaux",
             productId: null,
@@ -462,8 +521,8 @@ export function InvoiceLineRows({
             marginPercent: policy && policy.kind !== "Produit" ? policy.marginPercent : null,
             unitPrice: 0,
             isTaxable: !isTaxExempt,
-          })
-        }
+          });
+        }}
       >
         <Plus />
         Ajouter une ligne

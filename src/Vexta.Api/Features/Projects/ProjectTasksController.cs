@@ -108,6 +108,7 @@ public class ProjectTasksController(VextaDbContext db, ICurrentUserService curre
 
         db.ProjectTasks.Add(task);
         await ProjectAutomation.AddLinesAsync(db, tenantId, projectId, AutoLineEvent.TacheCreee, task.TaskTypeId, task.Id, ct);
+        await ProjectAutomation.EnsureAssignmentsAsync(db, tenantId, projectId, assignees.Select(e => e.Id), reopen: true, ct);
         await db.SaveChangesAsync(ct);
         await ProjectAutomation.MarkReadyToBillAsync(db, projectId, ct);
 
@@ -146,6 +147,7 @@ public class ProjectTasksController(VextaDbContext db, ICurrentUserService curre
         task.Assignees.AddRange(assignees);
 
         ApplyCompletion(task, request.Status, currentUser.UserId);
+        await ProjectAutomation.EnsureAssignmentsAsync(db, task.TenantId, projectId, assignees.Select(e => e.Id), reopen: false, ct);
 
         await db.SaveChangesAsync(ct);
         await ProjectAutomation.MarkReadyToBillAsync(db, projectId, ct);

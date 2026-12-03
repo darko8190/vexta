@@ -370,6 +370,11 @@ public record UpdateJobPostingDocumentRequest(string? Label, bool IsPublic, bool
 /// <summary>What the new employee record gets. The candidate keeps everything it already had.</summary>
 public record HireCandidateRequest(string Email, string? JobTitle);
 
+/// <summary>The message for the other applicants once somebody is hired.</summary>
+public record NotifyOthersRequest(string Subject, string Message);
+
+public record NotifyOthersResult(int Sent, int Failed);
+
 // ---- Les pastilles de la page ----
 
 /// <summary>

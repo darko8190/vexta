@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { CircleCheck, ListChecks, Users } from "lucide-react";
+import { CircleCheck, ClipboardList, ListChecks, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -9,6 +10,7 @@ import { useChangeWorkTaskStatus } from "@/hooks/use-work";
 import { ApiError } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -22,7 +24,10 @@ import { formatProjectNumber, type MyProjectAssignment } from "@/lib/types";
 import { useFinishProjectAssignment } from "@/hooks/use-project-assignments";
 
 /**
- * The tasks handed to me, whether by name or through a crew I am on.
+ * What I was handed, in two tabs. « Bons de travail » are the jobs I am assigned to — one card
+ * per project, which opens the job. « Tâches » are the tasks named to me, by name or through a
+ * crew I am on. Kept apart because a task on a job already brings its project assignment with
+ * it: listed together, the same job showed up twice.
  *
  * Cards rather than a table: a task carries a title, a job, a due date, a priority and
  * sometimes the crew it came through, and that does not fit a row at phone width — which is
@@ -51,22 +56,16 @@ export default function MyAssignmentsPage() {
     }
   }
   const late = open.filter((task) => task.isLate);
+  const [tab, setTab] = useState("bons");
 
   return (
     <div>
       <PageHeader
         title="Mes bons de travail"
-        description="Les tâches qui vous ont été confiées, par votre nom ou par votre équipe."
+        description="Les projets et les tâches qui vous ont été confiés, par votre nom ou par votre équipe."
       />
 
       {myDay?.hasEmployee && <MyDayCard day={myDay} />}
-
-      {!isLoading && !isError && assignments.length > 0 && (
-        <div className="mb-4 flex flex-wrap gap-2 text-sm">
-          <Badge variant="secondary">{open.length} à faire</Badge>
-          {late.length > 0 && <Badge variant="destructive">{late.length} en retard</Badge>}
-        </div>
-      )}
 
       {isLoading ? (
         <div className="space-y-2">
@@ -78,26 +77,65 @@ export default function MyAssignmentsPage() {
         <LoadErrorState
           error={error}
           title="Assignations indisponibles"
-          fallback="Vos tâches n'ont pas pu être chargées."
+          fallback="Vos bons de travail n'ont pas pu être chargés."
           onRetry={() => refetch()}
         />
       ) : data && !data.hasEmployeeRecord ? (
         <EmptyState
           icon={ListChecks}
           title="Aucun dossier d'employé"
-          description="Votre compte n'est rattaché à aucun employé, donc aucune tâche ne peut vous être assignée. Un administrateur peut vous ajouter dans Ressources humaines."
-        />
-      ) : assignments.length === 0 && projectAssignments.length === 0 ? (
-        <EmptyState
-          icon={ListChecks}
-          title="Rien de vous assigné"
-          description="Les tâches s'assignent depuis l'onglet Tâches d'un projet, à des personnes ou à une équipe complète."
+          description="Votre compte n'est rattaché à aucun employé, donc rien ne peut vous être assigné. Un administrateur peut vous ajouter dans Ressources humaines."
         />
       ) : (
+        <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
+          <TabsList variant="line" className="mb-4">
+            <TabsTrigger value="bons" className="px-2.5">
+              <ClipboardList />
+              Bons de travail
+              {projectAssignments.length > 0 && (
+                <Badge variant="secondary" className="ml-1">{projectAssignments.length}</Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="taches" className="px-2.5">
+              <ListChecks />
+              Tâches
+              {open.length > 0 && (
+                <Badge variant={late.length > 0 ? "destructive" : "secondary"} className="ml-1">{open.length}</Badge>
+              )}
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="bons">
+            {projectAssignments.length === 0 ? (
+              <EmptyState
+                icon={ClipboardList}
+                title="Aucun bon de travail"
+                description="Un projet apparaît ici quand vous y êtes assigné, ou quand une de ses tâches vous est confiée."
+              />
+            ) : (
+              <div className="space-y-2">
+                {projectAssignments.map((assignment) => (
+                  <ProjectAssignmentCard key={assignment.id} assignment={assignment} open={dayRunning} />
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="taches">
+            {assignments.length > 0 && (
+              <div className="mb-4 flex flex-wrap gap-2 text-sm">
+                <Badge variant="secondary">{open.length} à faire</Badge>
+                {late.length > 0 && <Badge variant="destructive">{late.length} en retard</Badge>}
+              </div>
+            )}
+            {assignments.length === 0 ? (
+              <EmptyState
+                icon={ListChecks}
+                title="Aucune tâche"
+                description="Les tâches s'assignent depuis l'onglet Tâches d'un projet, à des personnes ou à une équipe complète."
+              />
+            ) : (
         <div className="space-y-2">
-          {projectAssignments.map((assignment) => (
-            <ProjectAssignmentCard key={assignment.id} assignment={assignment} open={dayRunning} />
-          ))}
           {assignments.map((task) => (
             <div
               key={task.id}
@@ -185,6 +223,9 @@ export default function MyAssignmentsPage() {
             </div>
           ))}
         </div>
+            )}
+          </TabsContent>
+        </Tabs>
       )}
     </div>
   );

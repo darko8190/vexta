@@ -180,6 +180,23 @@
   input[type="time"]::-webkit-date-and-time-value {
     text-align: left;
   }
+  /*
+   * Safari on iPhone ignores the width above while the field keeps its native look: it draws
+   * the field at its own width, so « Date de fin » still ran over « Date de début » and out of
+   * the screen. Dropping the native look makes it obey the box; the date wheel still opens.
+   * Limited to iOS, where desktop browsers would lose their calendar button.
+   */
+  @supports (-webkit-touch-callout: none) {
+    input[type="date"],
+    input[type="time"],
+    input[type="datetime-local"],
+    input[type="month"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+    }
+  }
   html {
     @apply font-sans;
   }

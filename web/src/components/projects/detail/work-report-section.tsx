@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, ClipboardList, Plus, Trash2 } from "lucide-react";
+import { CircleCheck, ClipboardList, LayoutGrid, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RequiredMark } from "@/components/ui/required-mark";
@@ -12,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { ProductPicker } from "@/components/invoices/product-picker";
+import { ProductCatalogSheet } from "@/components/products/product-catalog-sheet";
 import { PunchPanel } from "@/components/projects/detail/project-timesheets-section";
 import { TaskPickerField } from "@/components/projects/detail/task-picker-field";
 import { useWorkTask } from "@/hooks/use-work-task";
@@ -94,7 +95,19 @@ function YesNo({ id, question, value, onChange }: { id: string; question: string
  * the job: the hours (or the punch), what material, which equipment, what was spent, whether
  * the work is done, then the company's own questions. Each answer lands in its section.
  */
-export function WorkReportSection({ projectId, taskId }: { projectId: string; taskId?: string }) {
+export function WorkReportSection({
+  projectId,
+  taskId,
+  onSent,
+  bare = false,
+}: {
+  projectId: string;
+  taskId?: string;
+  /** Called once the report is in: the panel it sits in closes. */
+  onSent?: () => void;
+  /** Inside the panel, which carries its own title: the heading here is dropped. */
+  bare?: boolean;
+}) {
   const queryClient = useQueryClient();
   const { data: settings, isLoading } = useProjectSettingsQuery();
   const punchMode = settings?.labourMode === "Punch";
@@ -113,6 +126,7 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
   const [end, setEnd] = useState("");
   const [usedMaterial, setUsedMaterial] = useState(false);
   const [materials, setMaterials] = useState<MaterialRow[]>([]);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [usedEquipment, setUsedEquipment] = useState(false);
   const [equipment, setEquipment] = useState<EquipmentRow[]>([]);
   const [spent, setSpent] = useState(false);
@@ -197,8 +211,9 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
         note: note.trim() || null,
         answers: questions.map((question) => ({ questionId: question.id, value: answers[question.id] ?? null })),
       });
-      toast.success(result.taskFinished ? "Rapport envoyé. Le travail est terminé." : "Rapport envoyé.");
+      toast.success(result.taskFinished ? "Rapport enregistré. Le travail est terminé." : "Rapport enregistré.");
       reset();
+      onSent?.();
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Le rapport n'a pas pu être envoyé.");
     }
@@ -206,15 +221,17 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-          <ClipboardList className="size-4" />
-          Rapport de travail
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Répondez à la fin du travail : vos réponses vont dans les bonnes sections du projet.
-        </p>
-      </div>
+      {!bare && (
+        <div>
+          <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <ClipboardList className="size-4" />
+            Rapport de travail
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Répondez à la fin du travail : vos réponses vont dans les bonnes sections du projet.
+          </p>
+        </div>
+      )}
 
       {!taskId && work.hasTasks && (
         <div className="rounded-lg border border-border bg-card p-4">
@@ -279,45 +296,21 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
               value={usedMaterial}
               onChange={(value) => {
                 setUsedMaterial(value);
-                if (value && materials.length === 0) setMaterials([{ key: nextKey++, productId: null, description: "", unit: null, quantity: "1" }]);
+                // Straight to the catalogue: answering yes means there is something to pick.
+                if (value && materials.length === 0) setCatalogOpen(true);
               }}
             />
             {usedMaterial && (
               <div className="space-y-2">
                 {materials.map((row) => (
-                  <div key={row.key} className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_auto]">
-                    <Field>
-                      <FieldLabel htmlFor={`report-material-${row.key}`}>
-                        Matériel
-                        <RequiredMark />
-                      </FieldLabel>
-                      {row.productId ? (
-                        <div className="flex h-9 items-center justify-between gap-2 rounded-md border border-border px-3 text-sm">
-                          <span className="truncate">{row.description}</span>
-                          <button
-                            type="button"
-                            className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-                            onClick={() => setMaterials((rows) => rows.map((item) => (item.key === row.key ? { ...item, productId: null, description: "" } : item)))}
-                          >
-                            Changer
-                          </button>
-                        </div>
-                      ) : (
-                        <ProductPicker
-                          id={`report-material-${row.key}`}
-                          onPick={(product) =>
-                            setMaterials((rows) =>
-                              rows.map((item) =>
-                                item.key === row.key ? { ...item, productId: product.id, description: product.title, unit: product.unit } : item,
-                              ),
-                            )
-                          }
-                        />
-                      )}
-                    </Field>
+                  <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_6rem_auto] items-end gap-2">
+                    <div className="min-w-0 pb-1.5">
+                      <p className="truncate text-sm font-medium text-foreground">{row.description}</p>
+                      {row.unit && <p className="text-xs text-muted-foreground">{row.unit}</p>}
+                    </div>
                     <Field>
                       <FieldLabel htmlFor={`report-material-qty-${row.key}`}>
-                        Quantité{row.unit ? ` (${row.unit})` : ""}
+                        Quantité
                         <RequiredMark />
                       </FieldLabel>
                       <Input
@@ -333,24 +326,37 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label="Retirer ce matériel"
+                      aria-label={`Retirer ${row.description}`}
                       onClick={() => setMaterials((rows) => rows.filter((item) => item.key !== row.key))}
                     >
                       <Trash2 />
                     </Button>
                   </div>
                 ))}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setMaterials((rows) => [...rows, { key: nextKey++, productId: null, description: "", unit: null, quantity: "1" }])}
-                >
-                  <Plus />
-                  Ajouter du matériel
+                <Button type="button" variant="outline" size="sm" onClick={() => setCatalogOpen(true)}>
+                  <LayoutGrid />
+                  {materials.length === 0 ? "Choisir dans le catalogue" : "Ajouter du matériel"}
                 </Button>
               </div>
             )}
+            <ProductCatalogSheet
+              open={catalogOpen}
+              onOpenChange={setCatalogOpen}
+              hidePrices
+              title="Matériel utilisé"
+              // The same product twice is one line with both quantities, not two lines.
+              onAdd={(product, quantity) =>
+                setMaterials((rows) => {
+                  const existing = rows.find((item) => item.productId === product.id);
+                  if (existing) {
+                    return rows.map((item) =>
+                      item.key === existing.key ? { ...item, quantity: String((number(item.quantity) || 0) + quantity) } : item,
+                    );
+                  }
+                  return [...rows, { key: nextKey++, productId: product.id, description: product.title, unit: product.unit, quantity: String(quantity) }];
+                })
+              }
+            />
           </section>
 
           {/* 3. Les équipements */}
@@ -577,11 +583,44 @@ export function WorkReportSection({ projectId, taskId }: { projectId: string; ta
 
           <Button onClick={() => void send()} disabled={submit.isPending}>
             {submit.isPending ? <Spinner /> : <CircleCheck />}
-            Envoyer le rapport
+            Enregistrer
           </Button>
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The work form opened from a button on the job or the assignment, instead of a section of its
+ * own: the employee reads the job, presses « Remplir mon temps et les matériaux », answers, and
+ * the panel closes on Enregistrer.
+ */
+export function WorkReportSheet({
+  open,
+  onOpenChange,
+  projectId,
+  taskId,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  projectId: string;
+  taskId?: string;
+}) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="sm:max-w-2xl">
+        <SheetHeader>
+          <SheetTitle>Mon temps et les matériaux</SheetTitle>
+          <SheetDescription>
+            Répondez à la fin du travail : vos réponses vont dans les bonnes sections du projet.
+          </SheetDescription>
+        </SheetHeader>
+        <div className="flex-1 overflow-y-auto px-4 pb-4">
+          {open && <WorkReportSection projectId={projectId} taskId={taskId} bare onSent={() => onOpenChange(false)} />}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 

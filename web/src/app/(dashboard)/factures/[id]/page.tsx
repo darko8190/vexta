@@ -27,7 +27,8 @@ import { InvoiceRefundsSection } from "@/components/invoices/invoice-refunds-sec
 import { PdfViewer } from "@/components/layout/pdf-viewer";
 import { InvoiceSendDialog } from "@/components/invoices/invoice-send-dialog";
 import { SendHistoryCard } from "@/components/layout/send-history-card";
-import { InvoiceRecurrenceCard } from "@/components/invoices/invoice-recurrence-card";
+import { InvoiceRecurrenceButton } from "@/components/invoices/invoice-recurrence-button";
+import { MarkSentButton } from "@/components/layout/mark-sent-button";
 import { useIsClientUser } from "@/hooks/use-can-create";
 import { useDeleteInvoice, useInvoiceQuery } from "@/hooks/use-invoices";
 import { usePdfDocument } from "@/hooks/use-pdf-document";
@@ -140,7 +141,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           )}
 
           {!isClient && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="ghost"
                 size="sm"
@@ -157,6 +158,14 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                   <Send />
                   {invoice.sentAt ? "Renvoyer" : "Envoyer"}
                 </Button>
+              )}
+              {/* Left another way — handed over, mailed: the record catches up. */}
+              {invoice.status !== "Annulee" && !invoice.sentAt && (
+                <MarkSentButton kind="facture" id={invoice.id} label={invoice.number} />
+              )}
+              {/* Staff only: a client does not schedule their own bills. */}
+              {invoice.status !== "Annulee" && (
+                <InvoiceRecurrenceButton invoiceId={invoice.id} invoiceNumber={invoice.number} />
               )}
               {/* An anchor, not a Button rendering one: Base UI warns that a button rendered
                   as something else loses what a button is. */}
@@ -314,11 +323,6 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
             </Table>
           </CardContent>
         </Card>
-
-        {/* Staff only: a client does not schedule their own bills. */}
-        {!isClient && invoice.status !== "Annulee" && (
-          <InvoiceRecurrenceCard invoiceId={invoice.id} invoiceNumber={invoice.number} />
-        )}
 
         {!isClient && <SendHistoryCard type="facture" id={invoice.id} />}
 

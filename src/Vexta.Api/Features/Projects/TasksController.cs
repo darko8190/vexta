@@ -99,6 +99,7 @@ public class TasksController(VextaDbContext db, ICurrentUserService currentUser)
         db.ProjectTasks.Add(task);
         if (task.ProjectId is { } onProject)
             await ProjectAutomation.AddLinesAsync(db, tenantId, onProject, AutoLineEvent.TacheCreee, task.TaskTypeId, task.Id, ct);
+        await ProjectAutomation.EnsureAssignmentsAsync(db, tenantId, task.ProjectId, assignees.Select(e => e.Id), reopen: true, ct);
         await db.SaveChangesAsync(ct);
         await ProjectAutomation.MarkReadyToBillAsync(db, task.ProjectId, ct);
 
@@ -142,6 +143,7 @@ public class TasksController(VextaDbContext db, ICurrentUserService currentUser)
         task.Assignees.Clear();
         task.Assignees.AddRange(assignees);
         ProjectTasksController.ApplyCompletion(task, request.Status, currentUser.UserId);
+        await ProjectAutomation.EnsureAssignmentsAsync(db, task.TenantId, task.ProjectId, assignees.Select(e => e.Id), reopen: false, ct);
 
         await db.SaveChangesAsync(ct);
         await ProjectAutomation.MarkReadyToBillAsync(db, task.ProjectId, ct);
@@ -159,7 +161,7 @@ public class TasksController(VextaDbContext db, ICurrentUserService currentUser)
     public async Task<ActionResult<TaskToProjectResult>> ToProject(Guid id, CancellationToken ct)
     {
         if (currentUser.TenantId is not { } tenantId) return Forbid();
-        var task = await db.ProjectTasks.FirstOrDefaultAsync(t => t.Id == id, ct);
+        var task = await db.ProjectTasks.Include(t => t.Assignees).FirstOrDefaultAsync(t => t.Id == id, ct);
         if (task is null) return NotFound();
         if (task.ProjectId is not null) return BadRequest(new { message = "Cette tâche est déjà sur un projet." });
         if (task.ClientId is not { } clientId) return BadRequest(new { message = "Choisissez d'abord le client de la tâche." });
@@ -189,6 +191,7 @@ public class TasksController(VextaDbContext db, ICurrentUserService currentUser)
         task.UpdatedAt = DateTimeOffset.UtcNow;
 
         await ProjectAutomation.AddLinesAsync(db, tenantId, project.Id, AutoLineEvent.ProjetCree, null, null, ct);
+        await ProjectAutomation.EnsureAssignmentsAsync(db, tenantId, project.Id, task.Assignees.Select(e => e.Id), reopen: true, ct);
         await db.SaveChangesAsync(ct);
         return Ok(new TaskToProjectResult(project.Id, project.Number));
     }

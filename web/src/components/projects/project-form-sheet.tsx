@@ -803,7 +803,8 @@ export function ProjectFormSheet({
               )}
             />
             </div>
-            <div className={paired ? "grid grid-cols-2 gap-4" : "grid grid-cols-2 gap-3"}>
+            {/* One above the other on a phone: two date fields do not fit side by side there. */}
+            <div className={paired ? "grid gap-4 min-[420px]:grid-cols-2" : "grid gap-3 min-[420px]:grid-cols-2"}>
               <Controller
                 name="startDate"
                 control={form.control}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Plus, Trash2, Wrench } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ import {
 import { ApiError } from "@/lib/api";
 import { useIsCrewView } from "@/hooks/use-can-create";
 import { NeedsReviewDot } from "@/components/projects/detail/material-row";
+import { TaskPickerField } from "@/components/projects/detail/task-picker-field";
 import { cn } from "@/lib/utils";
 import { todayIso } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
@@ -239,6 +240,7 @@ export function ProjectEquipmentSection({
               equipment={equipment}
               disabled={locked}
               taskTitle={line.projectTaskTitle}
+              projectId={taskId ? undefined : projectId}
               crew={crew}
               needsReview={!crew && !line.equipmentId && !line.sellingRate}
               onChange={(next) => setEdits((previous) => ({ ...previous, [line.id]: next }))}
@@ -253,6 +255,7 @@ export function ProjectEquipmentSection({
                 key={draft.uid}
                 values={draft.values}
                 equipment={equipment}
+                projectId={taskId ? undefined : projectId}
                 crew={crew}
                 onChange={(next) =>
                   setDrafts((previous) => previous.map((row) => (row.uid === draft.uid ? { ...row, values: next } : row)))
@@ -297,6 +300,7 @@ function EquipmentRow({
   equipment,
   disabled,
   taskTitle,
+  projectId,
   crew = false,
   needsReview = false,
   onChange,
@@ -307,6 +311,8 @@ function EquipmentRow({
   equipment: Equipment[];
   disabled?: boolean;
   taskTitle?: string | null;
+  /** On the whole project: the line's task is chosen here. Left out on a task's own page. */
+  projectId?: string;
   crew?: boolean;
   needsReview?: boolean;
   onChange: (values: RowValues) => void;
@@ -314,6 +320,7 @@ function EquipmentRow({
   onRemove: () => void;
 }) {
   const unitLabel = equipmentUnitLabels[values.unit];
+  const fieldId = useId();
 
   function pick(id: string) {
     if (id === OTHER) {
@@ -381,7 +388,21 @@ function EquipmentRow({
             onBlur={() => onCommit(values)}
           />
         )}
-        {taskTitle && <p className="truncate text-xs text-muted-foreground">{taskTitle}</p>}
+        {projectId && !disabled ? (
+          <TaskPickerField
+            id={`${fieldId}-task`}
+            projectId={projectId}
+            value={values.projectTaskId}
+            compact
+            onChange={(projectTaskId) => {
+              const next = { ...values, projectTaskId };
+              onChange(next);
+              onCommit(next);
+            }}
+          />
+        ) : (
+          taskTitle && <p className="truncate text-xs text-muted-foreground">{taskTitle}</p>
+        )}
         {needsReview && (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <NeedsReviewDot />

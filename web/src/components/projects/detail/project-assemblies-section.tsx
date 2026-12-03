@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Blocks, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ import { useIsCrewView } from "@/hooks/use-can-create";
 import { todayIso } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { matchesSearch } from "@/lib/text-match";
+import { TaskPickerField } from "@/components/projects/detail/task-picker-field";
 
 const OTHER = "autre";
 const GRID = "lg:grid-cols-[minmax(0,1fr)_140px_90px_110px_110px_110px_76px]";
@@ -221,6 +222,7 @@ export function ProjectAssembliesSection({
               crew={crew}
               disabled={locked}
               taskTitle={line.projectTaskTitle}
+              projectId={taskId ? undefined : projectId}
               onChange={(next) => setEdits((previous) => ({ ...previous, [line.id]: next }))}
               onCommit={(next) => void commitExisting(line, next)}
               onRemove={() => setDeleteTarget(line)}
@@ -234,6 +236,7 @@ export function ProjectAssembliesSection({
                 values={draft.values}
                 assemblies={assemblies}
                 crew={crew}
+                projectId={taskId ? undefined : projectId}
                 onChange={(next) =>
                   setDrafts((previous) => previous.map((row) => (row.uid === draft.uid ? { ...row, values: next } : row)))
                 }
@@ -272,6 +275,7 @@ function AssemblyRow({
   assemblies,
   disabled,
   taskTitle,
+  projectId,
   crew = false,
   onChange,
   onCommit,
@@ -282,10 +286,14 @@ function AssemblyRow({
   crew?: boolean;
   disabled?: boolean;
   taskTitle?: string | null;
+  /** On the whole project: the line's task is chosen here. Left out on a task's own page. */
+  projectId?: string;
   onChange: (values: ProjectAssemblyValues) => void;
   onCommit: (values: ProjectAssemblyValues) => void;
   onRemove: () => void;
 }) {
+  const fieldId = useId();
+
   function pick(id: string) {
     if (id === OTHER) {
       onChange({ ...values, assemblyId: null });
@@ -333,7 +341,21 @@ function AssemblyRow({
             onBlur={() => onCommit(values)}
           />
         )}
-        {taskTitle && <p className="truncate text-xs text-muted-foreground">{taskTitle}</p>}
+        {projectId && !disabled ? (
+          <TaskPickerField
+            id={`${fieldId}-task`}
+            projectId={projectId}
+            value={values.projectTaskId}
+            compact
+            onChange={(projectTaskId) => {
+              const next = { ...values, projectTaskId };
+              onChange(next);
+              onCommit(next);
+            }}
+          />
+        ) : (
+          taskTitle && <p className="truncate text-xs text-muted-foreground">{taskTitle}</p>
+        )}
       </div>
 
       <label className="space-y-1">

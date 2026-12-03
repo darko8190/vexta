@@ -428,6 +428,39 @@ public class InvoicesController(
     }
 
     /// <summary>
+    /// Records that the invoice went out some other way — handed over, mailed, sent from a
+    /// mailbox — on the date given. Nothing is emailed: this is the record catching up with
+    /// what already happened, so the status and the « Envoyée le » stop saying it has not left.
+    /// </summary>
+    [Authorize(Roles = Roles.Managers)]
+    [HttpPost("{id:guid}/marquer-envoyee")]
+    [StaffOnly]
+    public async Task<ActionResult<InvoiceSentDto>> MarkSent(Guid id, MarkSentRequest request, CancellationToken ct)
+    {
+        var invoice = await db.Invoices.FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (invoice is null) return NotFound();
+        if (invoice.Status == InvoiceStatus.Annulee)
+            return BadRequest(new { message = "Cette facture est annulée. Elle ne peut pas être marquée envoyée." });
+        if (request.Date > BusinessDay.Today)
+            return BadRequest(new { message = "La date d'envoi ne peut pas être dans le futur." });
+
+        invoice.SentAt = MarkSentRequest.ToInstant(request.Date);
+        if (invoice.Status is InvoiceStatus.Brouillon or InvoiceStatus.Envoyee)
+        {
+            invoice.Status = invoice.DueDate < BusinessDay.Today ? InvoiceStatus.EnRetard : InvoiceStatus.Envoyee;
+        }
+        invoice.UpdatedAt = DateTimeOffset.UtcNow;
+
+        SendHistory.Add(db, invoice.TenantId, "facture", invoice.Id, "Marquée envoyée",
+            invoice.SentTo ?? "—", $"Envoyée hors de Vexta le {request.Date:yyyy-MM-dd}",
+            null, currentUser.UserId, await SendHistory.NameOfAsync(db, currentUser.UserId, ct));
+
+        await MarkProjectInvoicedAsync(invoice.ProjectId, invoice.Status);
+        await db.SaveChangesAsync(ct);
+        return Ok(new InvoiceSentDto(invoice.SentTo ?? "", invoice.SentAt.Value, invoice.Status));
+    }
+
+    /// <summary>
     /// Emails the invoice with the PDF attached, to the address the form was filled in with, and
     /// marks it sent.
     ///

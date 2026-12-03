@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Pencil, Repeat, Trash2 } from "lucide-react";
+import { AlertTriangle, Repeat, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -36,71 +35,31 @@ import { ApiError } from "@/lib/api";
 import { dayIso, formatDateOnly, todayIso } from "@/lib/dates";
 
 /**
- * Makes this invoice come back on a schedule, or shows the schedule it already has. Each
- * period a copy is issued — left as a draft to check, or sent to the client on its own.
+ * « Rendre récurrente », a button in the invoice's header rather than a card of its own. Once
+ * the invoice recurs, the same button says how often and opens the schedule, where it is
+ * changed or stopped.
  */
-export function InvoiceRecurrenceCard({ invoiceId, invoiceNumber }: { invoiceId: string; invoiceNumber: string }) {
+export function InvoiceRecurrenceButton({ invoiceId, invoiceNumber }: { invoiceId: string; invoiceNumber: string }) {
   const { data, isLoading } = useRecurringInvoicesQuery(invoiceId);
-  const remove = useDeleteRecurringInvoice();
   const [editing, setEditing] = useState(false);
-  const [stopping, setStopping] = useState(false);
   const recurrence = data?.[0];
 
-  async function stop() {
-    if (!recurrence) return;
-    try {
-      await remove.mutateAsync(recurrence.id);
-      toast.success("Récurrence arrêtée. Les factures déjà émises restent.");
-      setStopping(false);
-    } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Impossible d'arrêter la récurrence.");
-    }
-  }
-
-  if (isLoading) return <Skeleton className="h-28 w-full" />;
+  if (isLoading) return <Skeleton className="h-7 w-36" />;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Repeat className="size-4" />
-          Récurrence
-          {recurrence && !recurrence.isActive && <Badge variant="outline">Terminée</Badge>}
-        </CardTitle>
-        <CardDescription>
-          {recurrence
-            ? `${recurrenceLabel(recurrence.intervalMonths)}, une copie de cette facture ${
-                recurrence.autoSend ? "envoyée au client automatiquement" : "créée en brouillon à vérifier"
-              }.`
-            : "Pour un contrat d'entretien ou un service au mois : une copie de cette facture revient toute seule à chaque période."}
-        </CardDescription>
-        <CardAction>
-          {recurrence ? (
-            <div className="flex items-center gap-1">
-              <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                <Pencil />
-                Modifier
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Arrêter la récurrence"
-                className="text-destructive"
-                onClick={() => setStopping(true)}
-              >
-                <Trash2 />
-              </Button>
-            </div>
-          ) : (
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-              <Repeat />
-              Rendre récurrente
-            </Button>
-          )}
-        </CardAction>
-      </CardHeader>
-      {recurrence && <RecurrenceFacts recurrence={recurrence} />}
-
+    <>
+      <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+        <Repeat />
+        {recurrence ? (
+          <>
+            Récurrente · {recurrenceLabel(recurrence.intervalMonths).toLowerCase()}
+            {!recurrence.isActive && <Badge variant="outline">Terminée</Badge>}
+            {recurrence.lastProblem && <AlertTriangle className="text-destructive" />}
+          </>
+        ) : (
+          "Rendre récurrente"
+        )}
+      </Button>
       {editing && (
         <RecurrenceDialog
           invoiceId={invoiceId}
@@ -109,22 +68,13 @@ export function InvoiceRecurrenceCard({ invoiceId, invoiceNumber }: { invoiceId:
           onClose={() => setEditing(false)}
         />
       )}
-
-      <ConfirmDeleteDialog
-        open={stopping}
-        onOpenChange={setStopping}
-        title="Arrêter la récurrence ?"
-        description="Aucune nouvelle facture ne sera créée. Celles déjà émises restent comme elles sont."
-        onConfirm={stop}
-        pending={remove.isPending}
-      />
-    </Card>
+    </>
   );
 }
 
 function RecurrenceFacts({ recurrence }: { recurrence: RecurringInvoice }) {
   return (
-    <CardContent className="space-y-3">
+    <div className="space-y-3 rounded-lg border border-border p-3">
       <dl className="grid gap-3 text-sm sm:grid-cols-3">
         <div>
           <dt className="text-muted-foreground">Prochaine facture</dt>
@@ -160,7 +110,7 @@ function RecurrenceFacts({ recurrence }: { recurrence: RecurringInvoice }) {
           {recurrence.lastProblem}
         </p>
       )}
-    </CardContent>
+    </div>
   );
 }
 
@@ -176,6 +126,8 @@ export function RecurrenceDialog({
   onClose: () => void;
 }) {
   const save = useSaveRecurringInvoice();
+  const remove = useDeleteRecurringInvoice();
+  const [stopping, setStopping] = useState(false);
   const [interval, setIntervalMonths] = useState(String(recurrence?.intervalMonths ?? 1));
   const [next, setNext] = useState(
     recurrence?.isActive && recurrence.nextIssueDate >= todayIso() ? recurrence.nextIssueDate : dayIso(30),
@@ -205,6 +157,18 @@ export function RecurrenceDialog({
     }
   }
 
+  async function stop() {
+    if (!recurrence) return;
+    try {
+      await remove.mutateAsync(recurrence.id);
+      toast.success("Récurrence arrêtée. Les factures déjà émises restent.");
+      setStopping(false);
+      onClose();
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Impossible d'arrêter la récurrence.");
+    }
+  }
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
@@ -216,7 +180,8 @@ export function RecurrenceDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="px-4">
+        <div className="space-y-4 px-4">
+          {recurrence && <RecurrenceFacts recurrence={recurrence} />}
           <FieldGroup>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
@@ -290,8 +255,22 @@ export function RecurrenceDialog({
             {recurrence ? "Enregistrer" : "Rendre récurrente"}
           </Button>
           <DialogClose render={<Button type="button" variant="outline" />}>Annuler</DialogClose>
+          {recurrence?.isActive && (
+            <Button type="button" variant="ghost" className="text-destructive sm:mr-auto" onClick={() => setStopping(true)}>
+              <Trash2 />
+              Arrêter la récurrence
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
+      <ConfirmDeleteDialog
+        open={stopping}
+        onOpenChange={setStopping}
+        title="Arrêter la récurrence ?"
+        description="Aucune nouvelle facture ne sera créée. Celles déjà émises restent comme elles sont."
+        onConfirm={stop}
+        pending={remove.isPending}
+      />
     </Dialog>
   );
 }

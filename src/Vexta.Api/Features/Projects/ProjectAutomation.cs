@@ -116,6 +116,43 @@ public static class ProjectAutomation
     }
 
     /// <summary>
+    /// A task given to somebody on a job puts them on that job: their « bon de travail » appears
+    /// in Mes bons de travail without the office having to assign them twice. Adds what is
+    /// missing and leaves the rest; with <paramref name="reopen"/> (a new task), an assignment
+    /// already marked finished comes back to their list. Does not save.
+    /// </summary>
+    public static async Task EnsureAssignmentsAsync(
+        VextaDbContext db, Guid tenantId, Guid? projectId, IEnumerable<Guid> employeeIds, bool reopen, CancellationToken ct)
+    {
+        if (projectId is not { } id) return;
+        var wanted = employeeIds.Distinct().ToList();
+        if (wanted.Count == 0) return;
+
+        var existing = await db.ProjectAssignments
+            .Where(a => a.ProjectId == id && wanted.Contains(a.EmployeeId))
+            .ToListAsync(ct);
+
+        foreach (var employeeId in wanted)
+        {
+            var assignment = existing.FirstOrDefault(a => a.EmployeeId == employeeId)
+                ?? db.ProjectAssignments.Local.FirstOrDefault(a => a.ProjectId == id && a.EmployeeId == employeeId);
+            if (assignment is null)
+            {
+                db.ProjectAssignments.Add(new ProjectAssignment
+                {
+                    TenantId = tenantId,
+                    ProjectId = id,
+                    EmployeeId = employeeId
+                });
+            }
+            else if (reopen && assignment.IsFinished)
+            {
+                assignment.IsFinished = false;
+            }
+        }
+    }
+
+    /// <summary>
     /// Puts the project at « À facturer » when it has tasks and all of them are done, the
     /// changes being saved included. Only from À faire or Commencé: a project already billed or
     /// cancelled is not brought back. Saves when it moves.

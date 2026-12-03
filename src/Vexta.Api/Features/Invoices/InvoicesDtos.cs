@@ -175,3 +175,16 @@ public record InvoiceDraftDto(
     Guid? PricePolicyId,
     bool IsTaxExempt,
     List<InvoiceDraftLineDto> Lines);
+
+/// <summary>The day a document went out by some other road than Vexta's own email.</summary>
+public record MarkSentRequest(DateOnly Date)
+{
+    /// <summary>
+    /// Noon that day in UTC, so the day reads the same in every Canadian time zone. Today keeps
+    /// the real moment.
+    /// </summary>
+    public static DateTimeOffset ToInstant(DateOnly date) =>
+        date == Common.BusinessDay.Today
+            ? DateTimeOffset.UtcNow
+            : new DateTimeOffset(date.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);
+}

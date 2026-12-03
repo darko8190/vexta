@@ -46,6 +46,14 @@ export function ContactPicker({
   const [createOpen, setCreateOpen] = useState(false);
   // Null while nothing has been typed, so the field shows the contact it already points at.
   const [typed, setTyped] = useState<string | null>(null);
+  // Chosen from outside — the form filling in a new client's first contact — rather than here:
+  // what was typed belonged to the previous value, and keeping it would leave the field blank
+  // over a contact that is in fact chosen.
+  const [shownValue, setShownValue] = useState(value);
+  if (shownValue !== value) {
+    setShownValue(value);
+    setTyped(null);
+  }
 
   const contacts = useMemo(() => (clientId ? (data ?? []) : []), [clientId, data]);
   const selected = useMemo(() => contacts.find((contact) => contact.id === value) ?? null, [contacts, value]);
@@ -68,6 +76,7 @@ export function ContactPicker({
         onValueChange={(next) => {
           const picked = next as ClientContact | null;
           onChange(picked?.id ?? "");
+          setShownValue(picked?.id ?? "");
           setTyped(picked ? contactName(picked) : "");
         }}
         itemToStringLabel={(contact: ClientContact) => contactName(contact)}
@@ -116,6 +125,7 @@ export function ContactPicker({
             onOpenChange={setCreateOpen}
             onSaved={(created) => {
               onChange(created.id);
+              setShownValue(created.id);
               setTyped(contactName(created));
             }}
           />

@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
-import { Bug, Building2, Eye, LogOut, Settings, UserRound, X } from "lucide-react";
+import { Bug, Building2, Eye, LogOut, Menu, Settings, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminFeedbackQuery } from "@/hooks/use-feedback";
 import { cn } from "@/lib/utils";
@@ -322,10 +322,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             type="button"
             aria-label="Ouvrir le menu"
             onClick={() => setMobileOpen(true)}
-            className="flex items-center rounded-lg transition-opacity hover:opacity-70"
+            className="flex items-center gap-1 rounded-lg transition-opacity hover:opacity-70"
           >
-            {/* The mark alone: on a phone the bar needs the room for its controls. */}
+            {/* The mark alone: on a phone the bar needs the room for its controls. The three
+                lines beside it say that it opens the menu — a bare logo did not. */}
             <VextaIcon className="size-7" />
+            <Menu className="size-4 text-muted-foreground" aria-hidden />
           </button>
           <div className="flex-1" />
           <GlobalSearch shortcut={false} />

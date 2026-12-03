@@ -90,6 +90,7 @@ import { formatDateOnly, formatMoment } from "@/lib/dates";
 import { quoteStatusBadgeVariant, quoteStatusLabels } from "@/lib/labels";
 import { formatAmount } from "@/lib/money";
 import { formatProjectNumber, formatQuoteNumber, type QuoteRecord } from "@/lib/types";
+import { MarkSentButton } from "@/components/layout/mark-sent-button";
 import { cn } from "@/lib/utils";
 import { DrawnSignature } from "@/components/quotes/signature-pad";
 
@@ -348,6 +349,10 @@ function StaffQuoteDetail({ id }: { id: string }) {
                 <Send />
                 {quote.sentAt ? "Renvoyer" : "Envoyer"}
               </Button>
+            )}
+            {/* Left another way — handed over, mailed: the record catches up. */}
+            {canManage && !quote.sentAt && quote.status === "Brouillon" && (
+              <MarkSentButton kind="soumission" id={quote.id} label={formatQuoteNumber(quote.number, quote.revision)} />
             )}
             {canManage && (
               <Button variant="outline" size="sm" disabled={duplicate.isPending} onClick={onDuplicate}>

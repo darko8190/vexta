@@ -94,6 +94,7 @@ public class ProjectAssignmentController(VextaDbContext db, ICurrentUserService 
             task.UpdatedAt = DateTimeOffset.UtcNow;
         }
 
+        await ProjectAutomation.EnsureAssignmentsAsync(db, tenantId, id, employees.Select(e => e.Id), reopen: true, ct);
         await db.SaveChangesAsync(ct);
         return NoContent();
     }

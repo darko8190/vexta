@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useId, useEffect, useRef, useState } from "react";
 import { Clock, Pause, Play, Plus, Square, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
@@ -299,6 +299,7 @@ export function ProjectTimesheetsSection({
                     : "Employé retiré"
               }
               taskTitle={entry.projectTaskTitle}
+              projectId={taskId ? undefined : projectId}
               onChange={(next) => setEdits((previous) => ({ ...previous, [entry.id]: next }))}
               onCommit={(next) => void commitExisting(entry, next)}
               onRemove={() => setDeleteTarget(entry)}
@@ -313,6 +314,7 @@ export function ProjectTimesheetsSection({
                 showRate={!crew}
                 values={draft.values}
                 removedEmployeeName={crew ? "Moi" : null}
+                projectId={taskId ? undefined : projectId}
                 onChange={(next) =>
                   setDrafts((previous) => previous.map((row) => (row.uid === draft.uid ? { ...row, values: next } : row)))
                 }
@@ -350,11 +352,14 @@ function TimesheetRow({
   disabled,
   removedEmployeeName,
   taskTitle,
+  projectId,
   onChange,
   onCommit,
   onRemove,
 }: {
   grid: string;
+  /** On the whole project: the shift's task is chosen here. Left out on a task's own page. */
+  projectId?: string;
   showRate: boolean;
   values: SaveTimesheetValues;
   /** The stored hours of a line with no clock times. */
@@ -369,6 +374,7 @@ function TimesheetRow({
 }) {
   // The office's row has one more column and lays out in a row only on the widest screens.
   const srOnly = showRate ? "2xl:sr-only" : "lg:sr-only";
+  const fieldId = useId();
   const running = punchState === "EnCours" || punchState === "EnPause";
   const hours = fixedHours ?? hoursOf(withEndDate(values));
   const crossesMidnight =
@@ -394,7 +400,21 @@ function TimesheetRow({
             }}
           />
         )}
-        {taskTitle && <p className="truncate text-xs text-muted-foreground">{taskTitle}</p>}
+        {projectId && !disabled ? (
+          <TaskPickerField
+            id={`${fieldId}-task`}
+            projectId={projectId}
+            value={values.projectTaskId}
+            compact
+            onChange={(projectTaskId) => {
+              const next = { ...values, projectTaskId };
+              onChange(next);
+              onCommit(next);
+            }}
+          />
+        ) : (
+          taskTitle && <p className="truncate text-xs text-muted-foreground">{taskTitle}</p>
+        )}
         {running && (
           <Badge variant={punchState === "EnPause" ? "outline" : "secondary"}>
             {punchState === "EnPause" ? "En pause" : "Punch en cours"}

@@ -29,10 +29,13 @@ import { ApiError } from "@/lib/api";
 import { clientStatusLabels } from "@/lib/labels";
 import { formatClientNumber, type ClientRecord, type ClientStatus } from "@/lib/types";
 import { ex } from "@/lib/placeholders";
+import { cn } from "@/lib/utils";
 
 const formSchema = z
   .object({
-    type: z.enum(["Particulier", "Entreprise"]),
+    // Empty until somebody answers: the form below depends on it, and a default would let a
+    // particulier be saved as a company without anyone having been asked.
+    type: z.enum(["Particulier", "Entreprise", ""]).refine((v) => v !== "", "Choisissez le type de client."),
     companyName: z.string().trim().max(200, "200 caractères maximum."),
     firstName: z.string().trim().max(100, "100 caractères maximum."),
     lastName: z.string().trim().max(100, "100 caractères maximum."),
@@ -73,11 +76,14 @@ const formSchema = z
     path: ["postalCode"],
   });
 
-type FormValues = z.infer<typeof formSchema>;
+/** What the fields hold: the type may still be unanswered. */
+type FormInput = z.input<typeof formSchema>;
+/** What a valid form gives: the type is one of the two. */
+type FormValues = z.output<typeof formSchema>;
 
-function toFormValues(client?: ClientRecord): FormValues {
+function toFormValues(client?: ClientRecord): FormInput {
   return {
-    type: client?.type ?? "Entreprise",
+    type: client?.type ?? "",
     companyName: client?.companyName ?? "",
     firstName: client?.firstName ?? "",
     lastName: client?.lastName ?? "",
@@ -118,7 +124,7 @@ export function ClientFormSheet({
   const update = useUpdateClient();
   const pending = create.isPending || update.isPending;
 
-  const form = useForm<FormValues>({
+  const form = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: toFormValues(client),
   });
@@ -208,22 +214,42 @@ export function ClientFormSheet({
             <Controller
               name="type"
               control={form.control}
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor="client-type">Type</FieldLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="client-type" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Particulier">Particulier</SelectItem>
-                      <SelectItem value="Entreprise">Entreprise</SelectItem>
-                    </SelectContent>
-                  </Select>
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel id="client-type-label">
+                    Type de client
+                    <RequiredMark />
+                  </FieldLabel>
+                  <div role="radiogroup" aria-labelledby="client-type-label" className="grid grid-cols-2 gap-2">
+                    {(["Particulier", "Entreprise"] as const).map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        role="radio"
+                        aria-checked={field.value === option}
+                        onClick={() => field.onChange(option)}
+                        className={cn(
+                          "h-10 rounded-lg border px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                          field.value === option
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border hover:bg-muted/40",
+                        )}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                  {fieldState.invalid ? (
+                    <FieldError errors={[fieldState.error]} />
+                  ) : (
+                    !type && <FieldDescription>Le reste du formulaire s&apos;ouvre une fois le type choisi.</FieldDescription>
+                  )}
                 </Field>
               )}
             />
 
+            {type && (
+              <>
             <Controller
               name="status"
               control={form.control}
@@ -280,8 +306,8 @@ export function ClientFormSheet({
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel htmlFor="client-firstname">
-                    Prénom
-                    <RequiredMark />
+                    {type === "Entreprise" ? "Prénom du contact" : "Prénom"}
+                    {type === "Particulier" && <RequiredMark />}
                   </FieldLabel>
                     <Input {...field} id="client-firstname" placeholder={ex("Marie")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
@@ -294,8 +320,8 @@ export function ClientFormSheet({
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel htmlFor="client-lastname">
-                    Nom
-                    <RequiredMark />
+                    {type === "Entreprise" ? "Nom du contact" : "Nom"}
+                    {type === "Particulier" && <RequiredMark />}
                   </FieldLabel>
                     <Input {...field} id="client-lastname" placeholder={ex("Roy")} aria-invalid={fieldState.invalid} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
@@ -305,7 +331,8 @@ export function ClientFormSheet({
             </div>
             {type === "Entreprise" && (
               <FieldDescription>
-                La personne à joindre chez ce client. Facultative — d&apos;autres contacts
+                La personne à joindre chez ce client. Avec son nom, elle devient son premier
+                contact, choisi d&apos;office sur ses projets. D&apos;autres contacts
                 s&apos;ajoutent depuis sa fiche.
               </FieldDescription>
             )}
@@ -503,6 +530,8 @@ export function ClientFormSheet({
                 </Field>
               )}
             />
+              </>
+            )}
           </FieldGroup>
         </form>
 

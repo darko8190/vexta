@@ -45,7 +45,8 @@ import {
 } from "@/hooks/use-employee-file";
 import { useMediaLink, useMediaUrl, useUploadMedia } from "@/hooks/use-media";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { ApiError } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
+import { useQueryClient } from "@tanstack/react-query";
 import { candidateStatusBadgeVariant, candidateStatusLabels } from "@/lib/labels";
 import { formatDateOnly, todayIso } from "@/lib/dates";
 import { ex } from "@/lib/placeholders";
@@ -343,12 +344,27 @@ function CandidateFormSheet({
   );
 }
 
+/** The message the other applicants get, filled in for each by the server. */
+const OTHERS_SUBJECT = "Votre candidature — {poste}";
+const OTHERS_MESSAGE = `Bonjour {prénom},
+
+Merci de l'intérêt que vous avez porté au poste de {poste} et du temps que vous avez pris pour postuler.
+
+Le poste a maintenant été pourvu. Nous conservons votre candidature et n'hésiterons pas à vous écrire si une autre occasion se présente.
+
+Bonne continuation,
+{entreprise}`;
+
+type HireStep = "embaucher" | "offre" | "aviser";
+
 /**
- * Hiring. Creates the employee on file, with no access and no seat spent.
+ * Hiring, then what follows from it. Creates the employee on file, with no access and no seat
+ * spent — deciding to hire somebody and deciding to give them a login are two decisions, often
+ * made by two people on two different days.
  *
- * Deciding to hire somebody and deciding to give them a login are two decisions, often made by
- * two people on two different days. Doing both here would quietly consume a seat the owner
- * never agreed to.
+ * When the person answered a posting, two questions come after: take the posting down? And
+ * if so, and others applied to it, write to them — with a message ready to send that can be
+ * changed first.
  */
 function HireDialog({
   candidate,
@@ -358,8 +374,15 @@ function HireDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const hire = useHireCandidate();
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState(candidate?.email ?? "");
   const [jobTitle, setJobTitle] = useState(candidate?.desiredJobTitle ?? "");
+  const [step, setStep] = useState<HireStep>("embaucher");
+  const [others, setOthers] = useState<Candidate[]>([]);
+  const [subject, setSubject] = useState(OTHERS_SUBJECT);
+  const [message, setMessage] = useState(OTHERS_MESSAGE);
+  const [busy, setBusy] = useState(false);
+  const name = `${candidate?.firstName ?? ""} ${candidate?.lastName ?? ""}`.trim();
 
   async function onConfirm() {
     if (!candidate) return;
@@ -372,59 +395,196 @@ function HireDialog({
     try {
       await hire.mutateAsync({ id: candidate.id, values: { email: email.trim(), jobTitle: jobTitle.trim() || null } });
       toast.success("Fiche d'employé créée. L'accès se donne depuis sa fiche, quand vous voudrez.");
-      onOpenChange(false);
+      if (candidate.jobPostingId) setStep("offre");
+      else onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Impossible d'embaucher ce candidat.");
     }
   }
 
+  async function closeOffer() {
+    if (!candidate?.jobPostingId) return;
+    setBusy(true);
+    try {
+      await api.post(`candidats/${candidate.id}/retirer-offre`, {});
+      void queryClient.invalidateQueries({ queryKey: ["rh"] });
+      void queryClient.invalidateQueries({ queryKey: ["hr"] });
+      void queryClient.invalidateQueries({ queryKey: ["offres-emplois"] });
+      void queryClient.invalidateQueries({ queryKey: ["company", "public-page"] });
+      toast.success("Offre retirée : elle est marquée pourvue et n'est plus sur votre page.");
+      const applicants = await api.get<Candidate[]>(`candidats?offre=${candidate.jobPostingId}`);
+      const waiting = applicants.filter(
+        (other) =>
+          other.id !== candidate.id &&
+          !other.employeeId &&
+          other.status !== "Embauche" &&
+          other.status !== "Refuse" &&
+          Boolean(other.email),
+      );
+      if (waiting.length > 0) {
+        setOthers(waiting);
+        setStep("aviser");
+      } else {
+        onOpenChange(false);
+      }
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Impossible de retirer l'offre.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function notifyOthers() {
+    if (!candidate) return;
+    if (!subject.trim() || !message.trim()) {
+      toast.error("Le sujet et le message sont obligatoires.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await api.post<{ sent: number; failed: number }>(`candidats/${candidate.id}/aviser-autres`, {
+        subject: subject.trim(),
+        message,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["rh"] });
+      if (result.failed > 0) {
+        toast.warning(`${result.sent} courriel(s) envoyé(s), ${result.failed} refusé(s) par le service d'envoi.`);
+      } else {
+        toast.success(result.sent === 1 ? "Courriel envoyé à l'autre candidat." : `Courriel envoyé aux ${result.sent} autres candidats.`);
+      }
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Les courriels n'ont pas pu être envoyés.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Dialog open={Boolean(candidate)} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Embaucher {candidate?.firstName} {candidate?.lastName}</DialogTitle>
-          <DialogDescription>
-            Une fiche d&apos;employé est créée au dossier. Aucun accès n&apos;est donné et aucune
-            licence n&apos;est consommée.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className={step === "aviser" ? "sm:max-w-lg" : undefined}>
+        {step === "embaucher" && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Engager {name}</DialogTitle>
+              <DialogDescription>
+                Une fiche d&apos;employé est créée au dossier. Aucun accès n&apos;est donné et aucune
+                licence n&apos;est consommée.
+              </DialogDescription>
+            </DialogHeader>
 
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="hire-email">
-              Courriel
-              <RequiredMark />
-            </FieldLabel>
-            <Input
-              id="hire-email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder={ex("marc.tremblay@courriel.ca")}
-            />
-            <FieldDescription>
-              C&apos;est l&apos;identifiant si vous lui donnez un accès plus tard.
-            </FieldDescription>
-          </Field>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="hire-email">
+                  Courriel
+                  <RequiredMark />
+                </FieldLabel>
+                <Input
+                  id="hire-email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder={ex("marc.tremblay@courriel.ca")}
+                />
+                <FieldDescription>
+                  C&apos;est l&apos;identifiant si vous lui donnez un accès plus tard.
+                </FieldDescription>
+              </Field>
 
-          <Field>
-            <FieldLabel htmlFor="hire-job">Poste</FieldLabel>
-            <Input
-              id="hire-job"
-              value={jobTitle}
-              onChange={(event) => setJobTitle(event.target.value)}
-              placeholder={ex("Charpentier-menuisier")}
-            />
-          </Field>
-        </FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="hire-job">Poste</FieldLabel>
+                <Input
+                  id="hire-job"
+                  value={jobTitle}
+                  onChange={(event) => setJobTitle(event.target.value)}
+                  placeholder={ex("Charpentier-menuisier")}
+                />
+              </Field>
+            </FieldGroup>
 
-        <DialogFooter>
-          <Button onClick={onConfirm} disabled={hire.isPending}>
-            {hire.isPending && <Spinner />}
-            Embaucher
-          </Button>
-          <DialogClose render={<Button type="button" variant="outline" />}>Annuler</DialogClose>
-        </DialogFooter>
+            <DialogFooter>
+              <Button onClick={onConfirm} disabled={hire.isPending}>
+                {hire.isPending && <Spinner />}
+                Engager l&apos;employé
+              </Button>
+              <DialogClose render={<Button type="button" variant="outline" />}>Annuler</DialogClose>
+            </DialogFooter>
+          </>
+        )}
+
+        {step === "offre" && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Retirer l&apos;offre ?</DialogTitle>
+              <DialogDescription>
+                {name} est engagé. L&apos;offre « {candidate?.jobPostingTitle ?? "—"} » peut être marquée
+                pourvue et retirée de votre page, ou rester ouverte s&apos;il reste des postes à combler.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button onClick={() => void closeOffer()} disabled={busy}>
+                {busy && <Spinner />}
+                Oui, retirer l&apos;offre
+              </Button>
+              <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+                Non, la garder
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+
+        {step === "aviser" && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Écrire aux autres candidats ?</DialogTitle>
+              <DialogDescription>
+                {others.length === 1
+                  ? "Une autre personne a postulé sur cette offre et attend une réponse."
+                  : `${others.length} autres personnes ont postulé sur cette offre et attendent une réponse.`}{" "}
+                Le message part à chacune séparément, et elles passent à « Refusé ».
+              </DialogDescription>
+            </DialogHeader>
+
+            <FieldGroup>
+              <p className="text-sm text-muted-foreground">
+                {others.map((other) => `${other.firstName} ${other.lastName}`.trim()).join(", ")}
+              </p>
+              <Field>
+                <FieldLabel htmlFor="others-subject">
+                  Sujet
+                  <RequiredMark />
+                </FieldLabel>
+                <Input id="others-subject" maxLength={300} value={subject} onChange={(event) => setSubject(event.target.value)} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="others-message">
+                  Message
+                  <RequiredMark />
+                </FieldLabel>
+                <Textarea
+                  id="others-message"
+                  rows={10}
+                  value={message}
+                  onChange={(event) => setMessage(event.target.value)}
+                />
+                <FieldDescription>
+                  {"« {prénom} », « {poste} » et « {entreprise} » sont remplacés pour chaque personne."}
+                </FieldDescription>
+              </Field>
+            </FieldGroup>
+
+            <DialogFooter>
+              <Button onClick={() => void notifyOthers()} disabled={busy}>
+                {busy && <Spinner />}
+                <Mail />
+                Envoyer le courriel
+              </Button>
+              <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+                Ne rien envoyer
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -484,9 +644,9 @@ function CandidateActions({
         </Button>
       )}
       {canDecide && (
-        <Button size="sm" onClick={onHire} aria-label="Embaucher">
+        <Button size="sm" onClick={onHire} aria-label="Engager l'employé">
           <UserPlus />
-          {label("Embaucher")}
+          {label("Engager l'employé")}
         </Button>
       )}
       {canDecide && candidate.status !== "Refuse" && (

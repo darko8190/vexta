@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { PageHeader } from "@/components/layout/page-header";
+import { CalendarConnectionsCard } from "@/components/profile/calendar-connections-card";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { userRoleLabels } from "@/lib/labels";
@@ -44,7 +45,7 @@ export default function ProfilePage() {
 
   return (
     <div>
-      <PageHeader title="Mon profil" description="Votre compte et votre mot de passe." />
+      <PageHeader title="Mon profil" description="Votre compte, votre mot de passe et vos agendas." />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -118,6 +119,8 @@ export default function ProfilePage() {
             </Button>
           </CardFooter>
         </Card>
+
+        <CalendarConnectionsCard />
       </div>
     </div>
   );

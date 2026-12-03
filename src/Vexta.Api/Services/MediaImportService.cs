@@ -113,6 +113,7 @@ public class MediaImportService(VextaDbContext db, IR2StorageService storage, IH
 
                 using var request = new HttpRequestMessage(HttpMethod.Get, uri);
                 request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (compatible; VextaBot/1.0; +https://vexta.ca)");
+                request.Headers.Accept.ParseAdd("image/webp,image/png,image/jpeg,image/*;q=0.8,application/pdf,*/*;q=0.5");
                 using var response = await web.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
 
                 if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } next)
@@ -120,8 +121,14 @@ public class MediaImportService(VextaDbContext db, IR2StorageService storage, IH
                     address = new Uri(uri, next).ToString();
                     continue;
                 }
+                if ((int)response.StatusCode is 401 or 403 or 429)
+                    return (null, null, $"Le site a refusé le téléchargement (HTTP {(int)response.StatusCode}) : il bloque les robots. "
+                        + "Prenez une image d'un autre site, ou envoyez son contenu en base64.");
                 if (!response.IsSuccessStatusCode)
                     return (null, null, $"L'adresse a répondu HTTP {(int)response.StatusCode}.");
+                if (response.Content.Headers.ContentType?.MediaType is "text/html" or "application/xhtml+xml")
+                    return (null, null, "Cette adresse est une page web, pas une image. Donnez l'adresse directe du fichier "
+                        + "(celle qui finit souvent par .jpg, .png ou .webp, obtenue par « Copier l'adresse de l'image »).");
                 if (response.Content.Headers.ContentLength > MaxBytes)
                     return (null, null, "Le fichier dépasse 15 Mo.");
 

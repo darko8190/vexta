@@ -12,7 +12,7 @@ namespace Vexta.Api.Domain;
 public static class TermsOfService
 {
     /// <summary>The version of the built-in text. Must equal TERMS_VERSION in web/src/lib/terms.ts.</summary>
-    public const string BuiltInVersion = "2026-12-02.1";
+    public const string BuiltInVersion = "2026-12-03.1";
 
     /// <summary>The version in force: the last one published, or the built-in one.</summary>
     public static async Task<string> CurrentVersionAsync(Data.VextaDbContext db, CancellationToken ct) =>

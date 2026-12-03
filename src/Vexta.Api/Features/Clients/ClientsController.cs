@@ -543,7 +543,12 @@ public class ClientsController(
                 PostalCode = string.Empty,
                 Country = string.Empty
             };
+            // Through the DbSet, not only the navigation: the id is set when the object is made,
+            // and a new row with a key already set, found through a tracked parent, is taken for an
+            // existing one. EF then updates a row that is not there and the save fails, which is
+            // how adding an address to a client already on file used to answer a 500.
             client.Addresses.Add(existing);
+            db.Addresses.Add(existing);
         }
 
         existing.Line1 = input.Line1.Trim();

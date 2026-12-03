@@ -134,6 +134,7 @@ public record InvoiceSendDefaultsDto(
 ///
 /// The copy is given as employee ids, never as addresses. The subject and the body are the
 /// person's own words and come through as typed; everything else is looked up again server-side.
+/// Left out, the address, the subject and the body are those of send-defaults.
 /// </summary>
 public record SendInvoiceRequest(
     string? To,

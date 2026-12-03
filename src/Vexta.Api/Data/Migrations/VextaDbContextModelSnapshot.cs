@@ -737,6 +737,77 @@ namespace Vexta.Api.Data.Migrations
                     b.ToTable("BrandingAssets");
                 });
 
+            modelBuilder.Entity("Vexta.Api.Domain.CalendarConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountEmail")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EncryptedRefreshToken")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("LastSyncedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Provider")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Provider")
+                        .IsUnique();
+
+                    b.ToTable("CalendarConnections");
+                });
+
+            modelBuilder.Entity("Vexta.Api.Domain.CalendarEventLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ConnectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("ShiftId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConnectionId", "ShiftId")
+                        .IsUnique();
+
+                    b.ToTable("CalendarEventLinks");
+                });
+
             modelBuilder.Entity("Vexta.Api.Domain.Candidate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7013,6 +7084,28 @@ namespace Vexta.Api.Data.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("Vexta.Api.Domain.CalendarConnection", b =>
+                {
+                    b.HasOne("Vexta.Api.Domain.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Vexta.Api.Domain.CalendarEventLink", b =>
+                {
+                    b.HasOne("Vexta.Api.Domain.CalendarConnection", "Connection")
+                        .WithMany("Events")
+                        .HasForeignKey("ConnectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Connection");
+                });
+
             modelBuilder.Entity("Vexta.Api.Domain.Candidate", b =>
                 {
                     b.HasOne("Vexta.Api.Domain.Employee", "Employee")
@@ -8680,6 +8773,11 @@ namespace Vexta.Api.Data.Migrations
             modelBuilder.Entity("Vexta.Api.Domain.Assembly", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Vexta.Api.Domain.CalendarConnection", b =>
+                {
+                    b.Navigation("Events");
                 });
 
             modelBuilder.Entity("Vexta.Api.Domain.Client", b =>

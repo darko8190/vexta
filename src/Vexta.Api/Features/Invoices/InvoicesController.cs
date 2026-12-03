@@ -454,6 +454,21 @@ public class InvoicesController(
         // Checked here and not only in the form. The browser is where the address was typed, not
         // where it gets to be trusted: an empty one sends the invoice nowhere and still records
         // it as sent, and a malformed one is refused by Mailgun with its own English wording.
+        // Left out, the address, subject and message are the ones the send form would have opened
+        // with: an assistant or an integration asked to "send the invoice" means the usual email.
+        if (string.IsNullOrWhiteSpace(request.To) || string.IsNullOrWhiteSpace(request.Subject) || string.IsNullOrWhiteSpace(request.Body))
+        {
+            if ((await SendDefaults(id, ct)).Result is OkObjectResult { Value: InvoiceSendDefaultsDto defaults })
+            {
+                request = request with
+                {
+                    To = string.IsNullOrWhiteSpace(request.To) ? defaults.To : request.To,
+                    Subject = string.IsNullOrWhiteSpace(request.Subject) ? defaults.Subject : request.Subject,
+                    Body = string.IsNullOrWhiteSpace(request.Body) ? defaults.Body : request.Body,
+                };
+            }
+        }
+
         var to = request.To?.Trim();
         if (string.IsNullOrWhiteSpace(to))
         {

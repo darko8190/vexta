@@ -53,6 +53,7 @@ public class ProjectMaterialsController(VextaDbContext db, ICurrentUserService c
         if (currentUser.TenantId is not { } tenantId) return Forbid();
         if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) return NotFound();
         if (await LockedAsync(projectId, ct) is { } locked) return BadRequest(new { message = locked });
+        request = await FromProductAsync(request, ct);
         if (Problem(request) is { } problem) return BadRequest(new { message = problem });
         if (await UnknownProductAsync(request.ProductId, ct)) return BadRequest(new { message = ProductMissing });
         if (await ProjectTaskLink.ProblemAsync(db, projectId, request.ProjectTaskId, ct) is { } wrongTask)
@@ -72,12 +73,12 @@ public class ProjectMaterialsController(VextaDbContext db, ICurrentUserService c
             ProjectId = projectId,
             ProductId = request.ProductId,
             Code = Clean(request.Code),
-            Description = request.Description.Trim(),
+            Description = request.Description!.Trim(),
             Unit = Clean(request.Unit),
             Quantity = request.Quantity,
             PurchasePrice = request.PurchasePrice,
             MarginPercent = request.MarginPercent,
-            UnitPrice = request.UnitPrice,
+            UnitPrice = request.UnitPrice ?? 0m,
             ProjectTaskId = request.ProjectTaskId,
             SortOrder = (lastSortOrder ?? -1) + 1
         };
@@ -98,6 +99,7 @@ public class ProjectMaterialsController(VextaDbContext db, ICurrentUserService c
             .FirstOrDefaultAsync(m => m.Id == id && m.ProjectId == projectId, ct);
         if (material is null) return NotFound();
         if (await LockedAsync(projectId, ct) is { } locked) return BadRequest(new { message = locked });
+        request = await FromProductAsync(request, ct);
         if (Problem(request) is { } problem) return BadRequest(new { message = problem });
         if (await UnknownProductAsync(request.ProductId, ct)) return BadRequest(new { message = ProductMissing });
         if (await ProjectTaskLink.ProblemAsync(db, projectId, request.ProjectTaskId, ct) is { } wrongTask)
@@ -107,7 +109,7 @@ public class ProjectMaterialsController(VextaDbContext db, ICurrentUserService c
 
         material.ProductId = request.ProductId;
         material.Code = Clean(request.Code);
-        material.Description = request.Description.Trim();
+        material.Description = request.Description!.Trim();
         material.Unit = Clean(request.Unit);
         material.Quantity = request.Quantity;
         // The crew never sees the prices, so what it sends back for them is not a price: the
@@ -127,7 +129,7 @@ public class ProjectMaterialsController(VextaDbContext db, ICurrentUserService c
             {
                 material.PurchasePrice = request.PurchasePrice;
                 material.MarginPercent = request.MarginPercent;
-                material.UnitPrice = request.UnitPrice;
+                material.UnitPrice = request.UnitPrice ?? 0m;
             }
         }
         material.ProjectTaskId = request.ProjectTaskId;
@@ -155,10 +157,37 @@ public class ProjectMaterialsController(VextaDbContext db, ICurrentUserService c
 
     private const string ProductMissing = "Ce produit n'existe pas.";
 
+    /// <summary>
+    /// A line naming a product, with what was left out taken from that product: an assistant or
+    /// an import that says "two of product X" should not also have to copy its title and price.
+    /// </summary>
+    private async Task<SaveProjectMaterialRequest> FromProductAsync(SaveProjectMaterialRequest request, CancellationToken ct)
+    {
+        if (request.ProductId is not { } productId) return request;
+        if (!string.IsNullOrWhiteSpace(request.Description) && request.UnitPrice is not null) return request;
+
+        var product = await db.Products.AsNoTracking()
+            .Where(p => p.Id == productId)
+            .Select(p => new { p.Title, p.Code, p.Unit, p.PurchasePrice, p.MarginPercent, p.SellingPrice })
+            .FirstOrDefaultAsync(ct);
+        if (product is null) return request;
+
+        var fromProduct = request.UnitPrice is null;
+        return request with
+        {
+            Description = string.IsNullOrWhiteSpace(request.Description) ? product.Title : request.Description,
+            Code = request.Code ?? product.Code,
+            Unit = request.Unit ?? product.Unit,
+            UnitPrice = request.UnitPrice ?? product.SellingPrice ?? 0m,
+            PurchasePrice = fromProduct ? request.PurchasePrice ?? product.PurchasePrice : request.PurchasePrice,
+            MarginPercent = fromProduct ? request.MarginPercent ?? product.MarginPercent : request.MarginPercent,
+        };
+    }
+
     private static string? Problem(SaveProjectMaterialRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Description)) return "La description est obligatoire.";
-        if (request.Description.Trim().Length > 500) return "La description est trop longue.";
+        if (request.Description!.Trim().Length > 500) return "La description est trop longue.";
         if (request.Code?.Trim().Length > 60) return "Le code est trop long.";
         if (request.Unit?.Trim().Length > 20) return "L'unité est trop longue.";
         if (request.Quantity <= 0) return "La quantité doit être supérieure à zéro.";

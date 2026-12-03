@@ -148,6 +148,8 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<HourBankEntry> HourBankEntries => Set<HourBankEntry>();
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
     public DbSet<ScheduleShift> ScheduleShifts => Set<ScheduleShift>();
+    public DbSet<CalendarConnection> CalendarConnections => Set<CalendarConnection>();
+    public DbSet<CalendarEventLink> CalendarEventLinks => Set<CalendarEventLink>();
     public DbSet<EmployeeCredential> EmployeeCredentials => Set<EmployeeCredential>();
     public DbSet<EmployeeCvEntry> EmployeeCvEntries => Set<EmployeeCvEntry>();
     public DbSet<Candidate> Candidates => Set<Candidate>();
@@ -913,6 +915,26 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.HasIndex(g => new { g.TenantId, g.SortOrder });
 
             e.HasQueryFilter(g => g.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<CalendarConnection>(e =>
+        {
+            // Cascade: an account that is deleted takes its calendar link with it.
+            e.HasOne(c => c.User).WithMany()
+                .HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(c => c.AccountEmail).HasMaxLength(320);
+            e.Property(c => c.LastError).HasMaxLength(500);
+            // One calendar per provider per person.
+            e.HasIndex(c => new { c.UserId, c.Provider }).IsUnique();
+        });
+
+        builder.Entity<CalendarEventLink>(e =>
+        {
+            e.HasOne(l => l.Connection).WithMany(c => c.Events)
+                .HasForeignKey(l => l.ConnectionId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(l => l.ExternalId).HasMaxLength(1024);
+            e.Property(l => l.Fingerprint).HasMaxLength(64);
+            e.HasIndex(l => new { l.ConnectionId, l.ShiftId }).IsUnique();
         });
 
         builder.Entity<ProductReview>(e =>

@@ -1392,6 +1392,29 @@ notre contrôleur :
 - Google : `https://api.vexta.ca/signin-google`
 - Microsoft : `https://api.vexta.ca/signin-microsoft`
 
+### Agendas Google / Outlook (Mon profil › Agendas)
+
+Mêmes applications et mêmes variables que la connexion ci-dessus : les utilisateurs n'ont rien à
+créer, ils cliquent « Connecter ». À faire une seule fois de notre côté, sinon le bouton échoue au
+retour :
+
+- **Google** (console Google Cloud, même projet) :
+  - activer **Google Calendar API** ;
+  - écran de consentement : ajouter le champ d'application `.../auth/calendar.events` ;
+  - URI de redirection autorisée : `https://api.vexta.ca/api/agenda/google/retour` (et celle de qa).
+  - Ce champ d'application est « sensible » : tant que Google n'a pas vérifié l'application, il
+    affiche un avertissement et seuls les utilisateurs test ajoutés à l'écran de consentement
+    peuvent connecter leur agenda. Demander la vérification avant d'annoncer la fonction.
+- **Microsoft** (Azure, inscription d'application) :
+  - Autorisations d'API › Microsoft Graph › déléguées : `Calendars.ReadWrite`, `User.Read`,
+    `offline_access` ;
+  - URI de redirection (Web) : `https://api.vexta.ca/api/agenda/microsoft/retour` (et celle de qa).
+  - `Authentication__Microsoft__Tenant` (facultatif, `common` par défaut) : `consumers` si
+    l'application n'accepte que les comptes personnels.
+
+Seuls les quarts d'horaire sont écrits, d'une semaine en arrière à trois mois en avant. Une tâche
+de fond les remet à jour toutes les 15 minutes ; « Mettre à jour » le fait sur-le-champ.
+
 ### Logo et icône
 
 **Apparence**, dans la session super admin. Trois emplacements : logo clair, logo sombre, icône.

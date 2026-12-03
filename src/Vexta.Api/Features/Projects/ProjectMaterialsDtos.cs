@@ -34,19 +34,21 @@ public record ProjectMaterialDto(
 }
 
 /// <param name="ProductId">
-/// The catalogue entry the line was taken from, or null for something typed by hand. The code,
-/// the description, the unit and the prices are still sent: picking a product fills the row in
-/// and then the row is edited, and what the job consumed is what the row says, not what the
+/// The catalogue entry the line was taken from, or null for something typed by hand. Whatever
+/// is left out (code, description, unit, prices) is taken from the product. The form sends them all: picking a product fills the row in and
+/// then the row is edited, and what the job consumed is what the row says, not what the
 /// catalogue says today.
 /// </param>
 public record SaveProjectMaterialRequest(
     Guid? ProductId,
     string? Code,
-    string Description,
+    /// <summary>Left out with a product: the product's title.</summary>
+    string? Description,
     string? Unit,
     decimal Quantity,
     decimal? PurchasePrice,
     decimal? MarginPercent,
-    decimal UnitPrice,
+    /// <summary>Left out with a product: the product's selling price.</summary>
+    decimal? UnitPrice,
     /// <summary>Optional: the task this material was used on.</summary>
     Guid? ProjectTaskId = null);

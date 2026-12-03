@@ -299,7 +299,8 @@ public class AssistantService(
             SelfBaseAddress(),
             accessor.HttpContext?.Request.Headers.Authorization.ToString() is { Length: > 0 } header ? header : null,
             settings.CanWrite,
-            logger);
+            logger,
+            endpoints);
 
         var prompt = await SystemPromptAsync(settings.CanWrite, ct);
 

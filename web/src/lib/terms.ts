@@ -9,9 +9,9 @@
  * money, prices, personal information, third parties or messages sent on a company's behalf may
  * need a section here.
  */
-export const TERMS_VERSION = "2026-12-02.1";
+export const TERMS_VERSION = "2026-12-03.1";
 
-export const TERMS_UPDATED = "2 décembre 2026";
+export const TERMS_UPDATED = "3 décembre 2026";
 
 export interface TermsSection {
   title: string;
@@ -97,6 +97,7 @@ export const termsSections: TermsSection[] = [
     paragraphs: [
       "Les paiements en ligne sont traités par des fournisseurs tiers (notamment Stripe et PayPal) selon leurs propres conditions, que le Client doit accepter auprès d'eux. Vexta ne détient pas les fonds et n'est pas responsable des frais, retenues, délais de versement, refus, fraudes, rétrofacturations, remboursements ou interruptions de ces fournisseurs.",
       "Le Service s'appuie sur d'autres fournisseurs tiers (notamment l'hébergement, le stockage de fichiers, l'envoi de courriels, la connexion par Google ou Microsoft et les fonctions d'intelligence artificielle). Vexta n'est pas responsable de leurs pannes, de leurs changements ou de leurs politiques.",
+      "Une personne qui connecte son agenda Google ou Outlook autorise Vexta à y ajouter, modifier et retirer les quarts de travail inscrits à son horaire dans le Service. Vexta conserve de façon chiffrée l'autorisation nécessaire, ne lit pas les autres événements de l'agenda et retire les quarts qu'il a ajoutés quand l'agenda est déconnecté. Un agenda peut être en retard sur le Service; l'horaire qui fait foi est celui du Service.",
     ],
   },
   {

@@ -83,6 +83,7 @@ services:
       Authentication__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
       Authentication__Microsoft__ClientId: ${MICROSOFT_CLIENT_ID:-}
       Authentication__Microsoft__ClientSecret: ${MICROSOFT_CLIENT_SECRET:-}
+      Authentication__Microsoft__Tenant: ${MICROSOFT_TENANT:-common}
     volumes:
       # The one volume that must never be lost. These keys decrypt the Stripe, Mailgun and R2
       # credentials the super admin saved: without them those rows are unreadable and every

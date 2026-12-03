@@ -120,6 +120,8 @@ builder.Services.AddHostedService<Vexta.Api.Features.Invoices.InvoiceReminderSer
 builder.Services.AddHostedService<Vexta.Api.Features.Clients.AssetMaintenanceReminderService>();
 builder.Services.AddHostedService<Vexta.Api.Features.Projects.ProjectRecurrenceService>();
 builder.Services.AddHostedService<Vexta.Api.Features.Invoices.RecurringInvoiceService>();
+builder.Services.AddScoped<Vexta.Api.Features.Calendar.CalendarSync>();
+builder.Services.AddHostedService<Vexta.Api.Features.Calendar.CalendarSyncService>();
 
 builder.Services
     .AddIdentityCore<ApplicationUser>(options =>

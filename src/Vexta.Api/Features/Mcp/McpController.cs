@@ -42,6 +42,13 @@ public class McpController(
     /// </summary>
     private const string RoutesTool = "lister_routes";
 
+    /// <summary>
+    /// What one route expects: its methods, its query parameters, the body's fields with their
+    /// types, which are needed and the values an enumeration allows, and an example. Read off the
+    /// controllers, so it is the truth rather than somebody's notes about it.
+    /// </summary>
+    private const string DescribeTool = "decrire_route";
+
     private const string LatestProtocol = "2025-06-18";
     private static readonly string[] KnownProtocols = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -118,11 +125,22 @@ public class McpController(
                     ["instructions"] =
                         "Vexta est un logiciel de gestion pour entrepreneurs (clients, projets, soumissions, factures, "
                         + "employés, produits). Les routes sont en français et ne se devinent pas : appelez d'abord "
-                        + "lister_routes pour les connaître, puis appeler_api. Avant de créer quelque chose, lisez un "
-                        + "enregistrement existant du même genre pour voir la forme du JSON. Les réponses sont le JSON "
+                        + "lister_routes pour les connaître (avec un filtre : « factures », « clients »…), puis decrire_route "
+                        + "pour les champs exacts d'une route (obligatoires, types, valeurs permises, exemple) avant "
+                        + "d'écrire. PUT remplace l'enregistrement entier : lisez-le avec GET, changez ce qu'il faut, "
+                        + "renvoyez tout ; PATCH n'existe presque nulle part. Un corps auquel manque un champ obligatoire "
+                        + "est refusé avant l'envoi ; un champ que la route ne lit pas est signalé dans la réponse, avec "
+                        + "les noms reconnus. Les réponses sont le JSON "
                         + "de l'application. L'image d'un produit s'ajoute depuis son adresse https avec POST "
                         + "api/products/{id}/images/importer ({\"url\":\"https://…\",\"isPrimary\":true}) ; tout autre "
                         + "fichier avec POST api/media/importer ({\"url\"} ou {\"base64\",\"nom\"}), qui répond l'id à relier."
+                        + " Facture d'un projet : GET api/invoices/draft?projectId=<id> donne le client et les lignes "
+                        + "(matériaux, heures, frais) ; renvoyez-les dans POST api/invoices avec issueDate et dueDate. "
+                        + "Chaque ligne a un kind : Materiaux, MainDOeuvre, Equipement, FraisSupplementaires, Autre. "
+                        + "Envoi : POST api/invoices/{id}/send avec {} prend l'adresse, le sujet et le message habituels. "
+                        + "Heures estimées d'un employé : une tâche, POST api/projects/{id}/taches avec assigneeIds et "
+                        + "estimatedHours (l'assignation au projet ne porte pas d'heures). Matériau d'un produit : "
+                        + "productId et quantity suffisent, le reste vient du produit."
                         + (key.CanWrite ? "" : " Cette clé ne permet que la lecture (GET)."),
                 });
 
@@ -138,10 +156,49 @@ public class McpController(
                         {
                             ["name"] = RoutesTool,
                             ["description"] =
-                                "Donne toutes les routes de l'API de Vexta, avec leurs méthodes. À appeler en premier : "
+                                "Donne les routes de l'API de Vexta, avec leurs méthodes. À appeler en premier : "
                                 + "les routes sont en français (api/offres-emplois, api/candidats, api/factures…) et "
-                                + "ne se devinent pas. Les {valeurs} entre accolades sont à remplacer.",
-                            ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() },
+                                + "ne se devinent pas. Les {valeurs} entre accolades sont à remplacer. Le filtre "
+                                + "facultatif ne garde que les routes qui contiennent un des mots donnés.",
+                            ["inputSchema"] = new JsonObject
+                            {
+                                ["type"] = "object",
+                                ["properties"] = new JsonObject
+                                {
+                                    ["filtre"] = new JsonObject
+                                    {
+                                        ["type"] = "string",
+                                        ["description"] = "Mots séparés par des espaces, par exemple « invoices factures ».",
+                                    },
+                                },
+                            },
+                        },
+                        new JsonObject
+                        {
+                            ["name"] = DescribeTool,
+                            ["description"] =
+                                "Décrit une route avant de l'appeler : méthodes permises, paramètres de requête, champs "
+                                + "du corps JSON avec leur type, ceux qui sont obligatoires, les valeurs permises des "
+                                + "listes (enum) et un exemple de corps. Le chemin peut contenir de vrais identifiants.",
+                            ["inputSchema"] = new JsonObject
+                            {
+                                ["type"] = "object",
+                                ["properties"] = new JsonObject
+                                {
+                                    ["chemin"] = new JsonObject
+                                    {
+                                        ["type"] = "string",
+                                        ["description"] = "La route, par exemple api/invoices ou api/projects/<id>/materials.",
+                                    },
+                                    ["methode"] = new JsonObject
+                                    {
+                                        ["type"] = "string",
+                                        ["enum"] = new JsonArray("GET", "POST", "PUT", "PATCH"),
+                                        ["description"] = "Facultatif : seulement cette méthode.",
+                                    },
+                                },
+                                ["required"] = new JsonArray("chemin"),
+                            },
                         },
                         new JsonObject
                         {
@@ -162,13 +219,17 @@ public class McpController(
 
             case "tools/call":
                 var name = parameters?["name"]?.GetValue<string>();
-                if (name != AssistantApiTool.Name && name != RoutesTool && name != AssistantUploadTool.Name)
+                if (name != AssistantApiTool.Name && name != RoutesTool && name != DescribeTool && name != AssistantUploadTool.Name)
                     return Error(id, -32602, $"Outil inconnu : {name}.");
 
                 var arguments = parameters?["arguments"]?.ToJsonString() ?? "{}";
-                var text = name == RoutesTool
-                    ? AssistantApiTool.RouteCatalogue(endpoints)
-                    : await CallAsync(key, arguments, upload: name == AssistantUploadTool.Name, ct);
+                var args = parameters?["arguments"] as JsonObject;
+                var text = name switch
+                {
+                    RoutesTool => AssistantApiTool.RouteCatalogue(endpoints, args?["filtre"]?.GetValue<string>()),
+                    DescribeTool => DescribeRoute(args),
+                    _ => await CallAsync(key, arguments, upload: name == AssistantUploadTool.Name, ct),
+                };
                 return Result(id, new JsonObject
                 {
                     ["content"] = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = text } },
@@ -178,6 +239,15 @@ public class McpController(
             default:
                 return Error(id, -32601, $"Méthode non prise en charge : {method}.");
         }
+    }
+
+    private string DescribeRoute(JsonObject? args)
+    {
+        var path = (args?["chemin"]?.GetValue<string>() ?? "").Trim().TrimStart('/');
+        if (path.Length == 0) return "Donne le chemin de la route, par exemple api/invoices.";
+        if (!path.StartsWith("api/", StringComparison.OrdinalIgnoreCase)) path = "api/" + path;
+        var method = args?["methode"]?.GetValue<string>()?.ToUpperInvariant();
+        return ApiRouteSchema.Describe(endpoints, path, string.IsNullOrWhiteSpace(method) ? null : method);
     }
 
     /// <summary>One API call, as the key's owner in the key's company.</summary>
@@ -203,7 +273,7 @@ public class McpController(
             return await uploader.ExecuteAsync(arguments, ct);
         }
 
-        var tool = new AssistantApiTool(http, baseAddress, authorization, key.CanWrite, logger);
+        var tool = new AssistantApiTool(http, baseAddress, authorization, key.CanWrite, logger, endpoints);
         return await tool.ExecuteAsync(arguments, ct);
     }
 

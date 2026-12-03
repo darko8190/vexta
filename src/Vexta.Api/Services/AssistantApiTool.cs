@@ -36,7 +36,8 @@ public class AssistantApiTool(
     string baseAddress,
     string? authorization,
     bool canWrite,
-    ILogger logger)
+    ILogger logger,
+    EndpointDataSource? endpoints = null)
 {
     /// <summary>
     /// Past this the answer is cut, with a line saying so. A list of four hundred clients would
@@ -187,6 +188,35 @@ public class AssistantApiTool(
             return Refuse(method, path, "Cette partie de l'application n'est pas accessible à l'assistant.");
         }
 
+        // Checked here, before anything is sent: a method the route does not have, or a body it
+        // would read differently from what was meant (a field it does not know is silently dropped).
+        List<RouteEndpoint> matched = endpoints is null ? [] : ApiRouteSchema.Match(endpoints, path);
+        string? ignoredFields = null;
+        if (matched.Count > 0 && endpoints is not null)
+        {
+            var offered = ApiRouteSchema.Methods(matched);
+            if (!offered.Contains(method))
+            {
+                var hint = method == "PATCH" && offered.Contains("PUT")
+                    ? "PATCH n'existe pas sur cette route : utilise PUT avec l'enregistrement complet (lis-le d'abord avec GET, change ce qu'il faut, renvoie tout)."
+                    : $"Méthodes permises sur cette route : {string.Join(", ", offered.Where(m => m != "DELETE"))}.";
+                var described = offered.Contains("PUT") && method == "PATCH" ? ApiRouteSchema.Describe(endpoints, path, "PUT") : "";
+                return Refuse(method, path, $"{hint}\n\n{described}".TrimEnd());
+            }
+
+            if (body is { } toCheck && method != "GET" && ApiRouteSchema.ForMethod(matched, method) is { } endpoint)
+            {
+                (var problems, ignoredFields) = ApiRouteSchema.Check(endpoint, toCheck);
+                if (problems is not null)
+                {
+                    return Refuse(method, path,
+                        "Rien n'a été envoyé : le corps ne correspond pas à ce que la route attend.\n"
+                        + problems + (ignoredFields is null ? "" : "\n" + ignoredFields)
+                        + "\n\n" + ApiRouteSchema.Describe(endpoints, path, method));
+                }
+            }
+        }
+
         using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(new Uri(baseAddress), path));
         if (authorization is not null)
         {
@@ -202,6 +232,18 @@ public class AssistantApiTool(
         try
         {
             using var response = await http.SendAsync(request, ct);
+
+            // A PDF or a picture read as text is a page of noise in the model's context.
+            var mediaType = response.Content.Headers.ContentType?.MediaType ?? "";
+            if (mediaType.Length > 0 && !mediaType.Contains("json", StringComparison.OrdinalIgnoreCase)
+                && !mediaType.StartsWith("text/", StringComparison.OrdinalIgnoreCase))
+            {
+                var size = (await response.Content.ReadAsByteArrayAsync(ct)).Length;
+                actions.Add(new AssistantAction(method, path, (int)response.StatusCode, Summarise(response.StatusCode)));
+                return $"HTTP {(int)response.StatusCode} {response.StatusCode}\nFichier {mediaType} de {size} octets, produit correctement. "
+                    + "Il ne peut pas être affiché ici : la personne le voit dans l'application.";
+            }
+
             var text = await response.Content.ReadAsStringAsync(ct);
 
             var truncated = text.Length > MaxResponseChars;
@@ -219,7 +261,20 @@ public class AssistantApiTool(
             if (response.StatusCode == HttpStatusCode.NotFound && string.IsNullOrWhiteSpace(text))
             {
                 text = "Cette route n'existe pas. Les routes sont en français : consulte la liste des routes "
-                    + "(outil lister_routes, ou celle de tes instructions) au lieu de deviner.";
+                    + "(outil lister_routes, ou celle de tes instructions) au lieu de deviner."
+                    + (endpoints is null ? "" : " " + ApiRouteSchema.Nearby(endpoints, path));
+            }
+            // A refusal of what was sent: what the route wants, so the next try is not a guess.
+            else if (response.StatusCode == HttpStatusCode.BadRequest && endpoints is not null && matched.Count > 0 && !truncated)
+            {
+                text += "\n\nCe que la route attend :\n" + ApiRouteSchema.Describe(endpoints, path, method);
+            }
+            // Sent, but with fields the route never read: said, so a success that saved less than
+            // was meant does not pass for one that saved everything.
+            if (ignoredFields is not null)
+            {
+                text += "\n\nAttention, champs ignorés par la route :\n" + ignoredFields
+                    + "\nSi l'un d'eux devait être enregistré, renvoie-le sous un des noms reconnus.";
             }
             return truncated
                 ? $"{header}\n{text}\n\n[Réponse tronquée. Demande une page plus petite ou filtre la recherche.]"
@@ -256,8 +311,9 @@ public class AssistantApiTool(
     /// shapes of the bodies are not here — the model learns those by reading one record before
     /// it writes one, which is what a person does too.
     /// </summary>
-    public static string RouteCatalogue(EndpointDataSource endpoints)
+    public static string RouteCatalogue(EndpointDataSource endpoints, string? filter = null)
     {
+        var words = (filter ?? "").Split([' ', ',', '/'], StringSplitOptions.RemoveEmptyEntries);
         var rows = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
 
         foreach (var endpoint in endpoints.Endpoints.OfType<RouteEndpoint>())
@@ -268,6 +324,7 @@ public class AssistantApiTool(
             var path = pattern.TrimStart('/');
             if (!path.StartsWith("api/", StringComparison.OrdinalIgnoreCase)) continue;
             if (Forbidden.Any(prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))) continue;
+            if (words.Length > 0 && !words.Any(w => path.Contains(w, StringComparison.OrdinalIgnoreCase))) continue;
 
             var methods = endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IHttpMethodMetadata>()?.HttpMethods
                 ?? [];

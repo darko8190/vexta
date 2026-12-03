@@ -1,6 +1,6 @@
 ﻿import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { PlatformSettings } from "@/lib/types";
+import type { OrdersPause, PlatformSettings } from "@/lib/types";
 
 export interface UpdatePlatformSettingsValues {
   mailgunApiKey?: string;
@@ -56,3 +56,19 @@ export function useTestR2() {
   });
 }
 
+
+/** Whether ordering is paused for every company. */
+export function useOrdersPauseQuery() {
+  return useQuery({
+    queryKey: ["admin", "orders-pause"],
+    queryFn: () => api.get<OrdersPause>("admin/commandes/pause"),
+  });
+}
+
+export function useSetOrdersPause() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (paused: boolean) => api.put<OrdersPause>("admin/commandes/pause", { paused }),
+    onSuccess: (data) => queryClient.setQueryData(["admin", "orders-pause"], data),
+  });
+}

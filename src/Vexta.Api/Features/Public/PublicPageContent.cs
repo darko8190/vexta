@@ -80,8 +80,10 @@ public class PublicPageContent(VextaDbContext db, IR2StorageService storage)
             // Products and orders are two switches, and both have to be on. A company that asks
             // to be paid at its counter needs a Stripe account that can take the money too, or
             // the page would offer a basket that refuses at the till.
+            // And Vexta must not have paused ordering for every company.
             page.ShowProducts && page.AcceptsOrders
-                && (!page.RequiresOnlinePayment || tenant.CanCharge),
+                && (!page.RequiresOnlinePayment || tenant.CanCharge)
+                && !await Orders.OrdersPause.IsPausedAsync(db, ct),
             page.RequiresOnlinePayment,
             page.FooterShowAddress ? address : null,
             products,

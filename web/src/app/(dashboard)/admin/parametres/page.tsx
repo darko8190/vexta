@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/page-header";
 import { AnthropicSettingsCard } from "@/components/admin/anthropic-settings-card";
 import { MailgunSettingsCard } from "@/components/admin/mailgun-settings-card";
+import { OrdersPauseCard } from "@/components/admin/orders-pause-card";
 import { R2SettingsCard } from "@/components/admin/r2-settings-card";
 import { StripeSettingsCard } from "@/components/admin/stripe-settings-card";
 import { usePlatformSettingsQuery } from "@/hooks/use-platform-settings";
@@ -31,6 +32,7 @@ export default function PlatformSettingsPage() {
           <StripeSettingsCard settings={data} />
           <R2SettingsCard settings={data} />
           <AnthropicSettingsCard settings={data} />
+          <OrdersPauseCard />
         </div>
       )}
     </div>

@@ -34,6 +34,9 @@ public static class ShopGate
     {
         if (string.IsNullOrWhiteSpace(slug)) return null;
 
+        // Paused for everyone by the super admin: no company takes an order, whatever it chose.
+        if (await OrdersPause.IsPausedAsync(db, ct)) return null;
+
         var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
             .Where(t => t.Slug == slug)
             .Select(t => new

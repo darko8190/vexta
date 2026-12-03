@@ -286,6 +286,18 @@ function ContentCard({ settings }: { settings: PublicPageSettings }) {
                 décocher ici les retire tous d&apos;un coup.
               </FieldDescription>
 
+              {settings.ordersPausedByVexta && (
+                <Alert>
+                  <Info />
+                  <AlertTitle>Commandes en ligne suspendues par Vexta</AlertTitle>
+                  <AlertDescription>
+                    Vexta a suspendu la prise de commandes pour toutes les entreprises. Votre
+                    panier est caché pour l&apos;instant et reviendra tel quel, selon le choix
+                    ci-dessous, dès que les commandes reprendront.
+                  </AlertDescription>
+                </Alert>
+              )}
+
               <Controller
                 name="acceptsOrders"
                 control={form.control}

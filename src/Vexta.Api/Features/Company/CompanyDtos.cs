@@ -79,7 +79,12 @@ public record PublicPageSettingsDto(
     bool FooterShowEmail,
     bool OrderPickup = true,
     bool OrderLocalDelivery = false,
-    bool OrderShipping = false);
+    bool OrderShipping = false,
+    /// <summary>
+    /// Vexta has paused ordering for every company. The company's own switch is kept as it was;
+    /// this only lets the screen say why the basket is gone.
+    /// </summary>
+    bool OrdersPausedByVexta = false);
 
 public record SavePublicPageRequest(
     bool IsPublished,

@@ -273,18 +273,6 @@ function Pagination({ catalog, onTurn }: { catalog: Catalog; onTurn: () => void 
   );
 }
 
-/** A heading per category while all of them are shown, so a long list still reads in groups. */
-function grouped<T>(items: T[], category: (item: T) => string | null, show: boolean) {
-  const groups: { name: string | null; items: T[] }[] = [];
-  for (const item of items) {
-    const name = show ? (category(item) ?? OTHER) : null;
-    const last = groups.at(-1);
-    if (last && last.name === name) last.items.push(item);
-    else groups.push({ name, items: [item] });
-  }
-  return groups;
-}
-
 function Heading({ s, children, icon }: { s: PublicPageStyleTokens; children?: React.ReactNode; icon?: React.ReactNode }) {
   if (!children) return null;
   return (
@@ -324,12 +312,9 @@ function ProductCard({
   shape,
   s,
   preview,
-  showCategory,
 }: {
   company: PublicCompany;
   product: PublicProduct;
-  /** Off when the list already groups by category under headings. */
-  showCategory: boolean;
   shape: PageItemShape;
   s: PublicPageStyleTokens;
   preview: boolean;
@@ -367,11 +352,6 @@ function ProductCard({
       <div className={cn(round ? "w-3/4" : "w-full")}>{picture}</div>
 
       <div className={cn("flex flex-1 flex-col", round ? "w-full pt-3" : "p-4", square && "p-3")}>
-        {product.categoryName && showCategory && !round && (
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {product.subCategoryName ? `${product.categoryName} · ${product.subCategoryName}` : product.categoryName}
-          </p>
-        )}
         <h3 className="mt-1 font-medium text-foreground">
           {/* The whole card opens the product, through this one button stretched over it, so
               the basket button on top of it stays a button of its own. */}
@@ -414,7 +394,7 @@ function ProductCard({
 }
 
 /**
- * The products the company ticked as public, grouped by category, a page at a time, each
+ * The products the company ticked as public, in one grid a page at a time (the category filter sorts them), each
  * opening onto its own window.
  */
 export function ProductCatalog({
@@ -459,24 +439,18 @@ export function ProductCatalog({
             {catalog.total === 0 ? (
               <p className="mt-4 text-sm text-muted-foreground">Aucun produit ne correspond.</p>
             ) : (
-              grouped(catalog.visible, productCategory, catalog.chosen === null && catalog.categories.length > 1).map((group, index, groups) => (
-                <div key={`${group.name}-${index}`} className="mt-4 first:mt-0">
-                  {group.name && <h3 className="mb-3 text-sm font-semibold text-foreground">{group.name}</h3>}
-                  <ul className={itemsGridClass(perRow)} style={{ "--per": perRow } as React.CSSProperties}>
-                    {group.items.map((product) => (
-                      <ProductCard
-                        key={product.id}
-                        company={company}
-                        product={product}
-                        shape={shape}
-                        s={s}
-                        preview={preview}
-                        showCategory={groups.length === 1 && group.name === null && catalog.categories.length < 2}
-                      />
-                    ))}
-                  </ul>
-                </div>
-              ))
+              <ul className={itemsGridClass(perRow)} style={{ "--per": perRow } as React.CSSProperties}>
+                {catalog.visible.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    company={company}
+                    product={product}
+                    shape={shape}
+                    s={s}
+                    preview={preview}
+                  />
+                ))}
+              </ul>
             )}
 
             <Pagination catalog={catalog as Catalog} onTurn={() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
@@ -488,24 +462,18 @@ export function ProductCatalog({
           {catalog.total === 0 ? (
             <p className="mt-4 text-sm text-muted-foreground">Aucun produit ne correspond.</p>
           ) : (
-            grouped(catalog.visible, productCategory, catalog.chosen === null && catalog.categories.length > 1).map((group, index, groups) => (
-              <div key={`${group.name}-${index}`} className="mt-4">
-                {group.name && <h3 className="mb-3 text-sm font-semibold text-foreground">{group.name}</h3>}
-                <ul className={itemsGridClass(perRow)} style={{ "--per": perRow } as React.CSSProperties}>
-                  {group.items.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      company={company}
-                      product={product}
-                      shape={shape}
-                      s={s}
-                      preview={preview}
-                      showCategory={groups.length === 1 && group.name === null && catalog.categories.length < 2}
-                    />
-                  ))}
-                </ul>
-              </div>
-            ))
+            <ul className={cn("mt-4", itemsGridClass(perRow))} style={{ "--per": perRow } as React.CSSProperties}>
+              {catalog.visible.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  company={company}
+                  product={product}
+                  shape={shape}
+                  s={s}
+                  preview={preview}
+                />
+              ))}
+            </ul>
           )}
 
           <Pagination catalog={catalog as Catalog} onTurn={() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
@@ -651,7 +619,7 @@ function JobDialog({ slug, job, onClose }: { slug: string; job: PublicJob | null
   );
 }
 
-/** The positions being advertised, grouped by category, a page at a time. */
+/** The positions being advertised, in one grid a page at a time. */
 export function JobCatalog({
   company,
   s,
@@ -698,16 +666,11 @@ export function JobCatalog({
             {catalog.total === 0 ? (
               <p className="mt-4 text-sm text-muted-foreground">Aucune offre ne correspond.</p>
             ) : (
-              grouped(catalog.visible, jobCategory, catalog.chosen === null && catalog.categories.length > 1).map((group, index) => (
-                <div key={`${group.name}-${index}`} className="mt-4 first:mt-0">
-                  {group.name && <h3 className="mb-3 text-sm font-semibold text-foreground">{group.name}</h3>}
-                  <ul className={itemsGridClass(perRow)} style={{ "--per": perRow } as React.CSSProperties}>
-                    {group.items.map((job) => (
-                      <JobCard key={job.id} job={job} shape={shape} s={s} preview={preview} onOpen={() => setOpen(job)} />
-                    ))}
-                  </ul>
-                </div>
-              ))
+              <ul className={itemsGridClass(perRow)} style={{ "--per": perRow } as React.CSSProperties}>
+                {catalog.visible.map((job) => (
+                  <JobCard key={job.id} job={job} shape={shape} s={s} preview={preview} onOpen={() => setOpen(job)} />
+                ))}
+              </ul>
             )}
 
             <Pagination catalog={catalog as Catalog} onTurn={() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
@@ -719,16 +682,11 @@ export function JobCatalog({
           {catalog.total === 0 ? (
             <p className="mt-4 text-sm text-muted-foreground">Aucune offre ne correspond.</p>
           ) : (
-            grouped(catalog.visible, jobCategory, catalog.chosen === null && catalog.categories.length > 1).map((group, index) => (
-              <div key={`${group.name}-${index}`} className="mt-4">
-                {group.name && <h3 className="mb-3 text-sm font-semibold text-foreground">{group.name}</h3>}
-                <ul className={itemsGridClass(perRow)} style={{ "--per": perRow } as React.CSSProperties}>
-                  {group.items.map((job) => (
-                    <JobCard key={job.id} job={job} shape={shape} s={s} preview={preview} onOpen={() => setOpen(job)} />
-                  ))}
-                </ul>
-              </div>
-            ))
+            <ul className={cn("mt-4", itemsGridClass(perRow))} style={{ "--per": perRow } as React.CSSProperties}>
+              {catalog.visible.map((job) => (
+                <JobCard key={job.id} job={job} shape={shape} s={s} preview={preview} onOpen={() => setOpen(job)} />
+              ))}
+            </ul>
           )}
 
           <Pagination catalog={catalog as Catalog} onTurn={() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />

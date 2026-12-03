@@ -47,6 +47,9 @@ public static class PlatformSettingKeys
     /// </summary>
     public const string AnthropicApiKey = "Anthropic:ApiKey";
 
+    // Present while the super admin has paused ordering for every company. See OrdersPause.
+    public const string OrdersPaused = "Orders:Paused";
+
     // The site's colour where no company has chosen its own, as #RRGGBB.
     public const string BrandColor = "Branding:Color";
 }

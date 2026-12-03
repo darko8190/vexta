@@ -46,7 +46,9 @@ public class PublicPageController(VextaDbContext db, ICurrentUserService current
         var page = await db.PublicPages.AsNoTracking()
             .FirstOrDefaultAsync(p => p.TenantId == tenantId, ct);
 
-        return Ok(page is null
+        var paused = await Orders.OrdersPause.IsPausedAsync(db, ct);
+
+        return Ok((page is null
             ? new PublicPageSettingsDto(
                 false, null, null, null, true, true, false, false, false, company.CanCharge,
                 PublicPageStyle.Classique, slug, null,
@@ -58,7 +60,7 @@ public class PublicPageController(VextaDbContext db, ICurrentUserService current
                 page.Style, slug, page.UpdatedAt,
                 page.ShowAbout, page.ShowLogo, page.ShowHeadline, page.FooterTitle, page.FooterText,
                 page.FooterShowAddress, page.FooterShowPhone, page.FooterShowEmail,
-                page.OrderPickup, page.OrderLocalDelivery, page.OrderShipping));
+                page.OrderPickup, page.OrderLocalDelivery, page.OrderShipping)) with { OrdersPausedByVexta = paused });
     }
 
     [HttpPut("public-page")]

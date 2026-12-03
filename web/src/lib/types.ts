@@ -1947,6 +1947,15 @@ export interface PublicPageSettings {
   orderPickup?: boolean;
   orderLocalDelivery?: boolean;
   orderShipping?: boolean;
+  /** Vexta has paused ordering for every company; the company's own switch is kept as it was. */
+  ordersPausedByVexta?: boolean;
+}
+
+/** The super admin's switch that stops every company taking orders. */
+export interface OrdersPause {
+  paused: boolean;
+  /** When the shops closed; null while they are open. */
+  since: string | null;
 }
 
 /** The same page as a visitor reads it, with nothing private on it. */

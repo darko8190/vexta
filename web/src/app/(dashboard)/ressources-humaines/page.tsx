@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useState } from "react";
-import { Briefcase, FileText, GraduationCap, Home, LifeBuoy, Palmtree, UsersRound, Users, UserSearch } from "lucide-react";
+import { Briefcase, FileText, GraduationCap, Home, IdCardLanyard, LifeBuoy, Palmtree, UsersRound, UserSearch } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionNav, type NavSection } from "@/components/layout/section-nav";
 import { CandidatesSection } from "@/components/hr/candidates-section";
@@ -62,7 +62,7 @@ export default function HumanResourcesPage() {
   // Undefined rather than zero until the counts land: a badge that shows 0 and then jumps to 14
   // has told somebody something false on the way.
   const sections: NavSection[] = [
-    { key: "employes", label: "Employés", count: counts?.employees, icon: Users },
+    { key: "employes", label: "Employés", count: counts?.employees, icon: IdCardLanyard },
     { key: "equipes", label: "Équipes", count: counts?.teams, icon: UsersRound },
     { key: "adresses", label: "Adresses", count: counts?.addresses, icon: Home },
     { key: "contacts", label: "Contacts", count: counts?.emergencyContacts, icon: LifeBuoy },

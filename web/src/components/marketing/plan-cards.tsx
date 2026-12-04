@@ -75,9 +75,9 @@ export function PlanCards({ plans }: { plans: PublicPlan[] }) {
 
 function PlanCard({ plan, highlighted }: { plan: PublicPlan; highlighted: boolean }) {
   const reduced = discountedPrice(plan);
+  // The badge names the trial only; the discount is spelled out under the price.
   const offers = [
     plan.trialDays > 0 ? (plan.trialDays === 1 ? "1 jour gratuit" : `${plan.trialDays} jours gratuits`) : null,
-    reduced ? `−${plan.discountPercent} %` : null,
   ].filter(Boolean);
 
   return (

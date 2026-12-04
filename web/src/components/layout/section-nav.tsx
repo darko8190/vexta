@@ -111,7 +111,7 @@ export function SetupFraction({ progress, className }: { progress: SetupProgress
 /**
  * The navigation inside a screen: a narrow rail of icons on the left from md up. On a phone, the
  * screen opens on its sections — as rows, or as tiles like the main menu — and a section opens
- * full width under a « ‹ Sections » that, like the back button, returns to them.
+ * full width under a « ‹ Retour ⊞ » that, like the back button, returns to them.
  *
  * The rail behaves like the main menu: icons only, opening over the content when the pointer
  * rests on it, and falling shut again once a section is chosen. The content beside it keeps
@@ -210,7 +210,7 @@ export function SectionNav({
   }
 
   useEffect(() => {
-    // The phone's back button leaves a section for the list, as the « Sections » button does.
+    // The phone's back button leaves a section for the list, as the « Retour » button does.
     const onPop = (event: PopStateEvent) => {
       const state = event.state as { vxSection?: boolean } | null;
       if (!state?.vxSection) setSummaryFor(activeRef.current);
@@ -334,9 +334,19 @@ export function SectionNav({
             </div>
           ) : (
             <div className="flex items-center gap-2 border-b border-border pb-2">
-              <Button variant="ghost" size="sm" className="-ml-2" onClick={backToSummary}>
+              {/* « Retour », with the four squares of the section tiles beside it: it says where
+                  it goes -- back to the list of sections -- without the word « Sections »,
+                  which read as a title rather than as a way out. */}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-ml-2"
+                onClick={backToSummary}
+                aria-label="Retour aux sections"
+              >
                 <ChevronLeft />
-                Sections
+                Retour
+                <LayoutGrid className="text-muted-foreground" aria-hidden />
               </Button>
               <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
                 <CurrentIcon className="size-4 shrink-0 text-muted-foreground" />

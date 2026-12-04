@@ -171,6 +171,9 @@ public class TenantSignupService(
             UserId = user.Id
         });
 
+        // Its first price policies; the company picks the default one.
+        Features.PricePolicies.StarterPricePolicies.Add(db, tenant.Id);
+
         await db.SaveChangesAsync(ct);
 
         await supplierLinks.LinkOnSignupAsync(tenant.Id, ct);
@@ -360,6 +363,9 @@ public class TenantSignupService(
                 Role = UserRole.TenantAdmin,
                 UserId = user.Id
             });
+
+            // Its first price policies; the company picks the default one.
+            Features.PricePolicies.StarterPricePolicies.Add(db, tenant.Id);
         }
 
         await db.SaveChangesAsync(ct);

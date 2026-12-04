@@ -1,12 +1,12 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { LayoutGrid, List } from "lucide-react";
+import { ImageOff, LayoutGrid, List } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
  * How the lines of a project or a quote show on a phone: a list of one-line rows, or a grid of
- * small cards. Below lg only — from there they are a table. One choice for the device, kept
+ * cards, one under the other, with the product's photo. Below lg only — from there they are a table. One choice for the device, kept
  * between visits, so the materials and the quotes read the same way.
  */
 export type LineView = "liste" | "cartes";
@@ -81,6 +81,8 @@ export function LineSummary({
   title,
   detail,
   amount,
+  quantity,
+  image,
   badge,
   onOpen,
   openLabel,
@@ -94,6 +96,13 @@ export function LineSummary({
   /** Code, quantity and unit, the task: the small line under the title. */
   detail?: string;
   amount?: string;
+  /** Quantity and unit, put forward on a card: « 12 un ». */
+  quantity?: string;
+  /**
+   * The product's photograph on a card. `undefined` leaves no room for one (lines that never
+   * have a picture); `null` keeps the place with an empty frame so the cards line up.
+   */
+  image?: string | null;
   badge?: React.ReactNode;
   onOpen?: () => void;
   openLabel?: string;
@@ -105,37 +114,75 @@ export function LineSummary({
   action?: React.ReactNode;
 }) {
   const cards = view === "cartes";
-  const body = (
+  const titleText = (
+    <span
+      className={cn(
+        "block text-sm font-medium",
+        cards ? "line-clamp-2" : "truncate",
+        muted ? "text-muted-foreground" : "text-foreground",
+      )}
+    >
+      {title || "Sans description"}
+    </span>
+  );
+
+  // A card: one per row, the photo on the left, and what is read first -- how many, of what
+  // unit, for how much -- in large type along the bottom.
+  const body = cards ? (
     <>
-      <span className={cn("min-w-0", cards ? "w-full pr-7" : "flex-1")}>
-        <span
-          className={cn(
-            "block text-sm font-medium",
-            cards ? "line-clamp-3" : "truncate",
-            muted ? "text-muted-foreground" : "text-foreground",
+      {image !== undefined && (
+        <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element -- signed storage URLs, not optimisable
+            <img src={image} alt="" loading="lazy" className="size-full object-cover" />
+          ) : (
+            <ImageOff className="size-5" />
           )}
-        >
-          {title || "Sans description"}
         </span>
+      )}
+      <span className="flex min-w-0 flex-1 flex-col gap-1 pr-7">
+        {titleText}
+        {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
+        {badge && <span className="flex flex-wrap gap-1">{badge}</span>}
+        {(quantity || amount) && (
+          <span className="mt-auto flex items-end justify-between gap-2 pt-1">
+            {quantity ? (
+              <span className="min-w-0">
+                <span className="block text-[11px] text-muted-foreground uppercase">Quantité</span>
+                <span className="text-base font-semibold tabular-nums text-foreground">{quantity}</span>
+              </span>
+            ) : (
+              <span />
+            )}
+            {amount && (
+              <span className="shrink-0 text-right">
+                <span className="block text-[11px] text-muted-foreground uppercase">Total</span>
+                <span className="text-base font-semibold tabular-nums text-foreground">{amount}</span>
+              </span>
+            )}
+          </span>
+        )}
+      </span>
+    </>
+  ) : (
+    <>
+      <span className="min-w-0 flex-1">
+        {titleText}
         {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
         {badge && <span className="mt-1 flex flex-wrap gap-1">{badge}</span>}
       </span>
-      {amount && (
-        <span className={cn("shrink-0 text-sm font-medium tabular-nums text-foreground", cards && "mt-auto pt-1")}>
-          {amount}
-        </span>
-      )}
+      {amount && <span className="shrink-0 text-sm font-medium tabular-nums text-foreground">{amount}</span>}
     </>
   );
   const inner = cn(
-    "min-w-0 flex-1 p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 rounded-lg",
-    cards ? "flex flex-col items-start gap-1" : "flex items-center gap-3",
+    "flex min-w-0 flex-1 gap-3 rounded-lg p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+    cards ? "items-stretch" : "items-center",
   );
   return (
     <div
       className={cn(
         "relative flex rounded-lg border bg-card lg:hidden",
-        cards ? "h-full" : "items-center",
+        !cards && "items-center",
         flagged ? "border-destructive/50" : expanded ? "border-primary/50" : "border-border",
       )}
     >
@@ -151,7 +198,7 @@ export function LineSummary({
   );
 }
 
-/** The container of the lines on a phone: one column for the list, two for the cards. */
+/** The container of the lines on a phone: one line under the other, rows or cards. */
 export function lineContainerClass(view: LineView): string {
-  return view === "cartes" ? "grid grid-cols-2 gap-2 lg:hidden" : "space-y-2 lg:hidden";
+  return view === "cartes" ? "space-y-3 lg:hidden" : "space-y-2 lg:hidden";
 }

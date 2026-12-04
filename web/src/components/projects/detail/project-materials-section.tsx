@@ -28,7 +28,6 @@ import { matchesSearch } from "@/lib/text-match";
 import { SearchInput } from "@/components/layout/search-input";
 import { ProductCatalogSheet } from "@/components/products/product-catalog-sheet";
 import { LineSummary, LineViewToggle, useLineView } from "@/components/layout/line-view-toggle";
-import { cn } from "@/lib/utils";
 import { sellingPriceFrom } from "@/lib/pricing";
 import type { ProductRecord, ProjectMaterial, SaveProjectMaterialValues } from "@/lib/types";
 
@@ -134,12 +133,28 @@ export function ProjectMaterialsSection({
     });
   }
 
+  function quantityText(material: ProjectMaterial): string {
+    const values = valuesOf(material);
+    return `${values.quantity.toLocaleString("fr-CA", { maximumFractionDigits: 3 })}${values.unit ? ` ${values.unit}` : ""}`;
+  }
+
   function summaryDetail(material: ProjectMaterial): string {
     const values = valuesOf(material);
-    const quantityText = `${values.quantity.toLocaleString("fr-CA", { maximumFractionDigits: 3 })}${values.unit ? ` ${values.unit}` : ""}`;
     return [
       values.code,
-      crew ? quantityText : `${quantityText} × ${formatMaterialAmount(values.unitPrice)}`,
+      crew ? quantityText(material) : `${quantityText(material)} × ${formatMaterialAmount(values.unitPrice)}`,
+      !taskId ? material.projectTaskTitle : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+
+  /** On a card the quantity and the total stand on their own; the small line keeps the rest. */
+  function cardDetail(material: ProjectMaterial): string {
+    const values = valuesOf(material);
+    return [
+      values.code,
+      crew ? null : `${formatMaterialAmount(values.unitPrice)} / ${values.unit || "un"}`,
       !taskId ? material.projectTaskTitle : null,
     ]
       .filter(Boolean)
@@ -314,7 +329,7 @@ export function ProjectMaterialsSection({
           action={addButton}
         />
       ) : (
-        <div className={cn("space-y-3", cards && "max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 max-lg:space-y-0")}>
+        <div className="space-y-3">
           {/* The headings, from lg up. Below that each field carries its own. */}
           <div
             className={`hidden items-end gap-2 px-3 text-xs font-medium text-muted-foreground lg:grid ${crew ? CREW_MATERIAL_GRID : MATERIAL_GRID}`}
@@ -360,11 +375,13 @@ export function ProjectMaterialsSection({
               />
             );
             return (
-              <div key={material.id} className={cn("space-y-2 lg:space-y-0", cards && open && "col-span-2")}>
+              <div key={material.id} className="space-y-2 lg:space-y-0">
                 <LineSummary
                   view={view}
                   title={material.description}
-                  detail={summaryDetail(material)}
+                  detail={cards ? cardDetail(material) : summaryDetail(material)}
+                  quantity={quantityText(material)}
+                  image={cards ? (material.imageUrl ?? null) : undefined}
                   amount={crew ? undefined : formatMaterialAmount(materialLineTotal(valuesOf(material)))}
                   flagged={needsReview(material)}
                   expanded={open}
@@ -380,7 +397,7 @@ export function ProjectMaterialsSection({
               any more, so it stops offering to. */}
           {!locked &&
             drafts.map((draft) => (
-              <div key={draft.uid} className={cn(cards && "col-span-2")}>
+              <div key={draft.uid}>
               <MaterialRow
                 values={draft.values}
                 projectId={projectId}
@@ -405,7 +422,7 @@ export function ProjectMaterialsSection({
               is the figure someone is checking while they type, and the cost table beside the
               project has the saved one. */}
           {!crew && (
-            <div className={cn("px-3 text-right text-sm text-muted-foreground", cards && "col-span-2")}>
+            <div className="px-3 text-right text-sm text-muted-foreground">
               Total des matériaux{" "}
               <span className="font-medium tabular-nums text-foreground">
                 {formatMaterialAmount(total)}

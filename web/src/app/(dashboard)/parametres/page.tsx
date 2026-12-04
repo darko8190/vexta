@@ -41,6 +41,7 @@ import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { McpKeysCard } from "@/components/settings/mcp-keys-card";
 import { CompanySettings, PublicPageSettings } from "@/components/company/company-settings";
 import { TrashCard } from "@/components/settings/trash-card";
+import { ResetDataCard } from "@/components/settings/reset-data-card";
 import { MenuVisibilityCard } from "@/components/settings/menu-visibility-card";
 import { AutoLinesCard, LabourModeCard, NamedListCard } from "@/components/settings/project-settings-cards";
 import { AssignmentSettingsCard } from "@/components/settings/assignment-settings-card";
@@ -526,6 +527,12 @@ export default function SettingsPage() {
 
           <div className="min-w-0 flex-1">
             {active === "entreprise" && <CompanySettings canEdit />}
+            {/* The owner only: it empties the company of its activity. */}
+            {active === "entreprise" && isOwner && (
+              <div className="mt-8 max-w-3xl">
+                <ResetDataCard />
+              </div>
+            )}
             {active === "page-publique" && <PublicPageSettings />}
             {active === "abonnement" &&
               (data.kind === "Personal" ? (

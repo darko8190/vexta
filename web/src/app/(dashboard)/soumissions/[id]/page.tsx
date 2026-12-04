@@ -62,7 +62,7 @@ import { EmptyState } from "@/components/layout/empty-state";
 import { SectionNav, type NavSection } from "@/components/layout/section-nav";
 import { InvoiceSendDialog } from "@/components/invoices/invoice-send-dialog";
 import { PdfViewer } from "@/components/layout/pdf-viewer";
-import { SendHistoryCard } from "@/components/layout/send-history-card";
+import { SendHistoryCard, useSendHistoryQuery } from "@/components/layout/send-history-card";
 import { ProjectCostTable } from "@/components/projects/detail/project-cost-table";
 import { ClientQuickView } from "@/components/clients/client-quick-view";
 import { useCanManage, useIsClientUser } from "@/hooks/use-can-create";
@@ -112,6 +112,8 @@ function StaffQuoteDetail({ id }: { id: string }) {
   const router = useRouter();
   const { data: quote, isLoading, isError } = useQuoteQuery(id);
   const { data: summary, isLoading: summaryLoading } = useQuoteSummaryQuery(id);
+  // The badge on « Historique d'envois », like the other sections: the same query as the card, so one fetch.
+  const { data: sends } = useSendHistoryQuery("soumission", id);
   const convert = useConvertQuote();
   const remove = useDeleteQuote();
   const duplicate = useDuplicateQuote();
@@ -241,7 +243,7 @@ function StaffQuoteDetail({ id }: { id: string }) {
     { key: "frais", label: "Frais supplémentaires", count: summary?.extraCharges ?? 0, icon: Plus },
     // The paper the client receives, drawn by the same code that attaches it to the email.
     { key: "apercu", label: "Aperçu PDF", icon: FileText },
-    { key: "envois", label: "Historique d'envois", icon: History },
+    { key: "envois", label: "Historique d'envois", count: sends?.length ?? 0, icon: History },
     {
       key: "documents",
       label: "Documents et notes",

@@ -128,6 +128,9 @@ public class TenantsController(
             UserId = user.Id
         });
 
+        // Its first price policies, as at sign-up; the company picks the default one.
+        PricePolicies.StarterPricePolicies.Add(db, tenant.Id);
+
         await db.SaveChangesAsync();
 
         return Ok(new TenantDto(tenant.Id, tenant.Name, tenant.Slug, tenant.Kind.ToString(), tenant.SubscriptionStatus.ToString(), null, tenant.CreatedAt, 1, 0, null, null, 1));

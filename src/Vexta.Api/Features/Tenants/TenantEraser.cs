@@ -30,6 +30,19 @@ public static class TenantEraser
                 """)
             .ToListAsync(ct);
 
+        await ClearTablesAsync(db, id, tables, ct);
+
+        // What is left cascades from the tenant row itself.
+        await db.Tenants.IgnoreQueryFilters().Where(t => t.Id == id).ExecuteDeleteAsync(ct);
+    }
+
+    /// <summary>
+    /// Deletes the company's rows from the tables named, in whatever order their links allow.
+    /// Runs inside the caller's transaction. Shared with « Supprimer les données », which empties
+    /// only the tables of what the company did and keeps the ones of what it set up.
+    /// </summary>
+    public static async Task ClearTablesAsync(VextaDbContext db, Guid id, IEnumerable<string> tables, CancellationToken ct)
+    {
         // In passes, child tables before the ones they point at, worked out by trying: a delete
         // a foreign key refuses is rolled back to its savepoint and tried again on the next pass,
         // once whatever pointed at it is gone. A pass that clears nothing means a link the order
@@ -66,8 +79,5 @@ public static class TenantEraser
 
             remaining.RemoveAll(cleared.Contains);
         }
-
-        // What is left cascades from the tenant row itself.
-        await db.Tenants.IgnoreQueryFilters().Where(t => t.Id == id).ExecuteDeleteAsync(ct);
     }
 }

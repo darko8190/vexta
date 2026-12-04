@@ -168,7 +168,8 @@ export function QuoteLinesSection({
                 key={line.id}
                 view={view}
                 title={line.description}
-                detail={detail}
+                detail={view === "cartes" ? [line.code, kind !== "Frais" ? `${formatAmount(line.unitPrice)} / ${line.unit || "un"}` : null, kind === "Assemblage" && related ? `${related.filter((child) => child.parentLineId === line.id).length} matériau(x)` : null].filter(Boolean).join(" · ") || undefined : detail}
+                quantity={kind !== "Frais" ? `${quantity(line.quantity)}${line.unit ? ` ${line.unit}` : ""}` : undefined}
                 amount={formatAmount(line.total)}
                 badge={badges.length > 0 ? badges : undefined}
                 muted={Boolean(line.parentLineId)}
@@ -196,7 +197,7 @@ export function QuoteLinesSection({
               />
             );
           })}
-          <p className={`px-1 pt-1 text-right text-sm text-muted-foreground ${view === "cartes" ? "col-span-2" : ""}`}>
+          <p className="px-1 pt-1 text-right text-sm text-muted-foreground">
             Total <span className="font-semibold tabular-nums text-foreground">{formatAmount(total)}</span>
           </p>
         </div>

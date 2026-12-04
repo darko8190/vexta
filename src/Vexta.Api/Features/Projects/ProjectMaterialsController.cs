@@ -22,7 +22,7 @@ namespace Vexta.Api.Features.Projects;
 [StaffOnly]
 [Authorize(Roles = Roles.Staff)]
 [RequireActiveSubscription]
-public class ProjectMaterialsController(VextaDbContext db, ICurrentUserService currentUser) : ControllerBase
+public class ProjectMaterialsController(VextaDbContext db, ICurrentUserService currentUser, IR2StorageService storage) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<List<ProjectMaterialDto>>> List(Guid projectId, CancellationToken ct)
@@ -41,6 +41,12 @@ public class ProjectMaterialsController(VextaDbContext db, ICurrentUserService c
         // The crew records what went in; what it cost and sells for is the office's.
         if (currentUser.Role == UserRole.TenantUser)
             items = items.ConvertAll(m => m with { PurchasePrice = null, MarginPercent = null, UnitPrice = 0m });
+
+        // The picture of what went in, so the crew recognises the line on a phone.
+        var images = await Products.ProductImageLinks.ForAsync(
+            db, storage, items.Where(m => m.ProductId != null).Select(m => m.ProductId!.Value), ct);
+        if (images.Count > 0)
+            items = items.ConvertAll(m => m.ProductId is { } id && images.TryGetValue(id, out var url) ? m with { ImageUrl = url } : m);
 
         return Ok(items);
     }

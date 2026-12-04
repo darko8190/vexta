@@ -28,7 +28,9 @@ public record ProjectMaterialDto(
     DateTimeOffset UpdatedAt,
     /// <summary>The assembly that brought it: its quantity follows the assembly, its money is the assembly's.</summary>
     Guid? ProjectAssemblyId = null,
-    string? ProjectAssemblyName = null)
+    string? ProjectAssemblyName = null,
+    /// <summary>The product's main photograph, signed, for the cards on a phone. Null for a typed line.</summary>
+    string? ImageUrl = null)
 {
     public decimal Total => Quantity * UnitPrice;
 }

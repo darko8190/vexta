@@ -342,7 +342,7 @@ export const guideSteps: GuideStep[] = [
     group: "Taux et prix",
     title: "Politiques de prix",
     question: "Avez-vous des règles pour fixer vos prix ?",
-    explain: "Par exemple « Client régulier » avec une marge de 25 %. Vous la choisissez sur un projet ou une facture, et Vexta calcule les prix de vente.",
+    explain: "Vexta en crée déjà quelques-unes : « Base » (la marge baisse quand le coûtant monte), des marges de 5 % à 50 % et « Fiche détails produit ». Choisissez celle à utiliser par défaut, ou ajoutez la vôtre, par exemple « Client régulier » à 25 %. Vous la choisissez sur un projet ou une facture, et Vexta calcule les prix de vente.",
     ask: { yes: "Oui", no: "Non" },
     render: () => <PricePoliciesCard />,
   },

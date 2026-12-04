@@ -1012,6 +1012,8 @@ export interface ProjectMaterial {
   /** The assembly that brought it: its quantity follows the assembly, its money is the assembly's. */
   projectAssemblyId?: string | null;
   projectAssemblyName?: string | null;
+  /** The product's main photograph, when it has one. */
+  imageUrl?: string | null;
 }
 
 // ---- Tasks ----

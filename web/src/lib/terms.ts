@@ -9,7 +9,7 @@
  * money, prices, personal information, third parties or messages sent on a company's behalf may
  * need a section here.
  */
-export const TERMS_VERSION = "2026-12-03.1";
+export const TERMS_VERSION = "2026-12-03.2";
 
 export const TERMS_UPDATED = "3 décembre 2026";
 
@@ -104,6 +104,7 @@ export const termsSections: TermsSection[] = [
     title: "11. Fonctions automatisées et intelligence artificielle",
     paragraphs: [
       "Certaines fonctions (notamment l'assistant, la lecture de reçus, les suggestions et les textes générés) utilisent des traitements automatisés ou de l'intelligence artificielle. Leurs résultats peuvent être inexacts, incomplets ou inappropriés. Le Client les vérifie avant de s'y fier ou de les transmettre, et en demeure responsable.",
+      "Le Client peut connecter au Service un assistant ou un système externe (par exemple Claude ou ChatGPT), au moyen d'une clé MCP ou d'une connexion avec son compte. Cet assistant agit au nom de l'Utilisateur qui a donné l'accès, avec ses droits; les données qu'il consulte sont alors traitées par son fournisseur, selon les conditions de ce dernier. Le Client est responsable des actions faites par cet assistant et retire l'accès lorsqu'il ne doit plus l'avoir.",
     ],
   },
   {

@@ -13,7 +13,9 @@ namespace Vexta.Api.Features.Mcp;
 
 public record McpKeyDto(
     Guid Id, string Name, string Prefix, bool CanWrite, string CreatedBy,
-    DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt);
+    DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt,
+    /// <summary>Given to an assistant that connected with an account (OAuth), not made by hand.</summary>
+    bool ViaConnection = false);
 
 /// <summary>The key itself travels only here, in the answer to its creation.</summary>
 public record CreatedMcpKeyDto(McpKeyDto Key, string Secret);
@@ -46,7 +48,7 @@ public class McpKeysController(VextaDbContext db, ICurrentUserService currentUse
             .Select(k => new McpKeyDto(
                 k.Id, k.Name, k.Prefix, k.CanWrite,
                 db.Users.Where(u => u.Id == k.UserId).Select(u => u.FirstName + " " + u.LastName).FirstOrDefault() ?? "",
-                k.CreatedAt, k.LastUsedAt))
+                k.CreatedAt, k.LastUsedAt, k.OAuthClientId != null))
             .ToListAsync(ct));
 
     [HttpPost]

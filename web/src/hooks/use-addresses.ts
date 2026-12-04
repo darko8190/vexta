@@ -5,6 +5,7 @@ import type { AddressRecord, AddressType, PagedResult } from "@/lib/types";
 export interface AddressFormValues {
   clientId: string;
   type: AddressType;
+  customTypeId?: string | null;
   isPrimary: boolean;
   line1: string;
   line2?: string;

@@ -10,6 +10,8 @@ export interface McpKey {
   createdBy: string;
   createdAt: string;
   lastUsedAt: string | null;
+  /** Given to an assistant that connected with an account (« Se connecter »), not made by hand. */
+  viaConnection: boolean;
 }
 
 const key = ["mcp-keys"] as const;

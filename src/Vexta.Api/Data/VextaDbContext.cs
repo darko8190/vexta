@@ -37,6 +37,8 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<Equipment> Equipment => Set<Equipment>();
     public DbSet<ProjectEquipment> ProjectEquipment => Set<ProjectEquipment>();
     public DbSet<McpKey> McpKeys => Set<McpKey>();
+    public DbSet<OAuthClient> OAuthClients => Set<OAuthClient>();
+    public DbSet<OAuthAuthorizationCode> OAuthAuthorizationCodes => Set<OAuthAuthorizationCode>();
     public DbSet<SendLog> SendLogs => Set<SendLog>();
     // No tenant filter: a sender reads their own by user id, the super admin reads them all.
     public DbSet<FeedbackReport> FeedbackReports => Set<FeedbackReport>();
@@ -46,6 +48,7 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<Address> Addresses => Set<Address>();
+    public DbSet<AddressCustomType> AddressCustomTypes => Set<AddressCustomType>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
@@ -475,6 +478,8 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
         builder.Entity<Address>(e =>
         {
             e.HasOne(a => a.Client).WithMany(c => c.Addresses).HasForeignKey(a => a.ClientId).OnDelete(DeleteBehavior.Cascade);
+            // The controller refuses to delete a kind still in use; SetNull is only the backstop.
+            e.HasOne(a => a.CustomType).WithMany(t => t.Addresses).HasForeignKey(a => a.CustomTypeId).OnDelete(DeleteBehavior.SetNull);
             e.HasQueryFilter(a => a.TenantId == CurrentTenantId
                 && (CurrentClientId == null || a.ClientId == CurrentClientId));
         });
@@ -891,6 +896,13 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
         {
             e.HasIndex(r => new { r.OwnerKey, r.TenantId }).IsUnique();
             e.HasQueryFilter(r => r.TenantId == CurrentTenantId);
+        });
+
+        builder.Entity<AddressCustomType>(e =>
+        {
+            e.Property(t => t.Name).HasMaxLength(100);
+            e.HasIndex(t => new { t.TenantId, t.Name }).IsUnique();
+            e.HasQueryFilter(t => t.TenantId == CurrentTenantId);
         });
 
         builder.Entity<ClientAssetType>(e =>
@@ -1798,6 +1810,29 @@ public class VextaDbContext(DbContextOptions<VextaDbContext> options, IHttpConte
             e.HasIndex(k => k.KeyHash).IsUnique();
             e.HasIndex(k => k.TenantId);
             e.HasQueryFilter(k => k.TenantId == CurrentTenantId);
+            e.Property(k => k.OAuthClientId).HasMaxLength(500);
+        });
+
+        // Read from outside any company — by the assistant registering, then trading its code —
+        // so no company filter: both are only ever looked up by an unguessable value.
+        builder.Entity<OAuthClient>(e =>
+        {
+            e.Property(c => c.ClientId).HasMaxLength(40);
+            e.Property(c => c.Name).HasMaxLength(100);
+            e.HasIndex(c => c.ClientId).IsUnique();
+        });
+
+        builder.Entity<OAuthAuthorizationCode>(e =>
+        {
+            e.Property(c => c.CodeHash).HasMaxLength(64);
+            e.Property(c => c.ClientId).HasMaxLength(500);
+            e.Property(c => c.ClientName).HasMaxLength(100);
+            e.Property(c => c.RedirectUri).HasMaxLength(500);
+            e.Property(c => c.CodeChallenge).HasMaxLength(128);
+            e.Property(c => c.Resource).HasMaxLength(500);
+            e.Property(c => c.Scope).HasMaxLength(200);
+            e.HasIndex(c => c.CodeHash).IsUnique();
+            e.HasIndex(c => c.TenantId);
         });
 
         builder.Entity<WageClassificationStep>(e =>

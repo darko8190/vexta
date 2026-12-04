@@ -34,7 +34,8 @@ public class AddressesController(VextaDbContext db, ICurrentUserService currentU
             addresses = addresses.Where(a =>
                 EF.Functions.ILike(a.City, pattern)
                 || EF.Functions.ILike(a.Line1, pattern)
-                || EF.Functions.ILike(a.Client!.Name, pattern));
+                || EF.Functions.ILike(a.Client!.Name, pattern)
+                || (a.CustomType != null && EF.Functions.ILike(a.CustomType.Name, pattern)));
         }
 
         var totalCount = await addresses.CountAsync();
@@ -63,6 +64,7 @@ public class AddressesController(VextaDbContext db, ICurrentUserService currentU
     {
         var clientExists = await db.Clients.AnyAsync(c => c.Id == request.ClientId);
         if (!clientExists) return BadRequest(new { message = "Client introuvable." });
+        if (await UnknownCustomTypeAsync(request)) return BadRequest(new { message = "Ce type d'adresse n'existe plus." });
 
         if (request.IsPrimary)
         {
@@ -73,7 +75,8 @@ public class AddressesController(VextaDbContext db, ICurrentUserService currentU
         {
             TenantId = currentUser.TenantId!.Value,
             ClientId = request.ClientId,
-            Type = request.Type,
+            Type = request.CustomTypeId is null ? request.Type : AddressType.Autre,
+            CustomTypeId = request.CustomTypeId,
             IsPrimary = request.IsPrimary,
             Line1 = request.Line1.Trim(),
             Line2 = request.Line2,
@@ -96,6 +99,7 @@ public class AddressesController(VextaDbContext db, ICurrentUserService currentU
     {
         var address = await db.Addresses.FirstOrDefaultAsync(a => a.Id == id);
         if (address is null) return NotFound();
+        if (await UnknownCustomTypeAsync(request)) return BadRequest(new { message = "Ce type d'adresse n'existe plus." });
 
         if (request.IsPrimary && !address.IsPrimary)
         {
@@ -103,7 +107,8 @@ public class AddressesController(VextaDbContext db, ICurrentUserService currentU
         }
 
         address.ClientId = request.ClientId;
-        address.Type = request.Type;
+        address.Type = request.CustomTypeId is null ? request.Type : AddressType.Autre;
+        address.CustomTypeId = request.CustomTypeId;
         address.IsPrimary = request.IsPrimary;
         address.Line1 = request.Line1.Trim();
         address.Line2 = request.Line2;
@@ -135,11 +140,15 @@ public class AddressesController(VextaDbContext db, ICurrentUserService currentU
         foreach (var a in current) a.IsPrimary = false;
     }
 
+    private async Task<bool> UnknownCustomTypeAsync(UpsertAddressRequest request) =>
+        request.CustomTypeId is { } typeId && !await db.AddressCustomTypes.AnyAsync(t => t.Id == typeId);
+
     private Task<AddressDto?> GetDtoAsync(Guid id) =>
         db.Addresses.AsNoTracking().Where(a => a.Id == id).Select(ToDto()).FirstOrDefaultAsync();
 
     private static System.Linq.Expressions.Expression<Func<Address, AddressDto>> ToDto() => a => new AddressDto(
-        a.Id, a.ClientId, a.Client!.Name, a.Type, a.IsPrimary,
+        a.Id, a.ClientId, a.Client!.Name, a.Type, a.CustomTypeId,
+        a.CustomType != null ? a.CustomType.Name : null, a.IsPrimary,
         a.Line1, a.Line2, a.City, a.Province, a.PostalCode, a.Country,
         a.CreatedAt, a.UpdatedAt);
 }

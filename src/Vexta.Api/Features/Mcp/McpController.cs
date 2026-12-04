@@ -73,7 +73,10 @@ public class McpController(
         var key = await AuthenticateAsync(pathSecret, ct);
         if (key is null)
         {
-            Response.Headers.WWWAuthenticate = "Bearer";
+            // Where to find how to sign in (RFC 9728): what lets Claude, ChatGPT and the others
+            // offer « Se connecter » with only this address to go on.
+            Response.Headers.WWWAuthenticate =
+                $"Bearer resource_metadata=\"{Vexta.Api.Features.OAuth.OAuthController.ResourceMetadataUrl(Request)}\", scope=\"{Vexta.Api.Features.OAuth.OAuthController.Scope}\"";
             return Unauthorized(new { message = "Clé MCP absente, invalide ou révoquée." });
         }
 

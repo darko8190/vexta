@@ -456,7 +456,7 @@ export const guideSteps: GuideStep[] = [
     group: "Outils",
     title: "Autres logiciels",
     question: "Voulez-vous relier Vexta à d'autres logiciels ?",
-    explain: "Pour les utilisateurs avancés : une clé permet à un agent IA ou à une automatisation de travailler dans Vexta. Si vous ne savez pas ce que c'est, répondez non.",
+    explain: "Pour les utilisateurs avancés : ajoutez Vexta comme connecteur dans Claude ou ChatGPT et connectez-vous avec votre compte, ou créez une clé pour une automatisation. Si vous ne savez pas ce que c'est, répondez non.",
     ask: { yes: "Oui", no: "Non" },
     render: () => <McpKeysCard />,
   },

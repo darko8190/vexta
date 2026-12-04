@@ -28,6 +28,7 @@ import { ApiError } from "@/lib/api";
 import type { ClientAsset } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { rowOpenClassName, rowOpenProps } from "@/components/layout/row-open";
+import { ClientSectionNoMatch, ClientSectionSearch, matchesSearch } from "@/components/clients/detail/client-section-search";
 
 /** The two numbers it is known by, on one line, so a clerk can match what the customer says. */
 function identifiers(asset: ClientAsset): string[] {
@@ -68,7 +69,19 @@ export function ClientAssetsSection({ clientId }: { clientId: string }) {
   const [editing, setEditing] = useState<ClientAsset | undefined>(undefined);
   const [deleteTarget, setDeleteTarget] = useState<ClientAsset | undefined>(undefined);
 
+  const [search, setSearch] = useState("");
   const assets = data ?? [];
+  const shown = assets.filter((asset) =>
+    matchesSearch(search, [
+      asset.designation,
+      asset.label,
+      asset.assetTypeName,
+      asset.serialNumber,
+      asset.reference,
+      asset.addressLine,
+      asset.notes,
+    ]),
+  );
 
   function openCreate() {
     if (!canManage) return;
@@ -112,6 +125,10 @@ export function ClientAssetsSection({ clientId }: { clientId: string }) {
         {createButton}
       </div>
 
+      {assets.length > 0 && (
+        <ClientSectionSearch value={search} onChange={setSearch} placeholder="Rechercher un actif, un numéro de série…" />
+      )}
+
       <Field orientation="horizontal" className="mb-4">
         <Checkbox
           id="assets-include-retired"
@@ -143,9 +160,11 @@ export function ClientAssetsSection({ clientId }: { clientId: string }) {
           description="Ajoutez les véhicules, les bâtiments ou les appareils de ce client pour savoir sur quoi vous êtes déjà intervenu."
           action={createButton}
         />
+      ) : shown.length === 0 ? (
+        <ClientSectionNoMatch search={search} onClear={() => setSearch("")} />
       ) : (
         <div className="space-y-2">
-          {assets.map((asset) => (
+          {shown.map((asset) => (
             <div
               key={asset.id}
               {...rowOpenProps(

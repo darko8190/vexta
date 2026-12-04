@@ -36,6 +36,10 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient();
+// OAuth clients that name themselves by a metadata document: fetched from public addresses only.
+builder.Services.AddHttpClient(Vexta.Api.Features.OAuth.OAuthClientResolver.MetadataHttpClient)
+    .ConfigurePrimaryHttpMessageHandler(Vexta.Api.Features.OAuth.OAuthClientResolver.CreateHandler);
+builder.Services.AddScoped<Vexta.Api.Features.OAuth.OAuthClientResolver>();
 // What an MCP assistant asks Vexta to fetch (a product picture by its address). Redirects are
 // followed by hand so each hop is checked, and the address actually connected to must be public:
 // checked here, at connect time, so a name that resolves to an inside address cannot slip by.
@@ -245,6 +249,27 @@ builder.Services.AddCors(options =>
             ?? ["http://localhost:3000"];
         policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
     });
+    // OAuth discovery, registration and token: called by other people's applications, without
+    // cookies, so any origin may.
+    options.AddPolicy(Vexta.Api.Features.OAuth.OAuthController.CorsPolicy, policy =>
+        policy.AllowAnyOrigin().AllowAnyHeader().WithMethods("GET", "POST"));
+});
+
+// OAuth registration: open to anyone, so a ceiling per address keeps one caller from filling the
+// clients table. Not on the token endpoint: an assistant's servers share their addresses among
+// all its users, and a code (256 bits) cannot be guessed anyway.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(Vexta.Api.Features.OAuth.OAuthController.RateLimitPolicy, context =>
+        System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "inconnu",
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
 });
 
 // Fonts and licence, once per process rather than per document.
@@ -311,6 +336,7 @@ if (app.Environment.IsDevelopment())
 app.UseCors(FrontendCorsPolicy);
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 
 var startupLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");

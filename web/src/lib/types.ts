@@ -185,6 +185,13 @@ export interface SaveClientAssetValues {
  * Added to from the dropdown that uses it, like an expense category: stopping to go and
  * configure a list is what makes people pick the wrong kind instead.
  */
+/** A kind of client address the company added itself (Chantier, Entrepôt…). */
+export interface AddressCustomType {
+  id: string;
+  name: string;
+  addressCount: number;
+}
+
 export interface ClientAssetType {
   id: string;
   name: string;
@@ -316,6 +323,9 @@ export interface AddressRecord {
   clientId: string;
   clientName: string;
   type: AddressType;
+  /** One of the company's own kinds (then type is "Autre"). */
+  customTypeId: string | null;
+  customTypeName: string | null;
   isPrimary: boolean;
   line1: string;
   line2: string | null;

@@ -12,6 +12,8 @@ import { EmptyState } from "@/components/layout/empty-state";
 import { AddressFormSheet } from "@/components/addresses/address-form-sheet";
 import { ProjectFormSheet } from "@/components/projects/project-form-sheet";
 import { useCanCreate } from "@/hooks/use-can-create";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { ClientSectionNoMatch, ClientSectionSearch } from "@/components/clients/detail/client-section-search";
 import { useAddressesQuery } from "@/hooks/use-addresses";
 import { useInvoicesQuery } from "@/hooks/use-invoices";
 import { useProjectsQuery } from "@/hooks/use-projects";
@@ -23,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { formatDateOnly } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { formatProjectNumber, formatQuoteNumber } from "@/lib/types";
-import { invoiceStatusLabels, projectStatusLabels, quoteStatusBadgeVariant, quoteStatusLabels } from "@/lib/labels";
+import { addressTypeLabel, invoiceStatusLabels, projectStatusLabels, quoteStatusBadgeVariant, quoteStatusLabels } from "@/lib/labels";
 import type { AddressRecord } from "@/lib/types";
 
 function Loading({ rows = 3 }: { rows?: number }) {
@@ -34,6 +36,15 @@ function Loading({ rows = 3 }: { rows?: number }) {
       ))}
     </div>
   );
+}
+
+/** The search of a section, and the term sent to the server once typing pauses. */
+function useSectionSearch() {
+  const [search, setSearch] = useState("");
+  const term = useDebouncedValue(search.trim());
+  // Shown while anything is typed or still being searched, so clearing it never hides the field.
+  const active = search.trim() !== "" || term !== "";
+  return { search, setSearch, term, active, clear: () => setSearch("") };
 }
 
 function SectionHeading({
@@ -58,7 +69,8 @@ function SectionHeading({
 }
 
 export function ClientAddressesSection({ clientId }: { clientId: string }) {
-  const { data, isLoading, isError, isPlaceholderData, error: loadError, refetch } = useAddressesQuery(1, "", clientId);
+  const find = useSectionSearch();
+  const { data, isLoading, isError, isPlaceholderData, error: loadError, refetch } = useAddressesQuery(1, find.term, clientId);
   const canCreate = useCanCreate();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<AddressRecord | undefined>(undefined);
@@ -91,6 +103,9 @@ export function ClientAddressesSection({ clientId }: { clientId: string }) {
         description="Celle du formulaire est marquée principale. Les autres servent à la livraison ou au chantier."
         action={addButton}
       />
+      {(items.length > 0 || find.active) && (
+        <ClientSectionSearch value={find.search} onChange={find.setSearch} placeholder="Rechercher une adresse…" />
+      )}
       {isLoading ? (
         <Loading />
       ) : isError && (!data || isPlaceholderData) ? (
@@ -105,6 +120,8 @@ export function ClientAddressesSection({ clientId }: { clientId: string }) {
           fallback="Les adresses de ce client n'ont pas pu être chargées."
           onRetry={() => refetch()}
         />
+      ) : items.length === 0 && find.term ? (
+        <ClientSectionNoMatch search={find.term} onClear={find.clear} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={MapPin}
@@ -120,7 +137,7 @@ export function ClientAddressesSection({ clientId }: { clientId: string }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium text-foreground">{address.line1}</span>
                   {address.isPrimary && <Badge variant="default">Principale</Badge>}
-                  <Badge variant="secondary">{address.type}</Badge>
+                  <Badge variant="secondary">{addressTypeLabel(address)}</Badge>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {[address.line2, address.city, address.province, address.postalCode, address.country]
@@ -169,7 +186,8 @@ export function ClientAddressesSection({ clientId }: { clientId: string }) {
  * with them filled in and nobody has to go and find them again in a list.
  */
 export function ClientProjectsSection({ clientId }: { clientId: string }) {
-  const { data, isLoading, isError, isPlaceholderData, error: loadError, refetch } = useProjectsQuery(1, "", clientId);
+  const find = useSectionSearch();
+  const { data, isLoading, isError, isPlaceholderData, error: loadError, refetch } = useProjectsQuery(1, find.term, clientId);
   const canCreate = useCanCreate();
   const [formOpen, setFormOpen] = useState(false);
   const items = data?.items ?? [];
@@ -188,6 +206,9 @@ export function ClientProjectsSection({ clientId }: { clientId: string }) {
         description="Les mandats en cours et passés pour ce client."
         action={addButton}
       />
+      {(items.length > 0 || find.active) && (
+        <ClientSectionSearch value={find.search} onChange={find.setSearch} placeholder="Rechercher un projet…" />
+      )}
       {isLoading ? (
         <Loading />
       ) : isError && (!data || isPlaceholderData) ? (
@@ -197,6 +218,8 @@ export function ClientProjectsSection({ clientId }: { clientId: string }) {
           fallback="Les projets de ce client n'ont pas pu être chargés."
           onRetry={() => refetch()}
         />
+      ) : items.length === 0 && find.term ? (
+        <ClientSectionNoMatch search={find.term} onClear={find.clear} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
@@ -243,12 +266,16 @@ export function ClientProjectsSection({ clientId }: { clientId: string }) {
 }
 
 export function ClientInvoicesSection({ clientId }: { clientId: string }) {
-  const { data, isLoading, isError, isPlaceholderData, error: loadError, refetch } = useInvoicesQuery(1, "", clientId);
+  const find = useSectionSearch();
+  const { data, isLoading, isError, isPlaceholderData, error: loadError, refetch } = useInvoicesQuery(1, find.term, clientId);
   const items = data?.items ?? [];
 
   return (
     <div>
       <SectionHeading title="Factures" description="Tout ce qui a été facturé à ce client." />
+      {(items.length > 0 || find.active) && (
+        <ClientSectionSearch value={find.search} onChange={find.setSearch} placeholder="Rechercher une facture…" />
+      )}
       {isLoading ? (
         <Loading />
       ) : isError && (!data || isPlaceholderData) ? (
@@ -258,6 +285,8 @@ export function ClientInvoicesSection({ clientId }: { clientId: string }) {
           fallback="Les factures de ce client n'ont pas pu être chargées."
           onRetry={() => refetch()}
         />
+      ) : items.length === 0 && find.term ? (
+        <ClientSectionNoMatch search={find.term} onClear={find.clear} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={FileText}
@@ -297,9 +326,10 @@ export function ClientInvoicesSection({ clientId }: { clientId: string }) {
 /** The prices given to this client, newest first. Pressing one opens it. */
 export function ClientQuotesSection({ clientId }: { clientId: string }) {
   const router = useRouter();
+  const find = useSectionSearch();
   const { data, isLoading, isError, isPlaceholderData, error: loadError, refetch } = useQuotesQuery(
     1,
-    "",
+    find.term,
     undefined,
     clientId,
   );
@@ -321,6 +351,9 @@ export function ClientQuotesSection({ clientId }: { clientId: string }) {
         description="Les prix donnés à ce client, et ce qu'ils sont devenus."
         action={addButton}
       />
+      {(items.length > 0 || find.active) && (
+        <ClientSectionSearch value={find.search} onChange={find.setSearch} placeholder="Rechercher une soumission…" />
+      )}
       {isLoading ? (
         <Loading />
       ) : isError && (!data || isPlaceholderData) ? (
@@ -330,6 +363,8 @@ export function ClientQuotesSection({ clientId }: { clientId: string }) {
           fallback="Les soumissions de ce client n'ont pas pu être chargées."
           onRetry={() => refetch()}
         />
+      ) : items.length === 0 && find.term ? (
+        <ClientSectionNoMatch search={find.term} onClear={find.clear} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={ClipboardPen}

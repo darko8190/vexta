@@ -23,7 +23,7 @@ import { PaginationBar } from "@/components/layout/pagination-bar";
 import { SearchInput } from "@/components/layout/search-input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useAddressesQuery, useDeleteAddress } from "@/hooks/use-addresses";
-import { addressTypeLabels } from "@/lib/labels";
+import { addressTypeLabel } from "@/lib/labels";
 import type { AddressRecord } from "@/lib/types";
 import { BulkActionBar, SelectAllHead, SelectRowCell, useRowSelection, type BulkAction } from "@/components/layout/bulk-actions";
 
@@ -151,7 +151,7 @@ export default function AddressesPage() {
                   <TableCell className="font-medium">{addressItem.clientName}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      {addressTypeLabels[addressItem.type]}
+                      {addressTypeLabel(addressItem)}
                       {addressItem.isPrimary && <Badge variant="secondary">Principale</Badge>}
                     </div>
                   </TableCell>

@@ -10,7 +10,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RequiredMark } from "@/components/ui/required-mark";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
   SheetClose,
@@ -25,14 +24,13 @@ import { ClientSelect } from "@/components/clients/client-select";
 import { CountrySelect, SubdivisionField } from "@/components/addresses/country-field";
 import { useCreateAddress, useUpdateAddress, type AddressFormValues } from "@/hooks/use-addresses";
 import { defaultCountryName, isKnownSubdivision, subdivisionLabel } from "@/lib/geo";
-import { addressTypeLabels } from "@/lib/labels";
-import type { AddressRecord, AddressType } from "@/lib/types";
-
-const addressTypes = Object.keys(addressTypeLabels) as AddressType[];
+import { AddressTypeField, decodeAddressType, encodeAddressType } from "@/components/addresses/address-type-field";
+import type { AddressRecord } from "@/lib/types";
 
 const formSchema = z.object({
   clientId: z.string().min(1, "Le client est requis."),
-  type: z.custom<AddressType>((v) => typeof v === "string" && addressTypes.includes(v as AddressType)),
+  // A built-in kind ("Facturation") or one of the company's own ("custom:<id>").
+  type: z.string().min(1, "Le type est requis."),
   isPrimary: z.boolean(),
   line1: z.string().min(1, "L'adresse est requise."),
   line2: z.string().optional().or(z.literal("")),
@@ -47,7 +45,7 @@ type FormValues = z.infer<typeof formSchema>;
 function toFormValues(address?: AddressRecord, defaultClientId?: string): FormValues {
   return {
     clientId: address?.clientId ?? defaultClientId ?? "",
-    type: address?.type ?? "Facturation",
+    type: address ? encodeAddressType(address) : "Facturation",
     isPrimary: address?.isPrimary ?? false,
     line1: address?.line1 ?? "",
     line2: address?.line2 ?? "",
@@ -92,6 +90,7 @@ export function AddressFormSheet({
   async function onSubmit(values: FormValues) {
     const payload: AddressFormValues = {
       ...values,
+      ...decodeAddressType(values.type),
       line2: values.line2 || undefined,
       province: values.province || undefined,
     };
@@ -160,18 +159,7 @@ export function AddressFormSheet({
               render={({ field }) => (
                 <Field>
                   <FieldLabel htmlFor="address-type">Type d&apos;adresse</FieldLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="address-type" className="w-full">
-                      <SelectValue>{(type: AddressType) => addressTypeLabels[type]}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {addressTypes.map((type) => (
-                        <SelectItem key={type} value={type}>
-                          {addressTypeLabels[type]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <AddressTypeField id="address-type" value={field.value} onChange={field.onChange} />
                 </Field>
               )}
             />

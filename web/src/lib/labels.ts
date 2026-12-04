@@ -237,6 +237,11 @@ export const addressTypeLabels: Record<AddressType, string> = {
   Autre: "Autre",
 };
 
+/** What an address is called: the company's own kind when it has one, else the built-in one. */
+export function addressTypeLabel(address: { type: AddressType; customTypeName?: string | null }): string {
+  return address.customTypeName ?? addressTypeLabels[address.type];
+}
+
 export const projectStatusLabels: Record<ProjectStatus, string> = {
   AFaire: "À faire",
   Commence: "Commencé",

@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
+import { ClientSectionNoMatch, matchesSearch } from "@/components/clients/detail/client-section-search";
 import { useFormSharesQuery, useResendFormShare, type FormShare } from "@/hooks/use-forms";
 import { ApiError } from "@/lib/api";
 import { formatDateOnly } from "@/lib/dates";
@@ -21,11 +22,16 @@ export function FormSharesList({
   formId,
   clientId,
   emptyAction,
+  search = "",
+  onClearSearch,
 }: {
   formId?: string;
   clientId?: string;
   /** The button that sends one, shown in the empty state. */
   emptyAction?: React.ReactNode;
+  /** What was typed in the search above the list; filtered here, the list being read whole. */
+  search?: string;
+  onClearSearch?: () => void;
 }) {
   const { data, isLoading, isError, error, refetch } = useFormSharesQuery({ formId, clientId });
   const resend = useResendFormShare();
@@ -70,9 +76,16 @@ export function FormSharesList({
     );
   }
 
+  const shown = data.filter((share) =>
+    matchesSearch(search, [share.formTitle, share.clientName, share.email, share.sentByName]),
+  );
+  if (shown.length === 0) {
+    return <ClientSectionNoMatch search={search} onClear={() => onClearSearch?.()} />;
+  }
+
   return (
     <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-      {data.map((share) => {
+      {shown.map((share) => {
         // From a form, the person is what tells rows apart; from a client, the form is.
         const heading = clientId ? share.formTitle : (share.clientName ?? share.email);
         const sub = clientId ? share.email : share.clientName ? share.email : null;

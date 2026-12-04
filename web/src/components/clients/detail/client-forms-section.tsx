@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { FormSharesList } from "@/components/forms/form-shares-list";
 import { SendFormDialog, type FormRecipient } from "@/components/forms/send-form-dialog";
 import { useClientContactsQuery } from "@/hooks/use-clients";
+import { useFormSharesQuery } from "@/hooks/use-forms";
+import { ClientSectionSearch } from "@/components/clients/detail/client-section-search";
 
 /**
  * The forms sent to this client, and the way to send one. The client's own address and its
@@ -24,6 +26,9 @@ export function ClientFormsSection({
 }) {
   const { data: contacts } = useClientContactsQuery(clientId);
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  // The same query as the list below, so this only decides whether the search is worth showing.
+  const { data: shares } = useFormSharesQuery({ clientId });
 
   const recipients: FormRecipient[] = [];
   if (clientEmail?.trim()) recipients.push({ label: clientName, email: clientEmail.trim() });
@@ -52,7 +57,11 @@ export function ClientFormsSection({
         {sendButton}
       </div>
 
-      <FormSharesList clientId={clientId} emptyAction={sendButton} />
+      {(shares?.length ?? 0) > 0 && (
+        <ClientSectionSearch value={search} onChange={setSearch} placeholder="Rechercher un formulaire…" />
+      )}
+
+      <FormSharesList clientId={clientId} emptyAction={sendButton} search={search} onClearSearch={() => setSearch("")} />
 
       <SendFormDialog open={open} onOpenChange={setOpen} recipients={recipients} />
     </div>

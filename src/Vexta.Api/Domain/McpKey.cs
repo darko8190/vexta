@@ -30,4 +30,10 @@ public class McpKey
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? LastUsedAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
+
+    /// <summary>
+    /// Set when the key was not made by hand but given to an assistant that connected by OAuth
+    /// (« Se connecter » in Claude, ChatGPT…): the client it was given to.
+    /// </summary>
+    public string? OAuthClientId { get; set; }
 }

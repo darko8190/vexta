@@ -232,7 +232,7 @@ export function SectionNav({
     setSummaryFor(null);
     if (isPhone()) {
       window.history.pushState({ vxSection: true }, "", window.location.href);
-      requestAnimationFrame(() => rootRef.current?.scrollIntoView({ block: "start" }));
+      requestAnimationFrame(() => scrollToTop(rootRef.current));
     }
   }
 
@@ -555,4 +555,24 @@ function PinButton({
       <Icon className="size-4" />
     </button>
   );
+}
+
+/**
+ * Brings the section to the top of the area that scrolls, and only that area. Not
+ * scrollIntoView: it also scrolls every ancestor it can, the page itself included, even with the
+ * page's overflow hidden — on a phone that slid the whole app up under the status bar, out of
+ * reach of the top bar, and left a black band at the bottom.
+ */
+function scrollToTop(element: HTMLElement | null) {
+  if (!element) return;
+  let container = element.parentElement;
+  while (container && !/(auto|scroll)/.test(getComputedStyle(container).overflowY)) {
+    container = container.parentElement;
+  }
+  if (container) {
+    container.scrollTop += element.getBoundingClientRect().top - container.getBoundingClientRect().top;
+  }
+  // And should anything have moved the page already, put it back.
+  const page = document.scrollingElement;
+  if (page && page.scrollTop !== 0) page.scrollTop = 0;
 }

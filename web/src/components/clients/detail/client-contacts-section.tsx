@@ -23,6 +23,7 @@ import { ApiError } from "@/lib/api";
 import type { ClientContact } from "@/lib/types";
 import { rowOpenClassName, rowOpenProps } from "@/components/layout/row-open";
 import { cn } from "@/lib/utils";
+import { ClientSectionNoMatch, ClientSectionSearch, matchesSearch } from "@/components/clients/detail/client-section-search";
 
 export function ClientContactsSection({ clientId }: { clientId: string }) {
   const router = useRouter();
@@ -32,6 +33,18 @@ export function ClientContactsSection({ clientId }: { clientId: string }) {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ClientContact | undefined>(undefined);
   const [deleteTarget, setDeleteTarget] = useState<ClientContact | undefined>(undefined);
+  const [search, setSearch] = useState("");
+  const shown = (data ?? []).filter((contact) =>
+    matchesSearch(search, [
+      contact.firstName,
+      contact.lastName,
+      contact.role,
+      contact.phone,
+      contact.email,
+      contact.notes,
+      contact.linkedClientName,
+    ]),
+  );
 
   function openCreate() {
     setEditing(undefined);
@@ -68,6 +81,10 @@ export function ClientContactsSection({ clientId }: { clientId: string }) {
         {addButton}
       </div>
 
+      {(data?.length ?? 0) > 0 && (
+        <ClientSectionSearch value={search} onChange={setSearch} placeholder="Rechercher un contact…" />
+      )}
+
       {isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 2 }).map((_, i) => (
@@ -93,10 +110,12 @@ export function ClientContactsSection({ clientId }: { clientId: string }) {
           description="Le contact principal est sur la fiche. Ajoutez ici la comptabilité, un contremaître, toute autre personne à joindre."
           action={addButton}
         />
+      ) : shown.length === 0 ? (
+        <ClientSectionNoMatch search={search} onClear={() => setSearch("")} />
       ) : (
         /* Cards rather than a table: five fields per person read badly in columns on a phone. */
         <ul className="space-y-2">
-          {data.map((contact) => (
+          {shown.map((contact) => (
             <li
               key={`${contact.id}-${contact.isReverse ? "inverse" : "direct"}`}
               {...rowOpenProps(

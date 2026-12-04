@@ -103,12 +103,12 @@ export function McpKeysCard() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <KeyRound className="size-4" />
-          Clés MCP
+          Assistants IA et clés MCP
         </CardTitle>
         <CardDescription>
-          Pour qu&apos;un système externe (un agent IA, une automatisation) travaille dans Vexta. Une clé agit au
-          nom de la personne qui l&apos;a créée, avec ses droits, et ne fait que lire sauf si vous permettez
-          l&apos;écriture. La suppression n&apos;est jamais permise.
+          Pour que Claude, ChatGPT ou un autre système travaille dans Vexta. L&apos;accès agit au nom de la personne
+          qui l&apos;a donné, avec ses droits, et ne fait que lire sauf si l&apos;écriture est permise. La
+          suppression n&apos;est jamais permise.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -119,6 +119,16 @@ export function McpKeysCard() {
           </p>
         )}
         {endpoint && <CopyField id="mcp-endpoint" label="Adresse du serveur MCP" value={endpoint} />}
+        {endpoint && (
+          <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-sm">
+            <p className="font-medium text-foreground">Connecter un assistant avec votre compte (sans clé)</p>
+            <p className="mt-1 text-muted-foreground">
+              Dans Claude, ChatGPT ou tout assistant compatible MCP, ajoutez un connecteur personnalisé, collez
+              l&apos;adresse ci-dessus et connectez-vous à Vexta quand l&apos;assistant le demande. Vexta vous demandera l&apos;entreprise et si l&apos;assistant peut écrire.
+              L&apos;accès donné paraît ensuite dans la liste ci-dessous.
+            </p>
+          </div>
+        )}
 
         {isLoading ? (
           <Skeleton className="h-16 w-full" />
@@ -136,6 +146,7 @@ export function McpKeysCard() {
                     <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">{key.prefix}…</span>
                   </p>
                   <p className="text-xs text-muted-foreground">
+                    {key.viaConnection ? "Connecté avec un compte · " : ""}
                     {key.canWrite ? "Lecture et écriture" : "Lecture seule"} · par {key.createdBy} ·{" "}
                     {key.lastUsedAt
                       ? `utilisée le ${new Date(key.lastUsedAt).toLocaleDateString("fr-CA")}`

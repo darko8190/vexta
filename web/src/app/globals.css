@@ -199,6 +199,21 @@
   }
   html {
     @apply font-sans;
+    /* Whatever a phone shows past the page -- the bounce, the strip left while its address bar
+       comes back -- is the app's background, never black. */
+    background-color: var(--background);
+  }
+  /*
+   * Inside the app only the content area scrolls (see AppShell). The page itself must not:
+   * when it did, a phone scrolled the whole document out from under the shell, its address bar
+   * folded away, the shell (h-dvh) changed height under the finger, and scrolling back up showed
+   * a large black block where nothing had been drawn yet.
+   */
+  html:has([data-app-shell]),
+  html:has([data-app-shell]) body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
   }
 }
 /*

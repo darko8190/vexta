@@ -27,6 +27,8 @@ import { ApiError } from "@/lib/api";
 import { matchesSearch } from "@/lib/text-match";
 import { SearchInput } from "@/components/layout/search-input";
 import { ProductCatalogSheet } from "@/components/products/product-catalog-sheet";
+import { LineSummary, LineViewToggle, useLineView } from "@/components/layout/line-view-toggle";
+import { cn } from "@/lib/utils";
 import { sellingPriceFrom } from "@/lib/pricing";
 import type { ProductRecord, ProjectMaterial, SaveProjectMaterialValues } from "@/lib/types";
 
@@ -118,6 +120,31 @@ export function ProjectMaterialsSection({
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<ProjectMaterial | undefined>(undefined);
   const [catalogOpen, setCatalogOpen] = useState(false);
+  // On a phone each line is folded to a row or a card; the ones opened for editing are here.
+  const [view, setView] = useLineView();
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
+  const cards = view === "cartes";
+
+  function toggleOpened(id: string) {
+    setOpened((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function summaryDetail(material: ProjectMaterial): string {
+    const values = valuesOf(material);
+    const quantityText = `${values.quantity.toLocaleString("fr-CA", { maximumFractionDigits: 3 })}${values.unit ? ` ${values.unit}` : ""}`;
+    return [
+      values.code,
+      crew ? quantityText : `${quantityText} × ${formatMaterialAmount(values.unitPrice)}`,
+      !taskId ? material.projectTaskTitle : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
 
   /** What was last sent for each row, so leaving four fields in turn is not four PUTs. */
   const sent = useRef<Record<string, string>>({});
@@ -261,7 +288,10 @@ export function ProjectMaterialsSection({
             Ce qui entre dans le projet, pris au catalogue ou saisi à la main.
           </p>
         </div>
-        {addButton}
+        <div className="flex flex-wrap items-center gap-2">
+          {rows > 0 && <LineViewToggle value={view} onChange={setView} />}
+          {addButton}
+        </div>
       </div>
 
       {(data?.length ?? 0) > 0 && (
@@ -284,7 +314,7 @@ export function ProjectMaterialsSection({
           action={addButton}
         />
       ) : (
-        <div className="space-y-3">
+        <div className={cn("space-y-3", cards && "max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 max-lg:space-y-0")}>
           {/* The headings, from lg up. Below that each field carries its own. */}
           <div
             className={`hidden items-end gap-2 px-3 text-xs font-medium text-muted-foreground lg:grid ${crew ? CREW_MATERIAL_GRID : MATERIAL_GRID}`}
@@ -304,8 +334,9 @@ export function ProjectMaterialsSection({
             <span />
           </div>
 
-          {materials.map((material) =>
-            locked ? (
+          {materials.map((material) => {
+            const open = opened.has(material.id);
+            const row = locked ? (
               <MaterialReadRow
                 key={material.id}
                 values={valuesOf(material)}
@@ -327,15 +358,30 @@ export function ProjectMaterialsSection({
                 needsReview={needsReview(material)}
                 assemblyName={material.projectAssemblyName}
               />
-            ),
-          )}
+            );
+            return (
+              <div key={material.id} className={cn("space-y-2 lg:space-y-0", cards && open && "col-span-2")}>
+                <LineSummary
+                  view={view}
+                  title={material.description}
+                  detail={summaryDetail(material)}
+                  amount={crew ? undefined : formatMaterialAmount(materialLineTotal(valuesOf(material)))}
+                  flagged={needsReview(material)}
+                  expanded={open}
+                  openLabel={open ? "Replier la ligne" : locked ? "Voir le détail" : `Modifier ${material.description}`}
+                  onOpen={() => toggleOpened(material.id)}
+                />
+                <div className={open ? undefined : "max-lg:hidden"}>{row}</div>
+              </div>
+            );
+          })}
 
           {/* A line still being typed when the project gets billed: there is nowhere to save it
               any more, so it stops offering to. */}
           {!locked &&
             drafts.map((draft) => (
+              <div key={draft.uid} className={cn(cards && "col-span-2")}>
               <MaterialRow
-                key={draft.uid}
                 values={draft.values}
                 projectId={projectId}
                 marginMode={marginMode}
@@ -352,13 +398,14 @@ export function ProjectMaterialsSection({
                 removeLabel="Retirer cette ligne"
                 hidePrices={crew}
               />
+              </div>
             ))}
 
           {/* The sum of what is on screen, including a draft that has not been saved yet: it
               is the figure someone is checking while they type, and the cost table beside the
               project has the saved one. */}
           {!crew && (
-            <div className="px-3 text-right text-sm text-muted-foreground">
+            <div className={cn("px-3 text-right text-sm text-muted-foreground", cards && "col-span-2")}>
               Total des matériaux{" "}
               <span className="font-medium tabular-nums text-foreground">
                 {formatMaterialAmount(total)}

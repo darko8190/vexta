@@ -209,7 +209,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     //
     // dvh rather than vh because of the phone: with vh the shell is as tall as the viewport
     // *without* the browser's own bars, so the last row of every page sat under them.
-    <div className="flex h-dvh flex-col overflow-hidden bg-background">
+    <div data-app-shell className="flex h-dvh flex-col overflow-hidden bg-background">
       <div ref={bannersRef} className="shrink-0">
       {user.isImpersonating && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-primary/30 bg-primary/10 px-4 py-2 md:px-6">
@@ -357,7 +357,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
         {/* The only thing on the screen that scrolls. Everything a person navigates with --
             the rail, the bar, the banner -- is outside it and therefore stays. */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-6 md:px-8 md:py-8">
+        {/* Opaque and contained: on a phone, a fast fling used to run past the end and come
+            back over a black block -- the part of the scroller the browser had not painted yet,
+            filled with no colour at all. */}
+        <main className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain bg-background px-4 py-6 md:px-8 md:py-8">
           {/* No width cap: the tables are the point of most of these screens, and a column
               that has to truncate on a wide monitor is a column nobody can read. Forms keep
               their own max-width, so text lines stay short where it matters. */}

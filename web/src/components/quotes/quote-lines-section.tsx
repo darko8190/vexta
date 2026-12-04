@@ -11,6 +11,7 @@ import { ClickableRow } from "@/components/layout/clickable-row";
 import { ConfirmDeleteDialog } from "@/components/layout/confirm-delete-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { LoadErrorState } from "@/components/layout/load-error-state";
+import { LineSummary, LineViewToggle, lineContainerClass, useLineView } from "@/components/layout/line-view-toggle";
 import { QuoteLineFormSheet, quoteLineCopy } from "@/components/quotes/quote-line-form-sheet";
 import { useDeleteQuoteLine, useQuoteLinesQuery } from "@/hooks/use-quotes";
 import { ApiError } from "@/lib/api";
@@ -76,6 +77,7 @@ export function QuoteLinesSection({
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<QuoteLine | undefined>(undefined);
   const [deleting, setDeleting] = useState<QuoteLine | undefined>(undefined);
+  const [view, setView] = useLineView();
 
   const copy = quoteLineCopy[kind];
   const heading = headings[kind];
@@ -116,7 +118,10 @@ export function QuoteLinesSection({
           <h2 className="text-base font-semibold text-foreground">{heading.title}</h2>
           <p className="text-sm text-muted-foreground">{heading.description}</p>
         </div>
-        {addButton}
+        <div className="flex flex-wrap items-center gap-2">
+          {lines.length > 0 && <LineViewToggle value={view} onChange={setView} />}
+          {addButton}
+        </div>
       </div>
 
       {isLoading ? (
@@ -131,7 +136,72 @@ export function QuoteLinesSection({
       ) : lines.length === 0 ? (
         <EmptyState icon={icon} title={`Aucune ligne : ${heading.title.toLowerCase()}`} description={heading.empty} action={addButton} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
+        <>
+        {/* On a phone the table's six columns do not fit: each line folds to a row or a card,
+            and pressing it opens it, as a row of the table does. */}
+        <div className={lineContainerClass(view)}>
+          {lines.map((line) => {
+            const editable = !locked && !line.parentLineId;
+            const badges = [
+              line.isOptional && (
+                <Badge key="option" variant={line.isSelected ? "secondary" : "outline"}>
+                  {line.isSelected ? "Option retenue" : "Option, hors total"}
+                </Badge>
+              ),
+              line.parentLineId && (
+                <Badge key="parent" variant="outline">
+                  Dans l&apos;assemblage {parentName(line.parentLineId) ?? ""} · hors total
+                </Badge>
+              ),
+            ].filter(Boolean);
+            const detail = [
+              line.code,
+              kind !== "Frais" ? `${quantity(line.quantity)}${line.unit ? ` ${line.unit}` : ""} × ${formatAmount(line.unitPrice)}` : null,
+              kind === "Assemblage" && related
+                ? `${related.filter((child) => child.parentLineId === line.id).length} matériau(x)`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            return (
+              <LineSummary
+                key={line.id}
+                view={view}
+                title={line.description}
+                detail={detail}
+                amount={formatAmount(line.total)}
+                badge={badges.length > 0 ? badges : undefined}
+                muted={Boolean(line.parentLineId)}
+                openLabel={editable ? `Modifier ${line.description}` : undefined}
+                onOpen={
+                  editable
+                    ? () => {
+                        setEditing(line);
+                        setFormOpen(true);
+                      }
+                    : undefined
+                }
+                action={
+                  locked ? undefined : (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Supprimer ${line.description}`}
+                      onClick={() => setDeleting(line)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  )
+                }
+              />
+            );
+          })}
+          <p className={`px-1 pt-1 text-right text-sm text-muted-foreground ${view === "cartes" ? "col-span-2" : ""}`}>
+            Total <span className="font-semibold tabular-nums text-foreground">{formatAmount(total)}</span>
+          </p>
+        </div>
+
+        <div className="hidden overflow-x-auto rounded-lg border border-border bg-card lg:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -243,6 +313,7 @@ export function QuoteLinesSection({
             </TableFooter>
           </Table>
         </div>
+        </>
       )}
 
       <QuoteLineFormSheet
